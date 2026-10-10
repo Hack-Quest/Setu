@@ -13,6 +13,10 @@ class NeedInput(BaseModel):
     disaster_type: str = Field(default="Not Specified")
     help_needed: str = Field(default="Not Specified")
     description: str = Field(default="")
+    resource_type: Optional[str] = None
+    required_quantity: Optional[int] = Field(default=None, validation_alias=AliasChoices("required_quantity", "quantity"))
+    unit: Optional[str] = None
+    urgency: Optional[str] = None
 
 
 class VolunteerInput(BaseModel):
@@ -24,6 +28,7 @@ class VolunteerInput(BaseModel):
     lng: float = 0.0
     email: str
     password: str
+    vehicle: Optional[str] = None
     # --- Tiered volunteer fields (set only by authenticated NGOs) ---
     ngo_id: Optional[str] = None
     credential_tags: List[str] = []
@@ -36,6 +41,7 @@ class VolunteerRegisterInput(BaseModel):
     phone: str
     location: str
     skills: List[str]
+    vehicle: Optional[str] = None
 
 
 class VolunteerLoginInput(BaseModel):
@@ -57,6 +63,12 @@ class NGOInput(BaseModel):
     password: Optional[str] = None
     description: Optional[str] = None
     phone: Optional[str] = Field(default=None, validation_alias=AliasChoices("phone", "contact_phone", "mobile"))
+
+
+class NGOInventoryInput(BaseModel):
+    resource_type: str
+    total_quantity: int
+    unit: str = "units"
 
 
 class VolunteerStatusInput(BaseModel):

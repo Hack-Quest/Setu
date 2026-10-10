@@ -1,19 +1,22 @@
 import os
 import time
 import requests
-import googlemaps
+try:
+    import googlemaps
+except ImportError:
+    googlemaps = None
 from dotenv import load_dotenv
 
 load_dotenv('config/.env')
 
 def get_coordinates(address: str) -> dict:
     """
-    Attempts to geocode an address using Google Maps.
-    Automatically falls back to OpenStreetMap if Google fails or is missing a key.
+    Attempts to geocode an address using OpenStreetMap (Nominatim),
+    with optional Google Maps support if googlemaps library and key are available.
     """
     api_key = os.getenv("GOOGLE_MAPS_KEY")
-    # try google maps
-    if api_key:
+    # try google maps if library and key exist
+    if api_key and googlemaps is not None:
         for attempt in range(2):
             try:
                 client = googlemaps.Client(key=api_key)

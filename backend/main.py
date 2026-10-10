@@ -116,7 +116,16 @@ def home(request: Request):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "database": "connected"}
+    db_url = os.getenv("SUPABASE_DB_URL")
+    if not db_url:
+        return {"status": "ok", "database": "unconfigured"}
+    try:
+        from database.postgres_client import get_db_cursor
+        with get_db_cursor(commit=False, dict_cursor=False) as cur:
+            cur.execute("SELECT 1")
+        return {"status": "ok", "database": "connected"}
+    except Exception as e:
+        return {"status": "degraded", "database": "disconnected", "error": str(e)}
 
 
 @app.get("/config/public")
@@ -125,14 +134,10 @@ def public_config():
         os.getenv("GOOGLE_MAPS_KEY", "").strip()
         or os.getenv("GOOGLE_MAPS_API_KEY", "").strip()
     )
-
-    if not google_maps_api_key:
-        return JSONResponse(
-            status_code=503,
-            content={"error": "Google Maps API key is not configured"}
-        )
-
-    return {"google_maps_api_key": google_maps_api_key}
+    return {
+        "google_maps_api_key": google_maps_api_key or None,
+        "primary_geocoder": "openstreetmap" if not google_maps_api_key else "googlemaps"
+    }
 
 # 🔗 NEED WEBHOOK
 @app.post("/webhook")
@@ -239,4 +244,5 @@ app.include_router(ngo_router)
 app.include_router(stats_router)
 
 from fastapi.staticfiles import StaticFiles
-app.mount("/", StaticFiles(directory="frontendnew", html=True), name="static")
+if os.path.isdir("frontendnew"):
+    app.mount("/", StaticFiles(directory="frontendnew", html=True), name="static")

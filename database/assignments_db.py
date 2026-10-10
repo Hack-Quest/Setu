@@ -36,9 +36,17 @@ def save_assignment(need_id: str, volunteer_id: str) -> str:
         if not need_data:
             raise ValueError(f"Need '{need_id}' not found")
 
-        # Prevent duplicate active assignment if need is already assigned, resolved, or rejected
-        if need_data.get("status") in ("assigned", "resolved", "rejected"):
+        # Prevent duplicate active assignment if need is already resolved or rejected
+        if need_data.get("status") in ("resolved", "rejected"):
             raise ValueError(f"Need '{need_id}' is already {need_data['status']}")
+
+        # Prevent duplicate assignment of the same volunteer to this need
+        cur.execute(
+            "SELECT id FROM assignments WHERE need_id = %s AND volunteer_id = %s AND status = 'assigned'",
+            (need_id, volunteer_id)
+        )
+        if cur.fetchone():
+            raise ValueError(f"Volunteer '{volunteer_id}' is already assigned to Need '{need_id}'")
 
         # 3. Create the assignment record
         cur.execute(

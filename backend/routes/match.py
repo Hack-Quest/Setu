@@ -3,6 +3,7 @@ from backend.auth import verify_token
 from database.needs_db import get_open_needs, get_need_by_id
 from database.volunteers_db import get_available_volunteers
 from database.assignments_db import save_assignment
+from database.inventory_db import allocate_ngos_for_need, release_allocations_for_need
 import math
 
 router = APIRouter(prefix="/match")
@@ -446,4 +447,68 @@ def debug_match(need_id: str, token: dict = Depends(verify_token)):
         "volunteers_evaluated":  len(breakdown),
         "best_volunteer":        breakdown[0] if breakdown else None,
         "all_scores":            breakdown,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Capacity Allocation & Full Coordination Endpoints
+# ---------------------------------------------------------------------------
+@router.post("/allocate/{need_id}")
+def allocate_need_ngos(need_id: str, token: dict = Depends(verify_token)):
+    """
+    Allocates available NGO inventory capacity for an emergency need.
+    Supports multi-NGO partial fulfillment (e.g., 200 meals = 120 + 80).
+    """
+    try:
+        result = allocate_ngos_for_need(need_id)
+        return {"status": "success", "data": result}
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/coordinate/{need_id}")
+def coordinate_need(need_id: str, token: dict = Depends(verify_token)):
+    """
+    Target Demonstration Flow:
+    1. Allocate NGO inventory against the required quantity (e.g. 200 meals = 120 + 80).
+    2. Match and assign an eligible verified volunteer for last-mile delivery.
+    """
+    need = get_need_by_id(need_id)
+    if not need:
+        raise HTTPException(status_code=404, detail=f"Need '{need_id}' not found")
+
+    # Step 1: Allocate NGO capacity
+    try:
+        allocation_result = allocate_ngos_for_need(need_id)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"NGO inventory allocation failed: {e}")
+
+    # Step 2: Match verified volunteer
+    all_volunteers = get_available_volunteers()
+    best_volunteer = find_best_volunteer(need, all_volunteers)
+
+    assignment_id = None
+    if best_volunteer:
+        try:
+            assignment_id = save_assignment(need_id, best_volunteer["id"])
+        except Exception as e:
+            print(f"[WARN] Volunteer assignment failed: {e}")
+            assignment_id = None
+
+    return {
+        "status": "coordinated",
+        "need_id": need_id,
+        "ngo_allocations": allocation_result.get("allocations", []),
+        "fulfilled_quantity": allocation_result.get("fulfilled_quantity", 0),
+        "required_quantity": allocation_result.get("required_quantity", 0),
+        "remaining_shortfall": allocation_result.get("remaining_shortfall", 0),
+        "assigned_volunteer": {
+            "volunteer_id": best_volunteer.get("id"),
+            "name": best_volunteer.get("name"),
+            "ngo_verified": best_volunteer.get("ngo_verified"),
+            "assignment_id": assignment_id
+        } if best_volunteer else None,
+        "need_status": "assigned" if assignment_id else allocation_result.get("status", "matched")
     }

@@ -1,12 +1,36 @@
 from fastapi import APIRouter, HTTPException, Depends, Request
-from backend.models import NGOInput
+from backend.models import NGOInput, NGOInventoryInput
 from database.ngos_db import save_ngo, get_ngo, get_all_ngos, get_ngo_by_email
+from database.inventory_db import add_or_update_inventory, get_ngo_inventory
 from backend.auth import verify_token
 from database.geocoding import get_coordinates
 from database.needs_db import get_need_by_id
 from database.postgres_client import get_db_cursor
 
 router = APIRouter(prefix="/ngo", tags=["NGO"])
+
+
+@router.post("/{ngo_id}/inventory")
+def set_ngo_inventory_endpoint(ngo_id: str, data: NGOInventoryInput, token: dict = Depends(verify_token)):
+    """Set or update NGO inventory stock capacity."""
+    if isinstance(token, dict) and token.get("role") == "ngo" and token.get("uid") != ngo_id:
+        raise HTTPException(status_code=403, detail="Access denied: cannot modify another NGO's inventory")
+    inv_id = add_or_update_inventory(ngo_id, data.resource_type, data.total_quantity, data.unit)
+    return {
+        "status": "success",
+        "inventory_id": inv_id,
+        "ngo_id": ngo_id,
+        "resource_type": data.resource_type,
+        "total_quantity": data.total_quantity,
+        "unit": data.unit
+    }
+
+
+@router.get("/{ngo_id}/inventory")
+def get_ngo_inventory_endpoint(ngo_id: str):
+    """Retrieve inventory for an NGO."""
+    items = get_ngo_inventory(ngo_id)
+    return {"ngo_id": ngo_id, "inventory": items}
 
 
 @router.get("/list")
