@@ -5,7 +5,7 @@
 // Reads SETU_API_BASE_URL lazily so config.js can set it first.
 // ============================================================
 
-const _getBase = () => window.SETU_API_BASE_URL || 'http://127.0.0.1:8000';
+const _getBase = () => window.SETU_API_BASE_URL || 'http://127.0.0.1:8080';
 
 class ApiService {
     /**
@@ -71,7 +71,7 @@ class ApiService {
     static getVolunteerAssignments(id) { return this.request(`/assignment/volunteer/${id}`); }
 
     // ── Assignments ───────────────────────────────────────────
-    static acceptNeed(needId)        { return this.request(`/assignment/volunteer/${needId}`, { method: 'POST' }); }
+    static acceptNeed(needId, volunteerId) { return this.request(`/assignment/volunteer/${needId}?volunteer_id=${encodeURIComponent(volunteerId || '')}`, { method: 'POST' }); }
     static resolveAssignment(id, d)  { return this.request(`/assignment/${id}/resolve`,       { method: 'PATCH', body: JSON.stringify(d) }); }
 
     // ── Matching Engine ───────────────────────────────────────

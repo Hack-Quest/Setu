@@ -6,6 +6,18 @@ from database.volunteers_db import get_available_volunteers, get_all_volunteers
 from database.ngos_db import get_all_ngos
 from database.postgres_client import get_db_cursor
 
+_PII_KEYS = ("reporter_phone", "reporter_name", "volunteer_phone")
+
+
+def _redact(report: dict) -> dict:
+    """Strip personal contact data from publicly served reports."""
+    for k in _PII_KEYS:
+        report.pop(k, None)
+    for v in report.get("assigned_volunteers") or []:
+        v.pop("phone", None)
+    return report
+
+
 router = APIRouter(prefix="/dashboard")
 
 
@@ -103,9 +115,8 @@ def get_reports_endpoint():
             r["volunteer_lat"] = None
             r["volunteer_lng"] = None
         
-        reports.append(r)
+        reports.append(_redact(r))
         
-    print("TOTAL REPORTS RETURNED:", len(reports))
     return reports
 
 
@@ -125,7 +136,7 @@ def dashboard():
     medium = sum(1 for n in needs if str(n.get("severity", "")).lower() == "medium")
     low = sum(1 for n in needs if str(n.get("severity", "")).lower() == "low")
 
-    flagged = sum(1 for n in needs if n.get("trust_score", 100) < 50)
+    flagged = sum(1 for n in needs if (n.get("trust_score") if n.get("trust_score") is not None else 100) < 50)
     unmatched = sum(1 for n in needs if n.get("status") == "open")
 
     recent_need = needs[-1] if needs else None
@@ -133,6 +144,7 @@ def dashboard():
     return {
         "total_needs": total_needs,
         "total_volunteers": total_volunteers,
+        "available_volunteers": len(vols),
         "total_ngos": total_ngos,
         "critical_cases": critical,
         "high_priority_cases": high,
@@ -140,6 +152,6 @@ def dashboard():
         "low_priority_cases": low,
         "flagged_cases": flagged,
         "unmatched_cases": unmatched,
-        "recent_need": recent_need,
-        "reports": needs
+        "recent_need": _redact(dict(recent_need)) if recent_need else None,
+        "reports": [_redact(dict(n)) for n in needs]
     }

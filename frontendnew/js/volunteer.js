@@ -4,8 +4,8 @@
 // Powers volunteer.html:
 //   • Loads volunteer profile, current assignment, stats
 //   • Mark mission as resolved
-//   • On-duty toggle
-//   • Live broadcast feed
+//   • Read-only duty status (from GET /volunteers)
+//   • Open needs list with Accept (POST /assignment/volunteer/{need_id})
 // ============================================================
 
 requireAuth('login.html');
@@ -31,28 +31,73 @@ if (!volunteerId || volunteerId === 'null' || volunteerId === 'undefined') {
 document.addEventListener('DOMContentLoaded', () => {
     loadProfile();
     loadAssignments();
+    loadOpenNeeds();
     setupEventListeners();
 });
 
-function loadProfile() {
-    const name = localStorage.getItem('name') || 'Volunteer';
+// Profile + duty status come from GET /volunteers (no per-volunteer endpoint exists)
+async function loadProfile() {
+    const res = await ApiService.getVolunteers();
+    const me = res.ok && Array.isArray(res.data) ? res.data.find(v => v.id === volunteerId) : null;
+    const name = me?.name || localStorage.getItem('name') || 'Volunteer';
     const greetEl = document.getElementById('volunteer-greeting');
     const nameEl  = document.getElementById('volunteer-name');
     if (greetEl) greetEl.textContent = `Good day, ${name}`;
     if (nameEl)  nameEl.textContent  = name;
+
+    const label = document.getElementById('dutyLabel');
+    const dot   = document.getElementById('dutyDot');
+    if (me) {
+        const available = me.available === true && (me.active_assignments || 0) < 3;
+        if (label) label.textContent = available ? 'Available for dispatch' : 'Engaged / unavailable';
+        if (dot) dot.className = `w-3 h-3 rounded-full ${available ? 'bg-safety-green' : 'bg-critical-red'}`;
+        const act = document.getElementById('stat-active-assignments');
+        if (act) act.textContent = me.active_assignments ?? 0;
+    } else if (label) {
+        label.textContent = 'Status unavailable';
+    }
+}
+
+// ── Open needs (claimable) ────────────────────────────────
+async function loadOpenNeeds() {
+    const list = document.getElementById('open-needs-list');
+    if (!list) return;
+    const res = await ApiService.getReports();
+    if (!res.ok) { list.innerHTML = '<p class="text-text-muted font-label-sm text-label-sm">Could not load open needs.</p>'; return; }
+    const open = (Array.isArray(res.data) ? res.data : [])
+        .filter(r => r.status === 'open' && !r.assigned)
+        .slice(0, 6);
+    if (!open.length) { list.innerHTML = '<p class="text-text-muted font-label-sm text-label-sm">No open needs right now.</p>'; return; }
+
+    list.innerHTML = open.map(r => `
+        <div class="flex gap-3 items-start p-3 hover:bg-surface-container-low rounded-lg transition-colors">
+            <div class="flex-1 min-w-0">
+                <p class="font-label-md text-label-md font-semibold truncate">${escHtml(r.disaster_type || r.category || 'Emergency')}</p>
+                <p class="font-label-sm text-label-sm text-text-muted line-clamp-2">${escHtml(r.summary_en || r.description || '')}</p>
+                <p class="font-label-sm text-label-sm text-text-muted">${escHtml((r.severity || 'low').toUpperCase())} • ${escHtml(r.location_text || '')}</p>
+            </div>
+            <button data-need="${escHtml(r.id)}" class="accept-need shrink-0 bg-primary text-white font-label-sm text-label-sm px-3 py-1.5 rounded-lg hover:opacity-90">Accept</button>
+        </div>`).join('');
+
+    list.querySelectorAll('.accept-need').forEach(btn =>
+        btn.addEventListener('click', () => acceptNeed(btn.dataset.need, btn)));
+}
+
+async function acceptNeed(needId, btn) {
+    btn.disabled = true; btn.textContent = '…';
+    const res = await ApiService.acceptNeed(needId, volunteerId);
+    if (res.ok) {
+        showToast('Need accepted. It is now your active mission.', 'success');
+        loadProfile(); loadAssignments(); loadOpenNeeds();
+    } else {
+        showToast(res.error || 'Could not accept this need.', 'error');
+        btn.disabled = false; btn.textContent = 'Accept';
+    }
 }
 
 function setupEventListeners() {
     const logoutBtn = document.getElementById('logoutBtn');
     if (logoutBtn) logoutBtn.addEventListener('click', () => logout('landing.html'));
-
-    const dutyToggle = document.getElementById('dutyToggle');
-    if (dutyToggle) {
-        dutyToggle.addEventListener('change', () => {
-            const label = document.getElementById('dutyLabel');
-            if (label) label.textContent = dutyToggle.checked ? 'You are On-Duty' : 'You are Off-Duty';
-        });
-    }
 
     const resolveBtn = document.getElementById('markResolvedBtn');
     if (resolveBtn) resolveBtn.addEventListener('click', markCurrentResolved);
@@ -201,10 +246,6 @@ function updatePersonalStats(assignments) {
         if (el) el.textContent = val;
     };
     setEl('stat-missions-completed', resolved);
-    setEl('stat-trust-score',        '—');
-
-    const trustBar = document.getElementById('trust-score-bar');
-    if (trustBar) trustBar.style.width = '0%';
 }
 
 // ── Mark Resolved ─────────────────────────────────────────
@@ -222,7 +263,7 @@ async function markCurrentResolved() {
     if (response.ok) {
         showToast('Mission resolved! Thank you for your service. 🙏', 'success');
         currentAssignmentId = null;
-        setTimeout(loadAssignments, 1000);
+        setTimeout(() => { loadAssignments(); loadProfile(); loadOpenNeeds(); }, 1000);
     } else {
         showToast(response.error || 'Failed to resolve assignment.', 'error');
         if (btn) { btn.disabled = false; btn.textContent = 'Mark as Resolved'; }

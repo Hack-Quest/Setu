@@ -6,7 +6,7 @@ def save_need(data: dict) -> str:
     """Stores need into Supabase PostgreSQL"""
     doc_id = data.get("id") or uuid.uuid4().hex
     
-    data["status"] = "open"
+    data["status"] = data.get("status") or "open"
     
     timestamp = data.get("timestamp")
     if timestamp:
@@ -85,14 +85,12 @@ def get_all_needs() -> list:
         rows = cur.fetchall()
         
     print("\n[DB DEBUG] fetching from 'needs_reports' table...")
-    print(f"[DB DEBUG] TOTAL DOCS FOUND: {len(rows)}")
     
     for r in rows:
         if r.get("timestamp"):
             r["timestamp"] = r["timestamp"].isoformat()
         if r.get("updated_at"):
             r["updated_at"] = r["updated_at"].isoformat()
-        print(f"[DB DEBUG] Doc {r.get('id')} -> {r}")
         
     return rows
 

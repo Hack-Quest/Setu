@@ -1,10 +1,74 @@
 // ============================================================
-// frontend/js/login.js  — SETU OTP Login Flow
+// frontend/js/login.js  — SETU Login (DEV quick-login)
 // ============================================================
-// Drives the login.html page:
-//   1. User enters email + selects role → Send OTP
-//   2. User enters OTP → Verify → redirect based on role
+// OTP login is disabled while core features are being tested.
+// This page lists the real volunteers/NGOs in the database (GET /dev/identities,
+// only available when the backend runs with DEV_AUTH_BYPASS=true) and
+// exchanges the chosen one for a real JWT (POST /dev/login).
+// The original OTP flow is preserved, commented out, at the bottom of this file.
 // ============================================================
+
+let _identities = { volunteers: [], ngos: [] };
+
+document.addEventListener('DOMContentLoaded', async () => {
+    document.getElementById('role')?.addEventListener('change', fillIdentities);
+    document.getElementById('devLoginBtn')?.addEventListener('click', devLogin);
+
+    const res = await ApiService.request('/dev/identities');
+    if (!res.ok) {
+        showToast(res.status === 404
+            ? 'Dev login is off. Set DEV_AUTH_BYPASS=true in config/.env and restart the backend.'
+            : (res.error || 'Could not load accounts'), 'error', 8000);
+        const sel = document.getElementById('identity');
+        if (sel) sel.innerHTML = '<option value="">Unavailable</option>';
+        return;
+    }
+    _identities = res.data;
+    fillIdentities();
+});
+
+function fillIdentities() {
+    const role = document.getElementById('role').value;
+    const sel  = document.getElementById('identity');
+    const list = role === 'ngo' ? _identities.ngos : _identities.volunteers;
+    sel.innerHTML = '';
+    if (!list.length) {
+        sel.innerHTML = `<option value="">No ${role === 'ngo' ? 'NGOs' : 'volunteers'} in database</option>`;
+        return;
+    }
+    list.forEach(i => {
+        const o = document.createElement('option');
+        o.value = i.id;
+        o.textContent = i.name;
+        sel.appendChild(o);
+    });
+}
+
+async function devLogin() {
+    const role = document.getElementById('role').value;
+    const id   = document.getElementById('identity').value;
+    if (!id) { showToast('Pick an account first', 'warning'); return; }
+
+    const btn = document.getElementById('devLoginBtn');
+    btn.disabled = true;
+    const res = await ApiService.request('/dev/login', { method: 'POST', body: JSON.stringify({ role, id }) });
+    btn.disabled = false;
+    if (!res.ok) { showToast(res.error || 'Login failed', 'error'); return; }
+
+    const d = res.data;
+    ['auth_token', 'role', 'volunteer_id', 'ngo_id', 'name', 'user_email'].forEach(k => localStorage.removeItem(k));
+    localStorage.setItem('auth_token', d.token);
+    localStorage.setItem('role', d.role);
+    localStorage.setItem(d.role === 'ngo' ? 'ngo_id' : 'volunteer_id', d.id);
+    localStorage.setItem('name', d.name);
+    if (d.email) localStorage.setItem('user_email', d.email);
+    window.location.href = d.role === 'ngo' ? 'ngo.html' : 'volunteer.html';
+}
+
+// ============================================================
+// ORIGINAL OTP FLOW (disabled)
+// ============================================================
+/*
 
 document.addEventListener('DOMContentLoaded', () => {
     const sendBtn    = document.getElementById('sendBtn');
@@ -150,3 +214,5 @@ async function verifyOTP() {
 // Expose for any inline onclick="" usage
 window.sendOTP   = sendOTP;
 window.verifyOTP = verifyOTP;
+
+*/

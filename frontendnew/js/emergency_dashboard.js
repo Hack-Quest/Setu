@@ -8,7 +8,7 @@
 //   • Filter bar
 // ============================================================
 
-const API_BASE = window.SETU_API_BASE_URL || 'http://127.0.0.1:8000';
+const API_BASE = window.SETU_API_BASE_URL || 'http://127.0.0.1:8080';
 
 let allReports       = [];
 let currentFilter    = 'all';    // 'all' | 'critical' | 'medical'
@@ -19,8 +19,74 @@ document.addEventListener('DOMContentLoaded', () => {
     loadLiveFeed();
     loadStats();
     setupFilterButtons();
+    setupReportModal();
+    initMap();
     connectWebSocket();
 });
+
+// ── Map (Leaflet + OSM, plots GET /dashboard/reports) ─────
+let dashMap = null;
+let markerLayer = null;
+const SEV_COLOR = { critical: '#ef4444', 'very high': '#f97316', high: '#f97316', medium: '#2563eb', low: '#16a34a' };
+
+function initMap() {
+    const el = document.getElementById('dash-map');
+    if (!el || typeof L === 'undefined') return;
+    dashMap = L.map(el).setView([22.5, 79], 5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors', maxZoom: 18
+    }).addTo(dashMap);
+    markerLayer = L.layerGroup().addTo(dashMap);
+}
+
+function renderMap(reports) {
+    if (!dashMap || !markerLayer) return;
+    markerLayer.clearLayers();
+    const pts = [];
+    reports.forEach(r => {
+        const lat = parseFloat(r.lat), lng = parseFloat(r.lng);
+        if (!isFinite(lat) || !isFinite(lng) || (lat === 0 && lng === 0)) return;
+        const sev = (r.severity || 'low').toLowerCase();
+        const m = L.circleMarker([lat, lng], {
+            radius: sev === 'critical' ? 10 : 7, color: '#fff', weight: 2,
+            fillColor: SEV_COLOR[sev] || SEV_COLOR.low, fillOpacity: 0.9
+        });
+        const pop = document.createElement('div');
+        const b = document.createElement('b'); b.textContent = r.disaster_type || 'Emergency';
+        const p = document.createElement('p'); p.textContent = r.summary_en || r.description || '';
+        pop.append(b, p);
+        m.bindPopup(pop);
+        m.addTo(markerLayer);
+        pts.push([lat, lng]);
+    });
+    if (pts.length) dashMap.fitBounds(pts, { padding: [40, 40], maxZoom: 12 });
+}
+
+// ── Report Emergency modal (POST /need) ───────────────────
+function setupReportModal() {
+    const modal = document.getElementById('reportModal');
+    const form  = document.getElementById('reportForm');
+    if (!modal || !form) return;
+    document.getElementById('reportBtn')?.addEventListener('click', () => modal.classList.remove('hidden'));
+    document.getElementById('reportCancel')?.addEventListener('click', () => modal.classList.add('hidden'));
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        if (!localStorage.getItem('auth_token')) {
+            showToast('Log in first (NGO Login) to submit a report.', 'warning');
+            return;
+        }
+        const btn = document.getElementById('reportSubmit');
+        btn.disabled = true; btn.textContent = 'Submitting…';
+        const payload = Object.fromEntries(new FormData(form).entries());
+        Object.keys(payload).forEach(k => { if (!String(payload[k]).trim()) delete payload[k]; });
+        const res = await ApiService.postNeed(payload);
+        btn.disabled = false; btn.textContent = 'Submit';
+        if (!res.ok) { showToast(res.error || 'Report failed', 'error'); return; }
+        showToast('Report submitted.', 'success');
+        form.reset(); modal.classList.add('hidden');
+        loadLiveFeed(); loadStats();
+    });
+}
 
 // ── WebSocket ─────────────────────────────────────────────
 function connectWebSocket() {
@@ -32,6 +98,8 @@ function connectWebSocket() {
             console.log('✅ WebSocket connected');
             const indicator = document.getElementById('ws-indicator');
             if (indicator) { indicator.textContent = 'LIVE'; indicator.classList.add('bg-safety-green/10', 'text-safety-green', 'border-safety-green/20'); }
+            const st = document.getElementById('ws-status');
+            if (st) st.textContent = 'WebSocket connected';
         };
 
         wsConnection.onmessage = (event) => {
@@ -45,6 +113,10 @@ function connectWebSocket() {
         };
 
         wsConnection.onclose = () => {
+            const indicator = document.getElementById('ws-indicator');
+            if (indicator) indicator.textContent = 'OFFLINE';
+            const st = document.getElementById('ws-status');
+            if (st) st.textContent = 'Reconnecting…';
             // Reconnect after 5 s
             setTimeout(connectWebSocket, 5000);
         };
@@ -68,6 +140,8 @@ async function loadLiveFeed() {
                      Array.isArray(res?.reports) ? res.reports : [];
 
         renderFeed(applyFeedFilter(allReports));
+        renderMap(allReports);
+        updateReportStats(allReports);
     } catch (err) {
         console.error('loadLiveFeed error:', err);
         if (feed) feed.innerHTML = `
@@ -81,7 +155,7 @@ async function loadLiveFeed() {
 function applyFeedFilter(reports) {
     if (currentFilter === 'all')      return reports;
     if (currentFilter === 'critical') return reports.filter(r => (r.severity || '').toLowerCase() === 'critical');
-    if (currentFilter === 'medical')  return reports.filter(r => (r.disaster_type || '').toLowerCase().includes('medical'));
+    if (currentFilter === 'medical')  return reports.filter(r => ((r.category || '') + ' ' + (r.disaster_type || '')).toLowerCase().includes('medical'));
     return reports;
 }
 
@@ -136,22 +210,31 @@ function renderFeed(reports) {
 }
 
 // ── Load Stats ────────────────────────────────────────────
+const _set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val ?? '—'; };
+
 async function loadStats() {
     try {
         const response = await ApiService.getDashboard();
         if (!response.ok) return;
-
         const d = response.data;
-        const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val ?? '—'; };
-
-        setEl('stat-active-emergencies', d.total_needs      ?? d.critical_cases ?? '—');
-        setEl('stat-available-volunteers', d.total_volunteers ?? '—');
-        setEl('stat-avg-trust',            '—');
-        setEl('stat-resolved-reports',     '—');
-
+        _set('stat-active-emergencies', d.total_needs);
+        _set('stat-active-sub', `${d.critical_cases ?? 0} critical`);
+        _set('stat-available-volunteers', d.available_volunteers);
+        _set('stat-vol-sub', `of ${d.total_volunteers ?? 0} registered`);
     } catch (err) {
         console.error('loadStats error:', err);
     }
+}
+
+// Trust + resolved figures are derived from GET /dashboard/reports
+function updateReportStats(reports) {
+    const scored = reports.filter(r => r.trust_score != null);
+    const avg = scored.length ? (scored.reduce((a, r) => a + Number(r.trust_score), 0) / scored.length) : null;
+    _set('stat-avg-trust', avg == null ? '—' : avg.toFixed(1));
+    _set('stat-trust-sub', `${scored.filter(r => r.trust_score < 50).length} flagged`);
+    const resolved = reports.filter(r => (r.status || '').toLowerCase() === 'resolved').length;
+    _set('stat-resolved-reports', resolved);
+    _set('stat-resolved-sub', `of ${reports.length} reports`);
 }
 
 // ── Filter Buttons ────────────────────────────────────────

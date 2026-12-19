@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException
 from backend.models import VolunteerRegisterInput, VolunteerLoginInput, SendOTPInput, VerifyOTPInput
 from database.volunteers_db import register_volunteer_auth, login_volunteer
 from backend.auth import generate_token, SECRET_TOKEN
-import random
+import secrets
 import threading
 from datetime import datetime, timezone, timedelta
 from backend.email_utils import send_otp_email
@@ -89,7 +89,7 @@ def send_otp_endpoint(data: SendOTPInput):
             _verify_attempts[email] = {"count": 0, "blocked_until": None}
             
     # Generate 6-digit OTP
-    otp = str(random.randint(100000, 999999))
+    otp = f"{secrets.randbelow(900000) + 100000}"
     
     # Save OTP to database
     save_otp(email, otp)
@@ -105,7 +105,6 @@ def send_otp_endpoint(data: SendOTPInput):
 def verify_otp_endpoint(data: VerifyOTPInput):
     """Verify OTP and determine user role for login."""
     try:
-        print("VERIFY OTP INPUT:", data.model_dump() if hasattr(data, "model_dump") else data.dict())
         email = data.email.strip().lower()
         otp = data.otp.strip()
         

@@ -35,7 +35,11 @@ function showToast(message, type = 'info', duration = 4000) {
         transition: opacity 0.3s ease, transform 0.3s ease;
         transform: translateX(0); opacity: 1;
     `;
-    toast.innerHTML = `<span>${c.icon}</span><span>${message}</span>`;
+    const iconEl = document.createElement('span');
+    iconEl.textContent = c.icon;
+    const msgEl = document.createElement('span');
+    msgEl.textContent = message;
+    toast.append(iconEl, msgEl);
     container.appendChild(toast);
 
     setTimeout(() => {

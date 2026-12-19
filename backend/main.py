@@ -73,7 +73,7 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,  # auth uses Bearer headers, not cookies
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -151,6 +151,7 @@ async def webhook(request: Request, payload: Dict, background_tasks: BackgroundT
         need_input = NeedInput(**mapped_data)
         print("🚀 Routing to AI Engine...", flush=True)
         result = process_and_save_need(need_input, background_tasks)
+        await manager.broadcast_json({"type": "NEW_NEED"})
         return {"message": "Webhook processed", "data": result}
 
     except Exception as e:
@@ -207,6 +208,12 @@ app.include_router(dashboard_router)
 app.include_router(assignment_router)
 app.include_router(ngo_router)
 app.include_router(stats_router)
+
+# DEV ONLY: auth bypass for frontend testing. Off unless DEV_AUTH_BYPASS=true.
+if os.getenv("DEV_AUTH_BYPASS", "").lower() == "true":
+    from backend.routes.dev import router as dev_router
+    app.include_router(dev_router)
+    print("WARNING: DEV_AUTH_BYPASS is on; /dev/login is exposed.", flush=True)
 
 from fastapi.staticfiles import StaticFiles
 app.mount("/", StaticFiles(directory="frontendnew", html=True), name="static")

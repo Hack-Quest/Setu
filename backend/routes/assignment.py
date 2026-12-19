@@ -166,7 +166,7 @@ def get_volunteer_assignments(
 
 
 @router.patch("/{assignment_id}/resolve")
-def resolve(assignment_id: str, token: str = Depends(verify_token)):
+def resolve(assignment_id: str, token: dict = Depends(verify_token)):
     """
     Volunteer calls this to close a case.
     Marks assignment resolved and frees the volunteer status.
@@ -188,6 +188,14 @@ def resolve(assignment_id: str, token: str = Depends(verify_token)):
 
     need_id = doc.get("need_id")
     volunteer_id = doc.get("volunteer_id")
+
+    # Only the assigned volunteer, an NGO, or the system may resolve.
+    role = token.get("role") if isinstance(token, dict) else None
+    uid = token.get("uid") if isinstance(token, dict) else None
+    if role == "volunteer" and uid != volunteer_id:
+        raise HTTPException(status_code=403, detail="Not your assignment")
+    if role not in ("volunteer", "ngo", "system"):
+        raise HTTPException(status_code=403, detail="Access denied: unauthorized role")
 
     if not need_id or not volunteer_id:
         raise HTTPException(

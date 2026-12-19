@@ -163,6 +163,9 @@
     <script src="js/api.js"></script>
 
     <script>
+        function esc(s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        }
         let map;
         let overlays = [];
 
@@ -240,11 +243,10 @@
                     marker.bindPopup(`
                         <div class="p-2 flex flex-col gap-1">
                             <div class="flex justify-between items-center gap-2">
-                                <b class="text-sm text-slate-800">${r.disaster_type || 'Need'}</b>
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold text-white uppercase" style="background-color: ${getColor(severity)}">${severity}</span>
+                                <b class="text-sm text-slate-800">${esc(r.disaster_type || 'Need')}</b>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold text-white uppercase" style="background-color: ${getColor(severity)}">${esc(severity)}</span>
                             </div>
-                            <p class="text-xs text-slate-600 my-1">${r.description || 'No description available.'}</p>
-                            <div class="text-[10px] text-slate-400">Reporter: ${r.reporter_name || 'Unknown'}</div>
+                            <p class="text-xs text-slate-600 my-1">${esc(r.description || 'No description available.')}</p>
                         </div>
                     `);
 
@@ -279,7 +281,7 @@
                         volunteerMarker.bindPopup(`
                             <div class="p-1">
                                 <b class="text-xs text-slate-800">Volunteer Assigned</b>
-                                <div class="text-[10px] text-slate-500">Name: ${r.volunteer_name || 'Assigned'}</div>
+                                <div class="text-[10px] text-slate-500">Name: ${esc(r.volunteer_name || 'Assigned')}</div>
                             </div>
                         `);
 

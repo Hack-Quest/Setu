@@ -33,6 +33,14 @@ function setupEventListeners() {
     const excelInput = document.getElementById('excelInput');
     if (excelInput) excelInput.addEventListener('change', handleExcelUpload);
 
+    document.getElementById('refreshTeam')?.addEventListener('click', loadNGODashboard);
+    document.getElementById('team-search')?.addEventListener('input', e => {
+        const q = e.target.value.trim().toLowerCase();
+        renderTeamMembers(teamCache.filter(v =>
+            (v.name || '').toLowerCase().includes(q) ||
+            (Array.isArray(v.skills) ? v.skills.join(' ') : '').toLowerCase().includes(q)));
+    });
+
     const logoutBtn = document.getElementById('logoutBtn');
     if (logoutBtn) logoutBtn.addEventListener('click', () => logout('landing.html'));
 }
@@ -67,13 +75,15 @@ async function loadNGODashboard() {
         const { ngo, stats, active_assignments, managed_volunteers } = payload;
 
         // Update stats cards
-        updateStatCards(stats, active_assignments?.length || 0);
+        updateStatCards(stats);
+        loadGlobalCounts();
 
         // Render assignments table
         renderAssignments(active_assignments || []);
 
         // Render team list
-        renderTeamMembers(managed_volunteers || []);
+        teamCache = managed_volunteers || [];
+        renderTeamMembers(teamCache);
 
         // Update NGO name in sidebar
         if (ngo) {
@@ -89,7 +99,20 @@ async function loadNGODashboard() {
 }
 
 // ── Update Stat Cards ─────────────────────────────────────
-function updateStatCards(stats, reportCount) {
+let teamCache = [];
+
+// Unassigned needs + urgent badge come from GET /dashboard (system-wide counts)
+async function loadGlobalCounts() {
+    const res = await ApiService.getDashboard();
+    if (!res.ok) return;
+    const d = res.data || {};
+    const un = document.getElementById('stat-open-reports');
+    if (un) un.textContent = d.unmatched_cases ?? '—';
+    const urgent = document.getElementById('urgent-badge');
+    if (urgent) urgent.textContent = (d.critical_cases || 0) + (d.high_priority_cases || 0);
+}
+
+function updateStatCards(stats) {
     const set = (id, val) => {
         const el = document.getElementById(id);
         if (el) el.textContent = val ?? '—';
@@ -97,7 +120,6 @@ function updateStatCards(stats, reportCount) {
     set('stat-verified-volunteers', stats?.managed_volunteers ?? '—');
     set('stat-active-missions',     stats?.active_assignments ?? '—');
     set('stat-verified-professionals', stats?.verified_professionals ?? '—');
-    set('stat-open-reports',        reportCount);
 }
 
 // ── Render Assignments Table ──────────────────────────────
@@ -134,7 +156,7 @@ function renderAssignments(assignments) {
         const isAssigned = a.status && a.status.toLowerCase() !== 'open';
 
         return `
-        <div class="p-6 hover:bg-surface-container-low transition-colors" data-assignment-id="${a.id}">
+        <div class="p-6 hover:bg-surface-container-low transition-colors" data-assignment-id="${escHtml(a.id)}">
             <div class="flex items-start gap-4">
                 <div class="flex-shrink-0 mt-1">
                     <span class="material-symbols-outlined text-primary p-2 bg-surface-container rounded-full">
@@ -154,7 +176,7 @@ function renderAssignments(assignments) {
                             ${isAssigned ? '✅ Assigned' : '⏳ Pending'}
                         </span>
                         <div class="flex gap-3">
-                            ${!isAssigned && a.id ? `
+                            ${isAssigned && a.id ? `
                             <button
                                 onclick="resolveAssignment('${escHtml(a.id)}')"
                                 class="bg-primary text-on-primary px-4 py-1.5 rounded-lg font-label-md text-label-md hover:opacity-90 transition-all">
@@ -193,7 +215,7 @@ function renderTeamMembers(volunteers) {
                 <div class="relative">
                     <div class="w-10 h-10 rounded-full bg-primary-container flex items-center justify-center
                                 text-primary font-bold text-sm">
-                        ${initials}
+                        ${escHtml(initials)}
                     </div>
                     <div class="absolute -bottom-0.5 -right-0.5 w-3 h-3 ${statusDot}
                                 border-2 border-surface-container-lowest rounded-full"></div>

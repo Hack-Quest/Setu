@@ -29,3 +29,5 @@ config/.env
 config/cloudrun_env.yaml
 
 hello.txt
+
+FINALIZATION_PLAN.md

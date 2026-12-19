@@ -22,19 +22,10 @@ def list_ngos():
             ngo_name = ngo.get("ngo_name")
             owner_name = ngo.get("owner_name")
             
-            # --- AUTO-MIGRATE ON READ (as requested by user to fix DB) ---
+            # Legacy rows without ngo_name: fill in for display only (no DB writes on GET)
             if not ngo_name:
                 ngo_name = "Helping Hands Foundation"
                 owner_name = ngo.get("name", "Admin")
-                try:
-                    with get_db_cursor(commit=True) as cur:
-                        cur.execute(
-                            "UPDATE ngos SET ngo_name = %s, owner_name = %s WHERE id = %s",
-                            (ngo_name, owner_name, ngo["id"])
-                        )
-                    print(f"🔧 Backfilled NGO {ngo['id']} with {ngo_name}")
-                except Exception as e:
-                    print(f"⚠️ Could not backfill NGO {ngo['id']}: {e}")
             # -------------------------------------------------------------
             
             # Combine to the expected structured format
@@ -142,7 +133,11 @@ def get_ngo_dashboard(ngo_id: str, token: dict = Depends(verify_token)):
         managed_volunteers.append(volunteer)
 
     with get_db_cursor(commit=False) as cur:
-        cur.execute("SELECT * FROM assignments WHERE resolved_at IS NULL")
+        cur.execute(
+            "SELECT * FROM assignments WHERE resolved_at IS NULL "
+            "AND volunteer_id IN (SELECT id FROM volunteers WHERE ngo_id = %s)",
+            (ngo_id,),
+        )
         assignment_rows = cur.fetchall()
 
     active_assignments = []
@@ -171,7 +166,7 @@ def get_ngo_dashboard(ngo_id: str, token: dict = Depends(verify_token)):
                 or need.get("category")
                 or "Unknown",
                 "lead": volunteer.get("name") if volunteer else "Unassigned",
-                "priority": need.get("priority", "Low"),
+                "priority": str(need.get("severity") or "low").lower(),
                 "status": need.get("status", "open"),
                 "eta": "TBD",
             }
@@ -180,7 +175,7 @@ def get_ngo_dashboard(ngo_id: str, token: dict = Depends(verify_token)):
     verified_professionals = sum(
         1
         for volunteer in managed_volunteers
-        if volunteer.get("ngo_verified") or volunteer.get("ngo_id")
+        if volunteer.get("ngo_verified")
     )
 
     return {

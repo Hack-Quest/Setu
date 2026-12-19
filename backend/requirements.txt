@@ -10,3 +10,4 @@ googlemaps
 passlib[bcrypt]
 pytest
 pytest-asyncio
+PyJWT

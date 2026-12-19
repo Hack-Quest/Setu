@@ -146,10 +146,10 @@
                     <span class="material-symbols-outlined text-primary text-2xl">lock</span>
                 </div>
                 <h2 class="font-headline-md text-headline-md text-text-main font-bold">Secure Portal Login</h2>
-                <p class="text-label-md text-text-muted mt-1">Access your dashboard via secure email verification.</p>
+                <p class="text-label-md text-text-muted mt-1">Dev mode: pick an existing account to enter the portal.</p>
             </div>
 
-            <!-- Role Selection -->
+            <!-- DEV QUICK LOGIN (OTP login is disabled for core-feature testing; original form kept below, commented out) -->
             <div class="flex flex-col gap-2">
                 <label for="role" class="text-label-sm font-bold text-text-muted">SELECT PORTAL ROLE</label>
                 <select id="role" class="w-full bg-white border border-border-gray rounded-lg px-4 py-3 text-label-md focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all">
@@ -158,18 +158,39 @@
                 </select>
             </div>
 
-            <!-- Email Input -->
+            <div class="flex flex-col gap-2">
+                <label for="identity" class="text-label-sm font-bold text-text-muted">ENTER AS</label>
+                <select id="identity" class="w-full bg-white border border-border-gray rounded-lg px-4 py-3 text-label-md focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all">
+                    <option value="">Loading accounts…</option>
+                </select>
+            </div>
+
+            <button id="devLoginBtn" class="w-full bg-primary text-white font-label-md py-3.5 rounded-lg hover:opacity-90 transition-opacity font-bold">
+                Enter Portal
+            </button>
+
+            <!-- ORIGINAL OTP LOGIN (disabled)
+
+            <div class="flex flex-col gap-2">
+                <label for="role" class="text-label-sm font-bold text-text-muted">SELECT PORTAL ROLE</label>
+                <select id="role" class="w-full bg-white border border-border-gray rounded-lg px-4 py-3 text-label-md focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all">
+                    <option value="volunteer">Volunteer Responder</option>
+                    <option value="ngo">NGO Administrator</option>
+                </select>
+            </div>
+
+            <!-- Email Input - ->
             <div class="flex flex-col gap-2">
                 <label for="email" class="text-label-sm font-bold text-text-muted">EMAIL ADDRESS</label>
                 <input type="email" id="email" placeholder="Enter your email (e.g. name@domain.com)" class="w-full bg-white border border-border-gray rounded-lg px-4 py-3 text-label-md focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all">
             </div>
 
-            <!-- Send OTP Button -->
+            <!-- Send OTP Button - ->
             <button id="sendBtn" class="w-full bg-primary text-white font-label-md py-3.5 rounded-lg hover:opacity-90 transition-opacity font-bold">
                 Send Verification OTP
             </button>
 
-            <!-- OTP Verification Section -->
+            <!-- OTP Verification Section - ->
             <div id="otp-section" style="display: none;" class="flex flex-col gap-4 pt-4 border-t border-border-gray">
                 <div class="flex flex-col gap-2">
                     <label for="otp" class="text-label-sm font-bold text-text-muted">ENTER OTP CODE</label>
@@ -179,6 +200,7 @@
                     Verify &amp; Login
                 </button>
             </div>
+            -->
         </div>
     </main>
 
