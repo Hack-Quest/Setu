@@ -6,8 +6,14 @@
 // ============================================================
 
 window.SETU_API_BASE_URL = (function () {
+    if (window.SETU_API_BASE_URL) return window.SETU_API_BASE_URL;
     var origin = window.location.origin;
     if (!origin || origin === "null" || origin === "file://") {
+        return "http://127.0.0.1:8000";
+    }
+    var port = window.location.port;
+    var hostname = window.location.hostname;
+    if ((hostname === "127.0.0.1" || hostname === "localhost") && port !== "8000") {
         return "http://127.0.0.1:8000";
     }
     return origin;

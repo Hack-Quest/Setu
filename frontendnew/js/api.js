@@ -13,7 +13,8 @@ class ApiService {
      * Injects Authorization header from localStorage when present.
      */
     static async request(endpoint, options = {}) {
-        const url = `${_getBase()}${endpoint}`;
+        const baseUrl = _getBase().replace(/\/+$/, '');
+        const url = `${baseUrl}${endpoint}`;
         const token = localStorage.getItem('auth_token');
 
         const headers = {
@@ -24,14 +25,26 @@ class ApiService {
 
         try {
             const response = await fetch(url, { ...options, headers });
-            const data = await response.json();
+            let data = null;
+            const contentType = response.headers.get('content-type') || '';
+
+            if (response.status === 204) {
+                data = null;
+            } else if (contentType.includes('application/json')) {
+                data = await response.json();
+            } else {
+                const text = await response.text();
+                data = text ? { message: text } : null;
+            }
+
             if (!response.ok) {
-                throw new Error(data.detail || data.error || data.message || `HTTP ${response.status}`);
+                const errorMsg = (data && (data.detail || data.error || data.message)) || `HTTP ${response.status}`;
+                return { ok: false, error: errorMsg, status: response.status, data };
             }
             return { ok: true, data };
         } catch (err) {
             console.error(`🚨 API [${endpoint}]:`, err.message);
-            return { ok: false, error: err.message };
+            return { ok: false, error: err.message || 'Network failure' };
         }
     }
 

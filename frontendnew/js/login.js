@@ -97,14 +97,33 @@ async function verifyOTP() {
         const data = response.data;
         console.log('Verify OTP response:', data);
 
+        if (data && (data.ok === false || data.role === 'new_user')) {
+            showToast(data.message || 'Email not registered as a volunteer. Please register first.', 'error');
+            return;
+        }
+
+        // Clean up previous session data
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('role');
+        localStorage.removeItem('volunteer_id');
+        localStorage.removeItem('ngo_id');
+        localStorage.removeItem('name');
+        localStorage.removeItem('user_email');
+
         // Store auth info
         if (data.token) localStorage.setItem('auth_token', data.token);
-        localStorage.setItem('role', data.role || role);
+        const resolvedRole = data.role || role;
+        localStorage.setItem('role', resolvedRole);
 
-        if (data.volunteer_id && data.volunteer_id !== 'null') {
-            localStorage.setItem('volunteer_id', data.volunteer_id);
+        if (resolvedRole === 'ngo') {
+            if (data.id) localStorage.setItem('ngo_id', data.id);
+        } else if (resolvedRole === 'volunteer') {
+            const volId = data.volunteer_id || data.id;
+            if (volId && volId !== 'null') {
+                localStorage.setItem('volunteer_id', volId);
+            }
         }
-        if (data.id)        localStorage.setItem('ngo_id', data.id);
+
         if (data.ngo_name)  localStorage.setItem('name', data.ngo_name);
         else if (data.name) localStorage.setItem('name', data.name);
         if (data.email)     localStorage.setItem('user_email', data.email);
@@ -113,13 +132,8 @@ async function verifyOTP() {
 
         // Redirect based on role
         setTimeout(() => {
-            const resolvedRole = data.role || role;
             if (resolvedRole === 'ngo') {
                 window.location.href = 'ngo.html';
-            } else if (data.volunteer_id && data.volunteer_id !== 'null') {
-                window.location.href = 'volunteer.html';
-            } else if (data.role === 'new_user') {
-                showToast('Email not registered. Please sign up as a volunteer first.', 'error');
             } else {
                 window.location.href = 'volunteer.html';
             }

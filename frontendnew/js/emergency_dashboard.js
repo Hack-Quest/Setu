@@ -105,7 +105,7 @@ function renderFeed(reports) {
                           medium: 'bg-primary-container text-white', low: 'bg-surface-container text-on-surface-variant' };
         const badgeCls = badges[severity] || badges.low;
 
-        const trust = r.trust_score ?? Math.floor(Math.random() * 30 + 65);
+        const trust = r.trust_score != null ? r.trust_score : '—';
 
         return `
         <div class="bg-surface-bright border border-border-gray p-gutter rounded-xl
@@ -146,8 +146,8 @@ async function loadStats() {
 
         setEl('stat-active-emergencies', d.total_needs      ?? d.critical_cases ?? '—');
         setEl('stat-available-volunteers', d.total_volunteers ?? '—');
-        setEl('stat-avg-trust',            '89.4');  // computed on backend would be ideal
-        setEl('stat-resolved-reports',     '—');     // backend doesn't expose this directly yet
+        setEl('stat-avg-trust',            '—');
+        setEl('stat-resolved-reports',     '—');
 
     } catch (err) {
         console.error('loadStats error:', err);

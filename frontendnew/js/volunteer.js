@@ -195,17 +195,16 @@ function renderActiveMission(assignments) {
 // ── Update Personal Stats ─────────────────────────────────
 function updatePersonalStats(assignments) {
     const resolved = assignments.filter(a => a.status === 'resolved' || a.resolved_at).length;
-    const trust    = 88; // Would come from volunteer profile
 
     const setEl = (id, val) => {
         const el = document.getElementById(id);
         if (el) el.textContent = val;
     };
     setEl('stat-missions-completed', resolved);
-    setEl('stat-trust-score',        trust);
+    setEl('stat-trust-score',        '—');
 
     const trustBar = document.getElementById('trust-score-bar');
-    if (trustBar) trustBar.style.width = `${trust}%`;
+    if (trustBar) trustBar.style.width = '0%';
 }
 
 // ── Mark Resolved ─────────────────────────────────────────

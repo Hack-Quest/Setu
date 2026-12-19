@@ -1,4 +1,6 @@
 /* frontend/js/volunteers.js */
+requireAuth('login.html');
+
 let allVolunteers = [];
 let currentMainFilter = "all"; // "all" | "available" | "busy"
 

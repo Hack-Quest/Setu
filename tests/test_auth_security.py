@@ -128,12 +128,11 @@ class TestAuthSecurity(unittest.TestCase):
     def test_unauthenticated_request(self):
         """Verify that requests without an Authorization header are blocked (401)"""
         endpoints = [
-            (requests.get, f"{BASE_URL}/dashboard"),
-            (requests.get, f"{BASE_URL}/dashboard/reports"),
             (requests.get, f"{BASE_URL}/volunteers"),
             (requests.post, f"{BASE_URL}/need"),
             (requests.get, f"{BASE_URL}/match"),
             (requests.post, f"{BASE_URL}/assignment/volunteer/dummy"),
+            (requests.get, f"{BASE_URL}/ngo/dummy/dashboard"),
         ]
         for method, url in endpoints:
             resp = method(url)
@@ -191,7 +190,7 @@ class TestAuthSecurity(unittest.TestCase):
     def test_expired_or_invalid_token_rejection(self):
         """Verify that invalid tokens are rejected with 401"""
         headers = {"Authorization": "Bearer badtoken123"}
-        resp = requests.get(f"{BASE_URL}/dashboard", headers=headers)
+        resp = requests.get(f"{BASE_URL}/volunteers", headers=headers)
         self.assertEqual(resp.status_code, 401)
         self.assertIn("Invalid token", resp.json().get("detail", ""))
 

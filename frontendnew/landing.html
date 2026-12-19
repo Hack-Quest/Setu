@@ -428,9 +428,9 @@
                 console.warn("Could not load dynamic stats, using fallbacks:", err);
             }
 
-            animateValue(needs, 1000, 1284, 1500);
-            animateValue(vol, 41000, 42500, 1500);
-            animateValue(ngos, 0, 86, 1500);
+            if (needs) needs.textContent = '—';
+            if (vol) vol.textContent = '—';
+            if (ngos) ngos.textContent = '—';
         };
     </script>
 </body>

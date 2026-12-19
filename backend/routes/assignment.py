@@ -133,8 +133,17 @@ def accept_need(
 
 @router.get("/volunteer/{volunteer_id}")
 def get_volunteer_assignments(
-    volunteer_id: str, token: str = Depends(verify_token)
+    volunteer_id: str, token: dict = Depends(verify_token)
 ):
+    if isinstance(token, dict):
+        role = token.get("role")
+        uid = token.get("uid") or token.get("sub")
+        if role == "volunteer" and uid and uid != volunteer_id:
+            raise HTTPException(
+                status_code=403,
+                detail="Access denied: cannot view another volunteer's assignments",
+            )
+
     from database.needs_db import get_need_by_id
     from database.assignments_db import get_assignments_by_volunteer_id
 
