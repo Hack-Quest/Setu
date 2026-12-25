@@ -422,8 +422,7 @@ class TestNeedRoute:
                 "category": "rescue", "severity": "critical", "consistency": 9}), \
              patch("backend.routes.need.get_coordinates", return_value={"lat": 28.6, "lng": 77.2}), \
              patch("backend.routes.need.save_need", return_value="wh-need-1"), \
-             patch("backend.routes.need.check_corroboration", return_value=2), \
-             patch("backend.routes.need.send_alert"):
+             patch("backend.routes.need.check_corroboration", return_value=2):
             resp = client.post("/webhook", json={
                 "reporter_name": "Ram", "reporter_phone": "9898989898",
                 "description": "House on fire, people trapped inside, need rescue team immediately",

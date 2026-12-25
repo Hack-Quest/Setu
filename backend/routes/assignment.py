@@ -4,7 +4,10 @@ from backend.auth import verify_token, is_admin
 from database.postgres_client import get_db_cursor
 from database.assignments_db import AssignmentConflict, save_assignment
 
+from notifications.telegram import router as telegram_router
+
 router = APIRouter(prefix="/assignment")
+router.include_router(telegram_router)
 
 
 @router.post("/volunteer/{need_id}")

@@ -126,3 +126,9 @@ CREATE INDEX IF NOT EXISTS assignments_need_id_idx ON assignments (need_id);
 CREATE INDEX IF NOT EXISTS assignments_volunteer_id_idx ON assignments (volunteer_id);
 CREATE INDEX IF NOT EXISTS needs_reports_status_idx ON needs_reports (status);
 CREATE INDEX IF NOT EXISTS volunteers_ngo_id_idx ON volunteers (ngo_id);
+
+CREATE TABLE IF NOT EXISTS telegram_links (
+    volunteer_id TEXT PRIMARY KEY REFERENCES volunteers(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL
+);
