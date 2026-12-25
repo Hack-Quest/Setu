@@ -815,13 +815,13 @@ class TestMatchRoutes:
     """HTTP-level tests for /match endpoints."""
 
     def test_run_matcher_unauthorized(self, client):
-        resp = client.get("/match")
+        resp = client.post("/match")
         assert resp.status_code == 401
 
     def test_run_matcher_no_needs(self, client):
         with patch("backend.routes.match.get_open_needs", return_value=[]), \
              patch("backend.routes.match.get_available_volunteers", return_value=[]):
-            resp = client.get("/match", headers=AUTH_HEADERS)
+            resp = client.post("/match", headers=AUTH_HEADERS)
         assert resp.status_code == 200
         assert resp.json()["total_matches_made"] == 0
         assert resp.json()["total_needs_processed"] == 0
@@ -839,7 +839,7 @@ class TestMatchRoutes:
         ]
         with patch("backend.routes.match.get_open_needs", return_value=open_needs), \
              patch("backend.routes.match.get_available_volunteers", return_value=volunteers):
-            resp = client.get("/match", headers=AUTH_HEADERS)
+            resp = client.post("/match", headers=AUTH_HEADERS)
 
         assert resp.status_code == 200
         data = resp.json()
@@ -861,7 +861,7 @@ class TestMatchRoutes:
         with patch("backend.routes.match.get_open_needs", return_value=open_needs), \
              patch("backend.routes.match.get_available_volunteers", return_value=volunteers), \
              patch("backend.routes.match.save_assignment", return_value="a-food-1"):
-            resp = client.get("/match", headers=AUTH_HEADERS)
+            resp = client.post("/match", headers=AUTH_HEADERS)
 
         assert resp.status_code == 200
         data = resp.json()
@@ -882,7 +882,7 @@ class TestMatchRoutes:
         ]
         with patch("backend.routes.match.get_open_needs", return_value=open_needs), \
              patch("backend.routes.match.get_available_volunteers", return_value=volunteers):
-            resp = client.get("/match", headers=AUTH_HEADERS)
+            resp = client.post("/match", headers=AUTH_HEADERS)
 
         assert resp.status_code == 200
         assert resp.json()["total_matches_made"] == 0
@@ -900,7 +900,7 @@ class TestMatchRoutes:
         ]
         with patch("backend.routes.match.get_open_needs", return_value=open_needs), \
              patch("backend.routes.match.get_available_volunteers", return_value=volunteers):
-            resp = client.get("/match", headers=AUTH_HEADERS)
+            resp = client.post("/match", headers=AUTH_HEADERS)
 
         assert resp.status_code == 200
         data = resp.json()
@@ -923,7 +923,7 @@ class TestMatchRoutes:
         with patch("backend.routes.match.get_open_needs", return_value=open_needs), \
              patch("backend.routes.match.get_available_volunteers", return_value=volunteers), \
              patch("backend.routes.match.save_assignment", return_value="a-med-1"):
-            resp = client.get("/match", headers=AUTH_HEADERS)
+            resp = client.post("/match", headers=AUTH_HEADERS)
 
         assert resp.status_code == 200
         data = resp.json()
@@ -945,7 +945,7 @@ class TestMatchRoutes:
         ]
         with patch("backend.routes.match.get_open_needs", return_value=open_needs), \
              patch("backend.routes.match.get_available_volunteers", return_value=volunteers_t2):
-            resp = client.get("/match", headers=AUTH_HEADERS)
+            resp = client.post("/match", headers=AUTH_HEADERS)
 
         assert resp.status_code == 200
         assert resp.json()["total_matches_made"] == 0
@@ -967,7 +967,7 @@ class TestMatchRoutes:
         with patch("backend.routes.match.get_open_needs", return_value=open_needs), \
              patch("backend.routes.match.get_available_volunteers", return_value=volunteers), \
              patch("backend.routes.match.save_assignment", return_value="a-multi"):
-            resp = client.get("/match", headers=AUTH_HEADERS)
+            resp = client.post("/match", headers=AUTH_HEADERS)
 
         assert resp.status_code == 200
         data = resp.json()
@@ -988,7 +988,7 @@ class TestMatchRoutes:
         ]
         with patch("backend.routes.match.get_open_needs", return_value=open_needs), \
              patch("backend.routes.match.get_available_volunteers", return_value=volunteers):
-            resp = client.get("/match", headers=AUTH_HEADERS)
+            resp = client.post("/match", headers=AUTH_HEADERS)
 
         assert resp.status_code == 200
         # Low trust + non-critical → should be skipped (0 matches)

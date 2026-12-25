@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
-from backend.auth import verify_token
+from backend.auth import verify_token, require_verified_ngo
 from database.needs_db import get_open_needs, get_need_by_id
 from database.volunteers_db import get_available_volunteers
-from database.assignments_db import save_assignment
+from database.assignments_db import AssignmentConflict, save_assignment
 import math
 
 router = APIRouter(prefix="/match")
@@ -250,8 +250,8 @@ def find_best_volunteer(need: dict, all_volunteers: list) -> dict | None:
 # ---------------------------------------------------------------------------
 # Main match route — global priority ordering
 # ---------------------------------------------------------------------------
-@router.get("")
-def match_needs(token: dict = Depends(verify_token)):
+@router.post("")
+def match_needs(token: dict = Depends(require_verified_ngo)):
     """
     Runs the global priority matching pass:
     1. Sort all open needs by severity (critical first).
@@ -259,13 +259,6 @@ def match_needs(token: dict = Depends(verify_token)):
     3. Assign the best available volunteer(s) to each need in order.
     4. Track used volunteers so no volunteer is double-dispatched in the same run.
     """
-    if isinstance(token, dict):
-        if token.get("role") not in ["system", "ngo"]:
-            raise HTTPException(
-                status_code=403,
-                detail="Access denied: only NGOs or system administrators can trigger matching"
-            )
-            
     open_needs = get_open_needs()
 
 
@@ -357,7 +350,10 @@ def match_needs(token: dict = Depends(verify_token)):
 
         assigned_list = []
         for score, dist_km, vol in selected:
-            save_assignment(need_id, vol.get("id"))
+            try:
+                save_assignment(need_id, vol["id"], additional=bool(assigned_list))
+            except AssignmentConflict:
+                continue
             assigned_volunteer_ids.add(vol.get("id"))
 
             assigned_list.append({
@@ -367,7 +363,10 @@ def match_needs(token: dict = Depends(verify_token)):
                 "score": round(score, 2),
             })
 
-        first_vol = selected[0][2]
+        if not assigned_list:
+            matches.append({"need_id": need_id, "status": "pending", "reason": "Availability changed"})
+            continue
+        first_vol = next(v for _, _, v in selected if v["id"] == assigned_list[0]["volunteer_id"])
         tier_label = "Tier 1 (NGO-Verified)" if first_vol.get("ngo_verified") else "Tier 2 (Community)"
 
         matches.append({

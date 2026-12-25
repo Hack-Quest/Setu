@@ -160,20 +160,20 @@ def get_need_by_id(doc_id: str) -> dict | None:
     return None
 
 
-def nearby_reports(lat: float, lng: float, category: str) -> list:
-    """Recent candidates in the same category and existing 0.05 degree window."""
+def nearby_reports(lat: float, lng: float, category: str | None) -> list:
+    """Pass None to check for duplicates across classifications."""
     with get_db_cursor() as cur:
         cur.execute(
             """
             SELECT id, reporter_phone, category, disaster_type, description, status,
                    lat, lng, ai_consistency, trust_score, updated_at
             FROM needs_reports
-            WHERE category = %s AND timestamp >= %s
+            WHERE (CAST(%s AS TEXT) IS NULL OR category = %s) AND timestamp >= %s
               AND lat BETWEEN %s AND %s AND lng BETWEEN %s AND %s
               AND status IN ('secondary_review', 'open', 'assigned')
               AND NOT possible_duplicate AND ai_consistency IS DISTINCT FROM 0
             """,
-            (category, datetime.now(timezone.utc) - timedelta(hours=2),
+            (category, category, datetime.now(timezone.utc) - timedelta(hours=2),
              lat - 0.05, lat + 0.05, lng - 0.05, lng + 0.05),
         )
         return cur.fetchall()

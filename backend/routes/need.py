@@ -65,7 +65,7 @@ def _rescore_held_reports(new_report: dict):
 def _auto_match_for_need(need_id: str) -> bool:
     from database.needs_db import get_need_by_id
     from database.volunteers_db import get_available_volunteers
-    from database.assignments_db import save_assignment
+    from database.assignments_db import AssignmentConflict, save_assignment
     from backend.routes.match import find_best_volunteer, MAX_DISPATCH_KM
 
     need = get_need_by_id(need_id)
@@ -78,7 +78,10 @@ def _auto_match_for_need(need_id: str) -> bool:
     if not best or best.get("_distance_km", 999) > MAX_DISPATCH_KM:
         return False
 
-    return bool(save_assignment(need_id, best["id"]))
+    try:
+        return bool(save_assignment(need_id, best["id"]))
+    except AssignmentConflict:
+        return False
 
 
 def _record_review(need_id: str, *, approve: bool):
@@ -178,9 +181,10 @@ def process_and_save_need(data: NeedInput, background_tasks: BackgroundTasks):
         phone = normalize_phone(data.reporter_phone)
         verification_payload["reporter_phone"] = phone
         validation = run_common_validation(verification_payload)
-        nearby = nearby_reports(lat, lng, category) if validation["passed"] else []
+        nearby = nearby_reports(lat, lng, None) if validation["passed"] else []
         duplicate = any(normalize_phone(row["reporter_phone"]) == phone for row in nearby)
-        trust_result = _score(verification_payload, consistency, validation, nearby)
+        supporting = [row for row in nearby if row["category"] == category]
+        trust_result = _score(verification_payload, consistency, validation, supporting)
         trust_score = trust_result["score"]
         dispatch_action = trust_result["dispatch_action"]
         if duplicate:
