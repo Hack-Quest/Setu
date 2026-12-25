@@ -1,109 +1,97 @@
 from database.postgres_client import get_db_cursor
-from datetime import datetime, timezone
 import uuid
 
-# These helpers ensure the statuses are synced across collections
-from database.needs_db import update_need_status
-from database.volunteers_db import update_volunteer_status
+class AssignmentConflict(Exception):
+    """The assignment or capacity changed after the caller selected it."""
 
-def save_assignment(need_id: str, volunteer_id: str) -> str:
-    """
-    Creates a new assignment and automatically updates the 
-    status of both the volunteer and the community need.
-    """
-    # Fetch volunteer details
-    with get_db_cursor(commit=False) as cur:
-        cur.execute("SELECT * FROM volunteers WHERE id = %s", (volunteer_id,))
-        vol_data = cur.fetchone() or {}
 
-    # Fetch need details
-    with get_db_cursor(commit=False) as cur:
-        cur.execute("SELECT * FROM needs_reports WHERE id = %s", (need_id,))
-        need_data = cur.fetchone() or {}
-
+def save_assignment(need_id: str, volunteer_id: str, *, additional=False) -> str:
+    """Lock need then volunteer in every writer so simultaneous claims serialize."""
     doc_id = uuid.uuid4().hex
-    assigned_at = datetime.now(timezone.utc)
-
-    # 1. Create the assignment record
     with get_db_cursor(commit=True) as cur:
-        cur.execute(
-            """
-            INSERT INTO assignments (
-                id, need_id, need_description, need_location, volunteer_id, 
-                volunteer_name, volunteer_phone, assigned_at, status, resolved_at
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """,
-            (
-                doc_id, need_id, need_data.get("description", ""), need_data.get("location_text", ""),
-                volunteer_id, vol_data.get("name", ""), vol_data.get("phone", ""),
-                assigned_at, "assigned", None
-            )
-        )
-    
-    # 2. Update the connected systems
-    update_need_status(need_id, "assigned")        
+        cur.execute("SELECT * FROM needs_reports WHERE id = %s FOR UPDATE", (need_id,))
+        need_data = cur.fetchone()
+        expected = "assigned" if additional else "open"
+        if not need_data or need_data["status"] != expected:
+            raise AssignmentConflict("Report is no longer available")
 
-    # 3. Update active assignments counter & availability
-    with get_db_cursor(commit=True) as cur:
-        cur.execute("SELECT active_assignments FROM volunteers WHERE id = %s", (volunteer_id,))
-        vol_row = cur.fetchone()
-        current = (vol_row.get("active_assignments", 0) if vol_row else 0) or 0
-        new_count = current + 1
-        available = False if new_count >= 3 else True
-        
+        cur.execute("SELECT * FROM volunteers WHERE id = %s FOR UPDATE", (volunteer_id,))
+        vol_data = cur.fetchone()
+        if not vol_data or not vol_data["available"]:
+            raise AssignmentConflict("Volunteer is unavailable")
+
         cur.execute(
-            """
-            UPDATE volunteers SET 
-                active_assignments = %s,
-                available = %s,
-                updated_at = %s
-            WHERE id = %s
-            """,
-            (new_count, available, datetime.now(timezone.utc), volunteer_id)
+            """SELECT volunteer_id FROM assignments
+               WHERE need_id = %s AND status IS DISTINCT FROM 'resolved'""",
+            (need_id,),
         )
-    
+        current = {row["volunteer_id"] for row in cur.fetchall()}
+        if volunteer_id in current or len(current) >= 3 or (current and not additional):
+            raise AssignmentConflict("Report already assigned")
+
+        cur.execute(
+            """UPDATE volunteers
+               SET active_assignments = COALESCE(active_assignments, 0) + 1,
+                   available = COALESCE(active_assignments, 0) + 1 < 3,
+                   updated_at = CURRENT_TIMESTAMP
+               WHERE id = %s AND available AND COALESCE(active_assignments, 0) < 3
+               RETURNING id""",
+            (volunteer_id,),
+        )
+        if not cur.fetchone():
+            raise AssignmentConflict("Volunteer at capacity")
+        cur.execute(
+            """INSERT INTO assignments (
+                   id, need_id, need_description, need_location, volunteer_id,
+                   volunteer_name, volunteer_phone, assigned_at, status
+               ) VALUES (%s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP, 'assigned')""",
+            (doc_id, need_id, need_data.get("description"), need_data.get("location_text"),
+             volunteer_id, vol_data.get("name"), vol_data.get("phone")),
+        )
+        cur.execute(
+            "UPDATE needs_reports SET status = 'assigned', updated_at = CURRENT_TIMESTAMP WHERE id = %s",
+            (need_id,),
+        )
+
     print(f"[INFO] Assignment {doc_id} created: Volunteer {volunteer_id} -> Need {need_id}")
     return doc_id
 
 
-def resolve_assignment(doc_id: str, need_id: str, volunteer_id: str):
-    """
-    Marks the job as done, resolves the need, and frees up the volunteer.
-    """
-    resolved_at = datetime.now(timezone.utc)
-
+def resolve_assignment(doc_id: str, need_id: str, volunteer_id: str, *, ngo_id=None) -> bool:
+    """Return whether this resolution closed the last outstanding assignment."""
     with get_db_cursor(commit=True) as cur:
+        cur.execute("SELECT id FROM needs_reports WHERE id = %s FOR UPDATE", (need_id,))
+        if not cur.fetchone():
+            raise AssignmentConflict("Report no longer exists")
+        cur.execute("SELECT ngo_id FROM volunteers WHERE id = %s FOR UPDATE", (volunteer_id,))
+        volunteer = cur.fetchone()
+        if not volunteer or (ngo_id is not None and volunteer["ngo_id"] != ngo_id):
+            raise AssignmentConflict("Volunteer no longer available to this caller")
         cur.execute(
-            """
-            UPDATE assignments SET 
-                status = 'resolved',
-                resolved_at = %s
-            WHERE id = %s
-            """,
-            (resolved_at, doc_id)
+            """UPDATE assignments SET status = 'resolved', resolved_at = CURRENT_TIMESTAMP
+               WHERE id = %s AND need_id = %s AND volunteer_id = %s
+                 AND status = 'assigned' AND resolved_at IS NULL RETURNING id""",
+            (doc_id, need_id, volunteer_id),
         )
-    
-    update_need_status(need_id, "resolved")      
-    
-    with get_db_cursor(commit=True) as cur:
-        cur.execute("SELECT active_assignments FROM volunteers WHERE id = %s", (volunteer_id,))
-        vol_row = cur.fetchone()
-        current = (vol_row.get("active_assignments", 0) if vol_row else 1) or 0
-        new_count = max(0, current - 1)
-        available = True if new_count < 3 else False
-        
+        if not cur.fetchone():
+            raise AssignmentConflict("Assignment is no longer active")
         cur.execute(
-            """
-            UPDATE volunteers SET 
-                active_assignments = %s,
-                available = %s,
-                updated_at = %s
-            WHERE id = %s
-            """,
-            (new_count, available, datetime.now(timezone.utc), volunteer_id)
+            """UPDATE volunteers
+               SET active_assignments = GREATEST(COALESCE(active_assignments, 0) - 1, 0),
+                   available = CASE WHEN active_assignments >= 3 THEN active_assignments - 1 < 3
+                                    ELSE available END,
+                   updated_at = CURRENT_TIMESTAMP
+               WHERE id = %s""",
+            (volunteer_id,),
         )
-    
-    print(f"[OK] Assignment {doc_id} resolved! Volunteer is free again.")
+        cur.execute(
+            """UPDATE needs_reports SET status = 'resolved', updated_at = CURRENT_TIMESTAMP
+               WHERE id = %s AND NOT EXISTS (
+                   SELECT 1 FROM assignments WHERE need_id = %s AND status IS DISTINCT FROM 'resolved'
+               ) RETURNING id""",
+            (need_id, need_id),
+        )
+        return bool(cur.fetchone())
 
 
 def get_assignments_by_volunteer_id(volunteer_id: str):

@@ -108,3 +108,14 @@ def test_default_answer_stays_held(intake):
 def test_action_after_adjustment(score, consistency, action):
     result = verification.finalize_score({"score": score, "reasons": []}, "", consistency)
     assert result["dispatch_action"] == action
+
+
+def test_duplicate_with_changed_category_and_distance(intake):
+    submit, classify, match, _ = intake
+    submit("9876543210")
+    classify.return_value = {"category": "medical", "severity": "critical", "consistency": 9}
+    repeat = submit("+919876543210", lat=28.61)
+    assert repeat["possible_duplicate"] and repeat["status"] == "secondary_review"
+    assert not submit("09876543210", lat=29.6)["possible_duplicate"]
+    assert submit("9876543211")["trust_score"] == 52
+    match.assert_not_called()

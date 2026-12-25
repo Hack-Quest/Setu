@@ -1,8 +1,8 @@
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
-from backend.auth import verify_token
+from backend.auth import verify_token, is_admin
 from database.postgres_client import get_db_cursor
-from database.assignments_db import save_assignment
+from database.assignments_db import AssignmentConflict, save_assignment
 
 router = APIRouter(prefix="/assignment")
 
@@ -105,6 +105,9 @@ def accept_need(
             detail="Need is already claimed by or assigned to another volunteer.",
         )
 
+    if need_status != "open":
+        raise HTTPException(status_code=409, detail="Report is not open")
+
     # 5. Check eligibility: Tier 1 for sensitive cases, and skill compatibility
     if is_sensitive_case(need) and not vol.get("ngo_verified"):
         raise HTTPException(
@@ -126,23 +129,27 @@ def accept_need(
             "assignment_id": assignment_id,
             "message": f"Volunteer {resolved_volunteer_id} is now handling Need {need_id}",
         }
-    except Exception as e:
-        print(f"Error in accept_need: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+    except AssignmentConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+def _check_assignment_access(token: dict, volunteer_id: str):
+    uid = token.get("uid") or token.get("sub")
+    if is_admin(token) or (uid and token.get("role") == "volunteer" and uid == volunteer_id):
+        return None
+    if uid and token.get("role") == "ngo":
+        with get_db_cursor() as cur:
+            cur.execute("SELECT 1 FROM volunteers WHERE id = %s AND ngo_id = %s", (volunteer_id, uid))
+            if cur.fetchone():
+                return uid
+    raise HTTPException(status_code=403, detail="Not your assignment")
 
 
 @router.get("/volunteer/{volunteer_id}")
 def get_volunteer_assignments(
     volunteer_id: str, token: dict = Depends(verify_token)
 ):
-    if isinstance(token, dict):
-        role = token.get("role")
-        uid = token.get("uid") or token.get("sub")
-        if role == "volunteer" and uid and uid != volunteer_id:
-            raise HTTPException(
-                status_code=403,
-                detail="Access denied: cannot view another volunteer's assignments",
-            )
+    _check_assignment_access(token, volunteer_id)
 
     from database.needs_db import get_need_by_id
     from database.assignments_db import get_assignments_by_volunteer_id
@@ -180,22 +187,11 @@ def resolve(assignment_id: str, token: dict = Depends(verify_token)):
             status_code=404, detail=f"Assignment '{assignment_id}' not found"
         )
 
-    # Prevent double-resolution
-    if doc.get("resolved_at") is not None or doc.get("status") == "resolved":
-        raise HTTPException(
-            status_code=409, detail="Assignment already resolved"
-        )
-
     need_id = doc.get("need_id")
     volunteer_id = doc.get("volunteer_id")
-
-    # Only the assigned volunteer, an NGO, or the system may resolve.
-    role = token.get("role") if isinstance(token, dict) else None
-    uid = token.get("uid") if isinstance(token, dict) else None
-    if role == "volunteer" and uid != volunteer_id:
-        raise HTTPException(status_code=403, detail="Not your assignment")
-    if role not in ("volunteer", "ngo", "system"):
-        raise HTTPException(status_code=403, detail="Access denied: unauthorized role")
+    ngo_id = _check_assignment_access(token, volunteer_id)
+    if doc.get("resolved_at") is not None or doc.get("status") == "resolved":
+        raise HTTPException(status_code=409, detail="Assignment already resolved")
 
     if not need_id or not volunteer_id:
         raise HTTPException(
@@ -203,10 +199,14 @@ def resolve(assignment_id: str, token: dict = Depends(verify_token)):
             detail="Assignment data corrupted: missing need_id or volunteer_id",
         )
 
-    resolve_assignment(assignment_id, need_id, volunteer_id)
+    try:
+        closed = resolve_assignment(assignment_id, need_id, volunteer_id, ngo_id=ngo_id)
+    except AssignmentConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     return {
         "status": "resolved",
         "assignment_id": assignment_id,
-        "message": "Case closed. Volunteer is now available again.",
+        "need_resolved": closed,
+        "message": "Assignment resolved.",
     }

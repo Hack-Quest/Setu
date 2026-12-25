@@ -298,7 +298,7 @@ class TestAssignmentsDB:
 
     def test_save_assignment_returns_id(self, mock_cursor):
         mock_cursor.fetchone.return_value = {
-            "active_assignments": 0,
+            "active_assignments": 0, "status": "open", "available": True,
             "id": "vol-1",
             "name": "Ravi",
             "phone": "9999999999",
@@ -315,7 +315,7 @@ class TestAssignmentsDB:
 
     def test_save_assignment_updates_tables(self, mock_cursor):
         mock_cursor.fetchone.return_value = {
-            "active_assignments": 0,
+            "active_assignments": 0, "status": "open", "available": True,
             "id": "vol-2",
             "name": "Priya",
             "phone": "8888888888",
