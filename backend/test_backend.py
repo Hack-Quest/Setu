@@ -53,15 +53,8 @@ AUTH_HEADERS = {"Authorization": f"Bearer {VALID_TOKEN}"}
 
 @pytest.fixture(scope="module")
 def client():
-    """Full FastAPI TestClient with all external I/O mocked."""
-    fake_cursor = MagicMock()
-    fake_cursor.fetchone.return_value = None
-    fake_cursor.fetchall.return_value = []
-
-    with patch("database.postgres_client.get_db_cursor") as mock_db_cursor, \
-         patch("ai_processing.gemini_processor.client") as mock_gemini:
-
-        mock_db_cursor.return_value.__enter__.return_value = fake_cursor
+    """FastAPI TestClient with Gemini mocked. The root conftest.py fakes the database."""
+    with patch("ai_processing.gemini_processor.client") as mock_gemini:
 
         mock_resp = MagicMock()
         mock_resp.text = json.dumps({
@@ -430,7 +423,7 @@ class TestNeedRoute:
              patch("backend.routes.need.get_coordinates", return_value={"lat": 28.6, "lng": 77.2}), \
              patch("backend.routes.need.save_need", return_value="wh-need-1"), \
              patch("backend.routes.need.check_corroboration", return_value=2), \
-             patch("notifications.gmail_alert.send_alert"):
+             patch("backend.routes.need.send_alert"):
             resp = client.post("/webhook", json={
                 "reporter_name": "Ram", "reporter_phone": "9898989898",
                 "description": "House on fire, people trapped inside, need rescue team immediately",
@@ -527,7 +520,8 @@ class TestVolunteerRoute:
 class TestVolunteerAuth:
 
     def test_register_new_volunteer_success(self, client):
-        with patch("database.volunteers_db.get_db_cursor") as mock_get_db:
+        with patch("database.volunteers_db.get_db_cursor") as mock_get_db, \
+             patch("database.geocoding.get_coordinates", return_value={"lat": 22.5, "lng": 88.3}):
             cursor = MagicMock()
             cursor.fetchone.return_value = None  # Email not taken
             mock_get_db.return_value.__enter__.return_value = cursor
@@ -1407,14 +1401,14 @@ class TestAssignmentRoute:
 class TestNGORoute:
 
     def test_register_ngo_success(self, client):
-        with patch("database.ngos_db.save_ngo", return_value="ngo-001"), \
-             patch("database.geocoding.get_coordinates", return_value={"lat": 22.5, "lng": 88.3}):
+        with patch("backend.routes.ngo.save_ngo", return_value="ngo-001"), \
+             patch("backend.routes.ngo.get_coordinates", return_value={"lat": 22.5, "lng": 88.3}):
             resp = client.post("/ngo/register", json={
                 "name": "HelpIndia NGO", "reg_number": "NGO/KP/001",
                 "location": "Kolkata", "radius": 100.0
             })
         assert resp.status_code == 200
-        assert "id" in resp.json()
+        assert resp.json()["id"] == "ngo-001"
 
     def test_register_ngo_verified_field_stripped(self, client):
         """Submitted 'verified=True' must be ignored on public registration."""

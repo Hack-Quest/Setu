@@ -1,13 +1,4 @@
-fastapi
-uvicorn
-google-genai
-python-dotenv
-requests
-slowapi
-bcrypt
-psycopg2-binary
-googlemaps
-passlib[bcrypt]
-pytest
-pytest-asyncio
-PyJWT
+# Everything for local development: the app plus test tools
+-r backend/requirements.txt
+pytest==9.2.0
+pytest-asyncio==1.5.0
