@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail, KeyRound, ArrowRight, ArrowLeft, AlertTriangle, CheckCircle2, Loader2, LogOut } from 'lucide-react';
 import ApiService from '../services/api';
@@ -13,6 +13,46 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [devIdentities, setDevIdentities] = useState(null);
+  const [devRole, setDevRole] = useState('volunteer');
+  const [devId, setDevId] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    ApiService.getDevIdentities().then((res) => {
+      if (!active || !res.ok || !res.data) return;
+      const vols = Array.isArray(res.data.volunteers) ? res.data.volunteers : [];
+      const ngos = Array.isArray(res.data.ngos) ? res.data.ngos : [];
+      if (vols.length === 0 && ngos.length === 0) return;
+      setDevIdentities({ volunteers: vols, ngos });
+      if (vols.length > 0) {
+        setDevRole('volunteer');
+        setDevId(vols[0].id);
+      } else {
+        setDevRole('ngo');
+        setDevId(ngos[0].id);
+      }
+    });
+    return () => { active = false; };
+  }, []);
+
+  const handleDevLogin = async () => {
+    if (!devId) return;
+    setError(null);
+    setNotice(null);
+    setIsLoading(true);
+    try {
+      const res = await ApiService.devLogin(devRole, devId);
+      if (res.ok && res.data?.token) {
+        setSession(ApiService.getAuthSession());
+        navigate(res.data.role === 'ngo' ? '/ngo-dashboard' : '/volunteer-dashboard');
+      } else {
+        setError(res.error || 'Could not sign in with that account.');
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleSendOtp = async (e) => {
     e.preventDefault();
@@ -59,6 +99,7 @@ export default function LoginPage() {
         const role = res.data.role;
         if (role === 'ngo') navigate('/ngo-dashboard');
         else if (role === 'volunteer') navigate('/volunteer-dashboard');
+        else if (role === 'admin') navigate('/admin');
         else navigate('/dashboard');
       } else {
         setError(res.error || res.data?.message || 'Invalid or expired verification code.');
@@ -152,7 +193,7 @@ export default function LoginPage() {
               </div>
               <div className="flex flex-col gap-2.5">
                 <Link
-                  to={session.role === 'ngo' ? '/ngo-dashboard' : session.role === 'volunteer' ? '/volunteer-dashboard' : '/dashboard'}
+                  to={session.role === 'ngo' ? '/ngo-dashboard' : session.role === 'volunteer' ? '/volunteer-dashboard' : session.role === 'admin' ? '/admin' : '/dashboard'}
                   className="w-full min-h-[46px] px-4 py-2.5 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition"
                 >
                   <span>Go to Workspace</span>
@@ -258,6 +299,58 @@ export default function LoginPage() {
                 </button>
               </div>
             </form>
+          )}
+
+          {!session?.token && devIdentities && (
+            <div className="pt-5 border-t border-slate-200 space-y-3">
+              <div className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                Developer Quick Login
+              </div>
+              <div className="grid grid-cols-1 gap-2.5">
+                <select
+                  aria-label="Developer role"
+                  value={devRole}
+                  onChange={(e) => {
+                    const nextRole = e.target.value;
+                    setDevRole(nextRole);
+                    const list = nextRole === 'ngo' ? devIdentities.ngos : devIdentities.volunteers;
+                    setDevId(list[0]?.id || '');
+                  }}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm text-[#17324F]"
+                >
+                  <option value="volunteer">Volunteer</option>
+                  <option value="ngo">NGO</option>
+                </select>
+                <select
+                  aria-label="Developer account"
+                  value={devId}
+                  onChange={(e) => setDevId(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm text-[#17324F]"
+                >
+                  {(devRole === 'ngo' ? devIdentities.ngos : devIdentities.volunteers).map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name} ({item.id})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={isLoading || !devId}
+                  onClick={handleDevLogin}
+                  className="w-full min-h-[42px] px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-bold text-sm rounded-xl transition"
+                >
+                  Quick Sign In
+                </button>
+              </div>
+            </div>
+          )}
+          {!session?.token && (
+            <p className="text-center text-xs text-[#526277]">
+              New to SETU?{' '}
+              <Link to="/signup" className="font-bold text-[#16877F] hover:underline">
+                Create an account
+              </Link>
+            </p>
           )}
         </div>
       </main>

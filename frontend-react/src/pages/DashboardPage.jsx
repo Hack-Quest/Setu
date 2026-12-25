@@ -42,8 +42,31 @@ export default function DashboardPage() {
   // Form Inputs
   const [reportText, setReportText] = useState('');
   const [locationText, setLocationText] = useState('');
+  const [reportLat, setReportLat] = useState(null);
+  const [reportLng, setReportLng] = useState(null);
+  const [isLocating, setIsLocating] = useState(false);
   const [reporterName, setReporterName] = useState('');
   const [reporterPhone, setReporterPhone] = useState('');
+
+  const handleUseMyLocation = () => {
+    if (!navigator.geolocation) {
+      showToast('Location sharing is not supported in this browser.', 'error');
+      return;
+    }
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setReportLat(Number(pos.coords.latitude.toFixed(6)));
+        setReportLng(Number(pos.coords.longitude.toFixed(6)));
+        setIsLocating(false);
+      },
+      () => {
+        showToast('Could not access your location. Please type it in instead.', 'error');
+        setIsLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
 
   // UI Filters, Search, Modals
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -145,8 +168,8 @@ export default function DashboardPage() {
       showToast('Please enter a 10-digit contact phone number.', 'error');
       return;
     }
-    if (!locationText.trim()) {
-      showToast('Please enter a location or landmark.', 'error');
+    if (!locationText.trim() && (reportLat == null || reportLng == null)) {
+      showToast('Please enter a location or use your current location.', 'error');
       return;
     }
     if (reportText.trim().length < 10) {
@@ -160,12 +183,16 @@ export default function DashboardPage() {
         reporter_name: reporterName.trim(),
         description: reportText.trim(),
         location_text: locationText.trim(),
+        lat: reportLat,
+        lng: reportLng,
         reporter_phone: reporterPhone.trim(),
       });
 
       if (res.ok) {
         setReportText('');
         setLocationText('');
+        setReportLat(null);
+        setReportLng(null);
         setReporterName('');
         setReporterPhone('');
         showToast(
@@ -286,6 +313,7 @@ export default function DashboardPage() {
     if (verification_status === 'review' || verification_status === 'pending') {
       return 'Needs verification';
     }
+    if (trust_score == null) return 'Pending review';
     return trust_score >= 80 ? 'Verified report' : 'Preliminary check';
   };
 
@@ -368,6 +396,13 @@ export default function DashboardPage() {
             >
               <Building2 className="w-3.5 h-3.5" />
               <span>NGO Workspace</span>
+            </Link>
+            <Link
+              to="/map"
+              className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-teal-300 hover:text-white border border-slate-700 transition hidden sm:inline-flex items-center gap-1.5"
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              <span>Map</span>
             </Link>
             <Link
               to="/volunteer-dashboard"
@@ -664,9 +699,10 @@ export default function DashboardPage() {
             {attentionNeeds.slice(0, 4).map((need) => {
               const sev = getSeverityInfo(need.severity);
               const statusText = getStatusLabel(need.status);
+              const trustScore = need.trust_score ?? need.trust_result?.trust_score ?? null;
               const verificationText = getVerificationLabel(
                 need.verification_status,
-                need.trust_score || need.trust_result?.trust_score || 85
+                trustScore
               );
 
               return (
@@ -700,14 +736,16 @@ export default function DashboardPage() {
                     <div>
                       <span className="text-xs font-semibold text-slate-500 uppercase block">Required Relief</span>
                       <span className="font-bold text-slate-900">
-                        {need.quantity} {need.unit || 'units'} ({need.item || need.need_type})
+                        {need.quantity != null
+                          ? `${need.quantity} ${need.unit || 'units'} (${need.item || need.need_type || need.help_needed || 'relief'})`
+                          : (need.help_needed || need.category || need.disaster_type || 'Not specified')}
                       </span>
                     </div>
                     <div>
                       <span className="text-xs font-semibold text-slate-500 uppercase block">Location</span>
                       <span className="font-bold text-slate-900 truncate block flex items-center gap-1">
                         <MapPin className="w-3.5 h-3.5 text-teal-700 flex-shrink-0" />
-                        <span className="truncate">{need.location_text || 'Coordinates available'}</span>
+                        <span className="truncate">{need.location_text || 'Location not provided'}</span>
                       </span>
                     </div>
                   </div>
@@ -717,7 +755,7 @@ export default function DashboardPage() {
                     <div className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-700">
                       <ShieldCheck className="w-4 h-4 text-emerald-700 flex-shrink-0" />
                       <span>{verificationText}</span>
-                      <span className="text-slate-400">({need.trust_score || need.trust_result?.trust_score || 85}%)</span>
+                      {trustScore != null && <span className="text-slate-400">({trustScore}%)</span>}
                     </div>
 
                     <button
@@ -806,21 +844,43 @@ export default function DashboardPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label htmlFor="report-location" className="block text-sm font-bold text-[#0F172A] mb-1">
-                      Location or Landmark <span className="text-red-600">*</span>
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label htmlFor="report-location" className="block text-sm font-bold text-[#0F172A]">
+                        Location or Landmark {reportLat == null && <span className="text-red-600">*</span>}
+                      </label>
+                      <button
+                        type="button"
+                        disabled={isLocating}
+                        onClick={handleUseMyLocation}
+                        className="text-xs font-bold text-[#0D9488] hover:underline disabled:opacity-60"
+                      >
+                        {isLocating ? 'Locating...' : 'Use my location'}
+                      </button>
+                    </div>
                     <div className="relative">
                       <MapPin className="w-5 h-5 absolute left-3 top-3 text-slate-400 pointer-events-none" />
                       <input
                         id="report-location"
                         type="text"
-                        required
+                        required={reportLat == null}
                         value={locationText}
                         onChange={(e) => setLocationText(e.target.value)}
-                        placeholder="e.g. Meppadi High School"
+                        placeholder="Area, landmark, and city"
                         className="w-full text-base pl-10 pr-3 py-2.5 bg-slate-50 border-2 border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:border-teal-600 font-medium"
                       />
                     </div>
+                    {reportLat != null && reportLng != null && (
+                      <div className="text-xs text-emerald-700 font-semibold mt-1 flex items-center justify-between">
+                        <span>GPS attached: {reportLat}, {reportLng}</span>
+                        <button
+                          type="button"
+                          onClick={() => { setReportLat(null); setReportLng(null); }}
+                          className="text-slate-500 hover:text-slate-800 underline"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   <div>
@@ -991,7 +1051,7 @@ export default function DashboardPage() {
                           <button
                             type="button"
                             disabled={isProcessing}
-                            onClick={() => handleResolveAssignment(assignment.id)}
+                            onClick={() => handleResolveAssignment(assignment.assignment_id || assignment.id)}
                             className="w-full min-h-[48px] px-4 py-2.5 bg-[#15803D] hover:bg-emerald-800 active:bg-emerald-900 text-white font-bold text-sm sm:text-base rounded-xl transition shadow flex items-center justify-center gap-2 border border-emerald-800 focus:ring-4 focus:ring-emerald-200 disabled:opacity-50 cursor-pointer"
                           >
                             {isProcessing ? (
@@ -1088,9 +1148,10 @@ export default function DashboardPage() {
                   const sev = getSeverityInfo(need.severity);
                   const isResolved = need.status === 'resolved';
                   const statusText = getStatusLabel(need.status);
+                  const trustScore = need.trust_score ?? need.trust_result?.trust_score ?? null;
                   const verificationText = getVerificationLabel(
                     need.verification_status,
-                    need.trust_score || need.trust_result?.trust_score || 85
+                    trustScore
                   );
 
                   return (
@@ -1142,14 +1203,16 @@ export default function DashboardPage() {
                         <div>
                           <span className="text-slate-500 font-bold text-xs block uppercase">Required Relief</span>
                           <span className="font-bold text-slate-900">
-                            {need.quantity} {need.unit || 'units'} ({need.item || need.need_type})
+                            {need.quantity != null
+                              ? `${need.quantity} ${need.unit || 'units'} (${need.item || need.need_type || need.help_needed || 'relief'})`
+                              : (need.help_needed || need.category || need.disaster_type || 'Not specified')}
                           </span>
                         </div>
                         <div>
                           <span className="text-slate-500 font-bold text-xs block uppercase">Location</span>
                           <span className="font-bold text-slate-900 flex items-center gap-1 truncate">
                             <MapPin className="w-3.5 h-3.5 text-teal-700 flex-shrink-0" />
-                            <span className="truncate">{need.location_text || 'Coordinates available'}</span>
+                            <span className="truncate">{need.location_text || 'Location not provided'}</span>
                           </span>
                         </div>
                         <div>
@@ -1158,7 +1221,7 @@ export default function DashboardPage() {
                           </span>
                           <span className="font-bold text-slate-900 flex items-center gap-1">
                             <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                            <span>{verificationText} ({need.trust_score || need.trust_result?.trust_score || 85}%)</span>
+                            <span>{verificationText}{trustScore != null ? ` (${trustScore}%)` : ''}</span>
                           </span>
                         </div>
                       </div>
@@ -1189,7 +1252,7 @@ export default function DashboardPage() {
                           <div className="flex items-center gap-2">
                             <Building2 className="w-4 h-4 text-slate-700" />
                             <span>
-                              <strong>Coordinating NGO:</strong> {need.ngo?.name || 'Kerala Relief Network'}
+                              <strong>Coordinating NGO:</strong> {need.ngo?.name || need.ngo?.ngo_name || 'Not assigned'}
                             </span>
                           </div>
                           <div className="flex items-center gap-2">
@@ -1282,7 +1345,9 @@ export default function DashboardPage() {
                   <span className="text-xs font-bold uppercase text-slate-500 block">Location</span>
                   <span className="font-bold text-slate-900 text-base">{selectedNeed.location_text}</span>
                   <span className="text-xs text-slate-600 block">
-                    Lat: {selectedNeed.latitude || '11.6854'}, Lng: {selectedNeed.longitude || '76.1320'}
+                    {((selectedNeed.lat ?? selectedNeed.latitude) != null && (selectedNeed.lng ?? selectedNeed.longitude) != null)
+                      ? `Lat: ${selectedNeed.lat ?? selectedNeed.latitude}, Lng: ${selectedNeed.lng ?? selectedNeed.longitude}`
+                      : 'Coordinates not available'}
                   </span>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
@@ -1322,12 +1387,12 @@ export default function DashboardPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
                     <div>
                       <span className="text-xs text-slate-500 font-bold block uppercase">NGO Partner</span>
-                      <span className="font-bold text-slate-900">{selectedNeed.ngo?.name || 'Kerala Relief Network'}</span>
-                      <span className="text-xs text-slate-600 block">{selectedNeed.ngo?.location_text || 'Relief Hub'}</span>
+                      <span className="font-bold text-slate-900">{selectedNeed.ngo?.name || selectedNeed.ngo?.ngo_name || 'Not assigned'}</span>
+                      <span className="text-xs text-slate-600 block">{selectedNeed.ngo?.location_text || selectedNeed.ngo?.location || '—'}</span>
                     </div>
                     <div>
                       <span className="text-xs text-slate-500 font-bold block uppercase">Dispatched Responder</span>
-                      <span className="font-bold text-slate-900">{selectedNeed.volunteer?.name || 'Rahul Sharma'}</span>
+                      <span className="font-bold text-slate-900">{selectedNeed.volunteer?.name || 'Not assigned'}</span>
                       <span className="text-xs text-slate-600 block">Contact: {selectedNeed.volunteer?.phone || 'Not provided'}</span>
                     </div>
                   </div>

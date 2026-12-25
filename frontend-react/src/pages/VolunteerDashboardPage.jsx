@@ -35,6 +35,10 @@ export default function VolunteerDashboardPage() {
   const [systemMode, setSystemMode] = useState(ApiService.isMockMode() ? 'mock' : 'live');
   const isMock = systemMode === 'mock';
 
+  // Telegram Connect State
+  const [telegramLink, setTelegramLink] = useState(null);
+  const [isConnectingTelegram, setIsConnectingTelegram] = useState(false);
+
   // Filter Tabs: 'ALL' | 'NEW' | 'IN_PROGRESS' | 'COMPLETED'
   const [statusFilter, setStatusFilter] = useState('ALL');
 
@@ -135,6 +139,21 @@ export default function VolunteerDashboardPage() {
   // --------------------------------------------------------------------------
   // Mode Controls
   // --------------------------------------------------------------------------
+  const handleConnectTelegram = async () => {
+    setIsConnectingTelegram(true);
+    try {
+      const res = await ApiService.connectTelegram();
+      if (res.ok && res.data?.url) {
+        setTelegramLink(res.data.url);
+        showToast('Telegram link ready. Open it within 10 minutes to finish connecting.', 'success');
+      } else {
+        showToast(res.error || 'Could not create Telegram link.', 'error');
+      }
+    } finally {
+      setIsConnectingTelegram(false);
+    }
+  };
+
   const handleSignOut = () => {
     ApiService.logout();
     navigate('/login', { replace: true });
@@ -190,7 +209,7 @@ export default function VolunteerDashboardPage() {
     setIsResolving(true);
     try {
       const res = await ApiService.resolveAssignment(
-        activeTaskToResolve.id,
+        activeTaskToResolve.assignment_id || activeTaskToResolve.id,
         resolutionNotes.trim()
       );
       if (res.ok) {
@@ -334,7 +353,17 @@ export default function VolunteerDashboardPage() {
             </div>
 
             {/* Availability Toggle (mock mode only — not exposed by backend) */}
-            <div className="flex items-center gap-3 self-start sm:self-auto shrink-0">
+            <div className="flex items-center gap-2 self-start sm:self-auto shrink-0 flex-wrap">
+              {!isMock && (
+                <button
+                  type="button"
+                  disabled={isConnectingTelegram}
+                  onClick={handleConnectTelegram}
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#17324F] hover:bg-[#0E2338] disabled:opacity-60 text-white transition"
+                >
+                  {isConnectingTelegram ? 'Connecting...' : 'Connect Telegram'}
+                </button>
+              )}
               {isMock && (
                 <button
                   type="button"
@@ -371,6 +400,20 @@ export default function VolunteerDashboardPage() {
           </div>
 
           {/* Quick Metrics Bar */}
+          {telegramLink && (
+            <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-900 flex flex-wrap items-center justify-between gap-2">
+              <span>Open this one-time link in Telegram to receive assignment alerts:</span>
+              <a
+                href={telegramLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded-lg bg-[#16877F] hover:bg-teal-800 text-white font-bold inline-flex items-center gap-1"
+              >
+                <span>Open Telegram</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          )}
           <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
             <div className="bg-[#F7F9FC] p-2.5 rounded-xl text-center border border-slate-200/70">
               <span className="text-xs text-slate-500 block font-semibold">New Assigned</span>
@@ -462,14 +505,17 @@ export default function VolunteerDashboardPage() {
               const isInProgress = task.status === 'in_progress';
               const isResolved = task.status === 'resolved';
 
-              // Navigation Link to Google Maps turn-by-turn directions
-              const mapsUrl = task.latitude && task.longitude
-                ? `https://www.google.com/maps/dir/?api=1&destination=${task.latitude},${task.longitude}`
-                : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(task.destination || task.need?.location_text || 'Wayanad')}`;
+              // Navigation Link to Google Maps turn-by-turn directions (no fake fallback)
+              const taskLat = task.lat ?? task.latitude;
+              const taskLng = task.lng ?? task.longitude;
+              const taskLoc = task.destination || task.location_text || task.need?.location_text || '';
+              const mapsUrl = taskLat != null && taskLng != null
+                ? `https://www.google.com/maps/dir/?api=1&destination=${taskLat},${taskLng}`
+                : (taskLoc ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(taskLoc)}` : null);
 
               return (
                 <div
-                  key={task.id}
+                  key={task.assignment_id || task.id}
                   className={`bg-white rounded-2xl border shadow-xs transition overflow-hidden ${
                     isAssigned
                       ? 'border-amber-300 ring-1 ring-amber-100'
@@ -493,9 +539,9 @@ export default function VolunteerDashboardPage() {
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className="font-mono">{task.id}</span>
+                      <span className="font-mono">{task.assignment_id || task.id}</span>
                       <span>•</span>
-                      <span>Need Ref: {task.need_id}</span>
+                      <span>Need Ref: {task.need_id || task.id}</span>
                     </div>
 
                     <div>
@@ -534,7 +580,7 @@ export default function VolunteerDashboardPage() {
                         Mission Payload
                       </div>
                       <h2 className="text-lg sm:text-xl font-black text-[#17324F] leading-snug">
-                        {task.supplies || `${task.quantity} ${task.unit} of emergency relief`}
+                        {task.supplies || task.summary_en || task.description || (task.quantity != null ? `${task.quantity} ${task.unit || 'units'} of emergency relief` : 'Emergency assignment')}
                       </h2>
                     </div>
 
@@ -552,16 +598,18 @@ export default function VolunteerDashboardPage() {
                         </div>
 
                         {/* Direct Turn-by-Turn GPS Button */}
-                        <a
-                          href={mapsUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="min-h-[40px] px-3.5 py-2 bg-white hover:bg-slate-50 text-[#17324F] font-bold text-xs rounded-xl border border-slate-300 shadow-xs flex items-center gap-2 transition"
-                        >
-                          <Navigation className="w-3.5 h-3.5 text-[#16877F]" />
-                          <span>Open Google Maps</span>
-                          <ExternalLink className="w-3 h-3 text-slate-400" />
-                        </a>
+                        {mapsUrl && (
+                          <a
+                            href={mapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[40px] px-3.5 py-2 bg-white hover:bg-slate-50 text-[#17324F] font-bold text-xs rounded-xl border border-slate-300 shadow-xs flex items-center gap-2 transition"
+                          >
+                            <Navigation className="w-3.5 h-3.5 text-[#16877F]" />
+                            <span>Open Google Maps</span>
+                            <ExternalLink className="w-3 h-3 text-slate-400" />
+                          </a>
+                        )}
                       </div>
 
                       {/* Sponsoring NGO Contact Details */}

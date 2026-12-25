@@ -33,6 +33,10 @@ export default function NgoDashboardPage() {
   const [currentNgo, setCurrentNgo] = useState(null);
   const [matchedNeeds, setMatchedNeeds] = useState([]);
   const [dispatches, setDispatches] = useState([]);
+  const [managedVolunteers, setManagedVolunteers] = useState([]);
+  const [reviewNeeds, setReviewNeeds] = useState([]);
+  const [ngoStats, setNgoStats] = useState(null);
+  const [isRunningMatch, setIsRunningMatch] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [toast, setToast] = useState(null);
@@ -78,23 +82,52 @@ export default function NgoDashboardPage() {
   const loadDashboardData = async () => {
     setIsLoading(true);
     try {
-      // 1. Load NGOs list
-      const ngosRes = await ApiService.getNGOs();
       let activeId = selectedNgoId || localStorage.getItem('auth_id') || '';
+
+      if (!isMock) {
+        if (!activeId) {
+          navigate('/login', { replace: true });
+          return;
+        }
+        const dashRes = await ApiService.getNGODashboard(activeId);
+        if (dashRes.ok && dashRes.data) {
+          const ngo = dashRes.data.ngo || {};
+          setCurrentNgo({
+            ...ngo,
+            name: ngo.ngo_name || ngo.name || 'NGO Workspace',
+            location_text: ngo.location || ngo.location_text || '',
+          });
+          setNgoStats(dashRes.data.stats || null);
+          setManagedVolunteers(dashRes.data.managed_volunteers || []);
+          const active = dashRes.data.active_assignments || [];
+          setDispatches(active);
+          setMatchedNeeds(active);
+
+          if (ngo.verified) {
+            const revRes = await ApiService.getReviewNeeds();
+            if (revRes.ok) {
+              setReviewNeeds(revRes.data?.reports || []);
+            }
+          } else {
+            setReviewNeeds([]);
+          }
+        } else {
+          showToast(dashRes.error || `Could not load NGO dashboard (${activeId})`, 'error');
+        }
+        return;
+      }
+
+      // Mock mode fallback
+      const ngosRes = await ApiService.getNGOs();
       if (ngosRes.ok && Array.isArray(ngosRes.data)) {
         setNgos(ngosRes.data);
-        if (isMock && !activeId && ngosRes.data[0]?.id) {
+        if (!activeId && ngosRes.data[0]?.id) {
           activeId = ngosRes.data[0].id;
           setSelectedNgoId(activeId);
         }
       }
+      if (!activeId) return;
 
-      if (!activeId) {
-        if (!isMock) navigate('/login', { replace: true });
-        return;
-      }
-
-      // 2. Load Selected NGO
       const ngoRes = await ApiService.getNGO(activeId);
       if (ngoRes.ok && ngoRes.data) {
         setCurrentNgo(ngoRes.data);
@@ -102,7 +135,6 @@ export default function NgoDashboardPage() {
         showToast(ngoRes.error || `Could not load NGO ${activeId}`, 'error');
       }
 
-      // 3. Load Matched Needs & Dispatches for this NGO
       const [needsRes, dispatchesRes] = await Promise.all([
         ApiService.getNGONeeds(activeId),
         ApiService.getNGODispatches(activeId),
@@ -118,6 +150,45 @@ export default function NgoDashboardPage() {
       showToast('Error loading NGO workspace data', 'error');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleRunMatching = async () => {
+    setIsRunningMatch(true);
+    try {
+      const res = await ApiService.runMatch();
+      if (res.ok) {
+        const made = res.data?.total_matches_made ?? 0;
+        const processed = res.data?.total_needs_processed ?? 0;
+        showToast(`Matching complete: ${made} matched out of ${processed} processed.`, 'success');
+        await loadDashboardData();
+      } else {
+        showToast(res.error || 'Could not run matching.', 'error');
+      }
+    } finally {
+      setIsRunningMatch(false);
+    }
+  };
+
+  const handleReviewDecision = async (needId, approve) => {
+    setActionLoadingId(needId);
+    try {
+      const res = approve
+        ? await ApiService.approveNeed(needId)
+        : await ApiService.rejectNeed(needId);
+      if (res.ok) {
+        showToast(
+          approve
+            ? (res.data?.matched ? 'Report approved and matched to a volunteer.' : 'Report approved.')
+            : 'Report rejected.',
+          'success'
+        );
+        await loadDashboardData();
+      } else {
+        showToast(res.error || 'Could not update report review status.', 'error');
+      }
+    } finally {
+      setActionLoadingId(null);
     }
   };
 
@@ -352,6 +423,18 @@ export default function NgoDashboardPage() {
                 <span>Sync Data</span>
               </button>
 
+              {!isMock && currentNgo?.verified && (
+                <button
+                  type="button"
+                  onClick={handleRunMatching}
+                  disabled={isRunningMatch}
+                  className="h-10 px-4 bg-[#16877F] hover:bg-teal-800 disabled:opacity-60 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition flex items-center gap-2"
+                >
+                  <Sparkles className={`w-4 h-4 ${isRunningMatch ? 'animate-spin' : ''}`} />
+                  <span>{isRunningMatch ? 'Matching...' : 'Run Matching'}</span>
+                </button>
+              )}
+
               {isMock && (
                 <button
                   type="button"
@@ -411,6 +494,21 @@ export default function NgoDashboardPage() {
                 {matchedNeeds.length}
               </span>
             </button>
+            {!isMock && currentNgo?.verified && (
+              <button
+                onClick={() => setActiveTab('review')}
+                className={`pb-3 px-3 text-sm font-bold border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
+                  activeTab === 'review'
+                    ? 'border-[#16877F] text-[#16877F]'
+                    : 'border-transparent text-[#526277] hover:text-[#17324F]'
+                }`}
+              >
+                <span>Needs Review</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-bold">
+                  {reviewNeeds.length}
+                </span>
+              </button>
+            )}
             <button
               onClick={() => setActiveTab('dispatches')}
               className={`pb-3 px-3 text-sm font-bold border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
@@ -666,8 +764,9 @@ export default function NgoDashboardPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {matchedNeeds.map((need) => {
                   const assignment = need.assignment;
-                  const isAssigned = Boolean(assignment);
+                  const isAssigned = Boolean(assignment || need.lead);
                   const isDelivered = need.status === 'resolved' || assignment?.status === 'resolved';
+                  const severity = need.severity || need.priority || 'medium';
 
                   return (
                     <div
@@ -681,44 +780,50 @@ export default function NgoDashboardPage() {
                             <span className="font-mono text-xs font-bold bg-[#17324F] text-white px-2 py-0.5 rounded">
                               {need.id}
                             </span>
-                            <span className="capitalize text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                              {need.need_type}
-                            </span>
+                            {(need.need_type || need.category) && (
+                              <span className="capitalize text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                                {need.need_type || need.category}
+                              </span>
+                            )}
                           </div>
 
                           <div className="flex items-center gap-2">
-                            {need.severity === 'critical' ? (
+                            {severity === 'critical' ? (
                               <span className="text-xs font-black uppercase px-2 py-0.5 rounded bg-red-100 text-red-900 border border-red-300">
                                 Critical Urgency
                               </span>
                             ) : (
                               <span className="text-xs font-bold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">
-                                {need.severity} Priority
+                                {severity} Priority
                               </span>
                             )}
-                            <span className="text-xs font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
-                              Trust: {need.trust_score}%
-                            </span>
+                            {need.trust_score != null && (
+                              <span className="text-xs font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
+                                Trust: {need.trust_score}%
+                              </span>
+                            )}
                           </div>
                         </div>
 
-                        {/* Description */}
+                        {/* Description / Title */}
                         <p className="text-sm font-medium text-[#17324F] leading-snug">
-                          {need.description}
+                          {need.description || need.title || 'Assigned emergency request'}
                         </p>
 
                         {/* Destination & Requested Quantity */}
                         <div className="bg-[#F7F9FC] rounded-xl p-3 space-y-1.5 text-xs">
                           <div className="flex items-center gap-2 text-slate-700">
                             <MapPin className="w-3.5 h-3.5 text-[#16877F] shrink-0" />
-                            <span className="font-semibold">{need.location_text}</span>
+                            <span className="font-semibold">{need.location_text || need.location || '—'}</span>
                           </div>
-                          <div className="flex items-center justify-between pt-1 border-t border-slate-200/60">
-                            <span className="text-slate-500">Required Aid:</span>
-                            <strong className="text-[#17324F]">
-                              {need.quantity} {need.unit} of {need.item}
-                            </strong>
-                          </div>
+                          {need.quantity != null && (
+                            <div className="flex items-center justify-between pt-1 border-t border-slate-200/60">
+                              <span className="text-slate-500">Required Aid:</span>
+                              <strong className="text-[#17324F]">
+                                {need.quantity} {need.unit || 'units'}{need.item ? ` of ${need.item}` : ''}
+                              </strong>
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -734,7 +839,7 @@ export default function NgoDashboardPage() {
                             <div className="text-slate-600">
                               <span>Dispatched to </span>
                               <strong className="text-[#17324F]">
-                                {need.volunteer?.name || 'Volunteer Responder'}
+                                {need.volunteer?.name || need.lead || 'Volunteer Responder'}
                               </strong>
                             </div>
                           ) : (
@@ -745,7 +850,7 @@ export default function NgoDashboardPage() {
                           )}
                         </div>
 
-                        {assignment && assignment.dispatch_status !== 'dispatched' && !isDelivered && (
+                        {isMock && assignment && assignment.dispatch_status !== 'dispatched' && !isDelivered && (
                           <button
                             type="button"
                             onClick={() => handleConfirmDispatch(assignment.id)}
@@ -817,28 +922,32 @@ export default function NgoDashboardPage() {
                         <tr key={dispatch.id} className="hover:bg-slate-50/75 transition">
                           <td className="py-4 px-5">
                             <span className="font-mono font-bold text-[#17324F]">{dispatch.id}</span>
-                            <div className="text-xs text-slate-500 font-mono">Need: {dispatch.need_id}</div>
+                            {dispatch.need_id && (
+                              <div className="text-xs text-slate-500 font-mono">Need: {dispatch.need_id}</div>
+                            )}
                           </td>
 
                           <td className="py-4 px-5">
                             <div className="font-bold text-[#17324F] flex items-center gap-1.5">
                               <MapPin className="w-3.5 h-3.5 text-[#16877F] shrink-0" />
-                              <span>{dispatch.destination || dispatch.need?.location_text || 'Relief Location'}</span>
+                              <span>{dispatch.location || dispatch.destination || dispatch.need?.location_text || '—'}</span>
                             </div>
-                            <span className="text-xs text-slate-400">
-                              Assigned {new Date(dispatch.assigned_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            </span>
+                            {dispatch.assigned_at && (
+                              <span className="text-xs text-slate-400">
+                                Assigned {new Date(dispatch.assigned_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              </span>
+                            )}
                           </td>
 
                           <td className="py-4 px-5">
                             <div className="font-bold text-[#17324F]">
-                              {dispatch.supplies || `${dispatch.quantity} ${dispatch.unit}`}
+                              {dispatch.title || dispatch.supplies || (dispatch.quantity != null ? `${dispatch.quantity} ${dispatch.unit || 'units'}` : 'Assignment')}
                             </div>
                           </td>
 
                           <td className="py-4 px-5">
                             <div className="font-bold text-[#17324F]">
-                              {dispatch.volunteer?.name || `Volunteer ${dispatch.volunteer_id}`}
+                              {dispatch.lead || dispatch.volunteer?.name || (dispatch.volunteer_id ? `Volunteer ${dispatch.volunteer_id}` : 'Unassigned')}
                             </div>
                             {dispatch.volunteer?.phone && (
                               <a
@@ -871,7 +980,7 @@ export default function NgoDashboardPage() {
                           </td>
 
                           <td className="py-4 px-5 text-right">
-                            {!isDelivered && dispatch.dispatch_status !== 'dispatched' ? (
+                            {isMock && !isDelivered && dispatch.dispatch_status !== 'dispatched' ? (
                               <button
                                 type="button"
                                 onClick={() => handleConfirmDispatch(dispatch.id)}
@@ -887,6 +996,140 @@ export default function NgoDashboardPage() {
                         </tr>
                       );
                     })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Needs Review Queue (GET /need/review — verified NGOs only) */}
+        {!isMock && currentNgo?.verified && (activeTab === 'overview' || activeTab === 'review') && (
+          <section aria-labelledby="review-heading" className="bg-white rounded-2xl border border-[#E1E8F0] shadow-xs overflow-hidden">
+            <div className="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between gap-4">
+              <div>
+                <h2 id="review-heading" className="text-xl font-bold text-[#17324F] flex items-center gap-2">
+                  <AlertTriangle className="w-5 h-5 text-amber-600" />
+                  <span>Needs Review</span>
+                </h2>
+                <p className="text-xs sm:text-sm text-[#526277] mt-0.5">
+                  Reports held for human review. Approve to open and auto-match, or reject.
+                </p>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-xs font-bold">
+                {reviewNeeds.length} waiting
+              </span>
+            </div>
+            {reviewNeeds.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-500">
+                No reports awaiting review right now.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {reviewNeeds.map((item) => (
+                  <div key={item.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-xs font-bold bg-[#17324F] text-white px-2 py-0.5 rounded">
+                          {item.id}
+                        </span>
+                        {item.severity && (
+                          <span className="text-xs font-bold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-900">
+                            {item.severity}
+                          </span>
+                        )}
+                        {item.trust_score != null && (
+                          <span className="text-xs font-semibold text-slate-600">
+                            Trust: {item.trust_score}/100
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm font-medium text-[#17324F]">
+                        {item.description || 'No description provided'}
+                      </p>
+                      <div className="text-xs text-slate-500 flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-[#16877F]" />
+                        <span>{item.location_text || 'Location not provided'}</span>
+                      </div>
+                      {Array.isArray(item.reasons) && item.reasons.length > 0 && (
+                        <ul className="list-disc list-inside text-xs text-slate-600 pt-1">
+                          {item.reasons.map((reason, idx) => (
+                            <li key={idx}>{reason}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={actionLoadingId === item.id}
+                        onClick={() => handleReviewDecision(item.id, true)}
+                        className="px-4 py-2 rounded-lg bg-[#16877F] hover:bg-teal-800 text-white text-xs font-bold disabled:opacity-60"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        disabled={actionLoadingId === item.id}
+                        onClick={() => handleReviewDecision(item.id, false)}
+                        className="px-4 py-2 rounded-lg bg-white hover:bg-red-50 text-red-700 border border-red-300 text-xs font-bold disabled:opacity-60"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Managed Volunteers from GET /ngo/{id}/dashboard (live mode) */}
+        {!isMock && (
+          <section className="bg-white rounded-2xl border border-[#E1E8F0] shadow-xs overflow-hidden">
+            <div className="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-bold text-[#17324F] flex items-center gap-2">
+                  <Users className="w-5 h-5 text-[#16877F]" />
+                  <span>Managed Volunteers</span>
+                </h2>
+                <p className="text-xs sm:text-sm text-[#526277] mt-0.5">
+                  {ngoStats
+                    ? `${ngoStats.managed_volunteers} total (${ngoStats.verified_professionals} verified)`
+                    : 'Volunteers affiliated with your organization'}
+                </p>
+              </div>
+            </div>
+            {managedVolunteers.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-500">
+                No volunteers linked to this NGO yet.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr className="bg-[#F7F9FC] text-[#526277] text-xs font-bold uppercase tracking-wider border-b border-slate-200">
+                      <th className="py-3 px-5">Name</th>
+                      <th className="py-3 px-5">Skills / Role</th>
+                      <th className="py-3 px-5">Zone</th>
+                      <th className="py-3 px-5">Status</th>
+                      <th className="py-3 px-5">Verification</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {managedVolunteers.map((v) => (
+                      <tr key={v.id} className="hover:bg-slate-50/75">
+                        <td className="py-3 px-5 font-bold text-[#17324F]">{v.name}</td>
+                        <td className="py-3 px-5 text-slate-600">{v.role || (v.skills || []).join(', ') || 'Volunteer'}</td>
+                        <td className="py-3 px-5 text-slate-600">{v.zone || v.location || '—'}</td>
+                        <td className="py-3 px-5 text-slate-700">{v.status || (v.available ? 'On Call' : 'Deployed')}</td>
+                        <td className="py-3 px-5">
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${v.ngo_verified ? 'bg-teal-50 text-[#16877F] border border-teal-200' : 'bg-slate-100 text-slate-600'}`}>
+                            {v.ngo_verified ? 'Tier 1 Verified' : 'Tier 2'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
