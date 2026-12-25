@@ -25,6 +25,8 @@ def create_volunteer(data: VolunteerInput, token: dict = Depends(verify_token)):
             if role == "ngo":
                 # Force volunteer's NGO ID to be the authenticated NGO's ID
                 volunteer_dict["ngo_id"] = uid
+                # Marks who added them, so verifying the NGO later includes them
+                volunteer_dict["source"] = "ngo"
                 # Verify if the NGO itself is verified in PostgreSQL
                 ngo = get_ngo(uid)
                 volunteer_dict["ngo_verified"] = bool(ngo and ngo.get("verified"))
@@ -32,6 +34,7 @@ def create_volunteer(data: VolunteerInput, token: dict = Depends(verify_token)):
                 # For system/tests, preserve the submitted NGO ID if verified
                 ngo_id = volunteer_dict.get("ngo_id")
                 if ngo_id:
+                    volunteer_dict["source"] = "ngo"
                     ngo = get_ngo(ngo_id)
                     volunteer_dict["ngo_verified"] = bool(ngo and ngo.get("verified"))
                 else:

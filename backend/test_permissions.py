@@ -40,8 +40,14 @@ def test_system_token_is_allowed():
     assert call(SECRET_TOKEN).status_code == 200
 
 
-def test_admin_is_allowed():
+def test_listed_admin_is_allowed(monkeypatch):
+    monkeypatch.setenv("ADMIN_EMAILS", "user@example.com")
     assert call(user_token("admin")).status_code == 200
+
+
+def test_admin_removed_from_the_list_is_403(monkeypatch):
+    monkeypatch.setenv("ADMIN_EMAILS", "someone-else@example.com")
+    assert call(user_token("admin")).status_code == 403
 
 
 def test_verified_ngo_is_allowed():
