@@ -102,6 +102,19 @@ def verify_ngo(ngo_id: str, verified: bool = True) -> bool:
             (verified, datetime.now(timezone.utc), ngo_id)
         )
 
+        if verified:
+            # Only volunteers the NGO added itself. The public volunteer form
+            # lets anyone type an NGO's id, so that alone proves nothing.
+            cur.execute(
+                "UPDATE volunteers SET ngo_verified = TRUE WHERE ngo_id = %s AND source = 'ngo'",
+                (ngo_id,),
+            )
+        else:
+            cur.execute(
+                "UPDATE volunteers SET ngo_verified = FALSE WHERE ngo_id = %s",
+                (ngo_id,),
+            )
+
     status = "[OK] Verified" if verified else "[INFO] Unverified"
     print(f"{status} NGO: {ngo_id}")
     return True

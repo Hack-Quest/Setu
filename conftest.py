@@ -33,6 +33,7 @@ if not LIVE:
         "SETU_BASE_URL": "http://127.0.0.1:1/",
         "SETU_API_BASE_URL": "http://127.0.0.1:1/",
         "DEV_AUTH_BYPASS": "false",
+        "ADMIN_EMAILS": "",
     })
 
 
