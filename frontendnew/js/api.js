@@ -38,7 +38,27 @@ class ApiService {
             }
 
             if (!response.ok) {
-                const errorMsg = (data && (data.detail || data.error || data.message)) || `HTTP ${response.status}`;
+                let errorMsg = `HTTP ${response.status}`;
+                if (data) {
+                    if (Array.isArray(data.detail)) {
+                        const messages = data.detail
+                            .map((err) => {
+                                if (typeof err === 'string') return err;
+                                if (!err || typeof err !== 'object') return String(err);
+                                const loc = Array.isArray(err.loc)
+                                    ? err.loc.filter((part) => part !== 'body').join('.')
+                                    : '';
+                                const msg = err.msg || err.message || JSON.stringify(err);
+                                return loc ? `${loc}: ${msg}` : msg;
+                            })
+                            .filter(Boolean);
+                        errorMsg = messages.length
+                            ? messages.join('; ')
+                            : (data.error || data.message || errorMsg);
+                    } else {
+                        errorMsg = data.detail || data.error || data.message || errorMsg;
+                    }
+                }
                 return { ok: false, error: errorMsg, status: response.status, data };
             }
             return { ok: true, data };
