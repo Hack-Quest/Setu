@@ -1051,7 +1051,7 @@ export default function DashboardPage() {
                           <button
                             type="button"
                             disabled={isProcessing}
-                            onClick={() => handleResolveAssignment(assignment.id)}
+                            onClick={() => handleResolveAssignment(assignment.assignment_id || assignment.id)}
                             className="w-full min-h-[48px] px-4 py-2.5 bg-[#15803D] hover:bg-emerald-800 active:bg-emerald-900 text-white font-bold text-sm sm:text-base rounded-xl transition shadow flex items-center justify-center gap-2 border border-emerald-800 focus:ring-4 focus:ring-emerald-200 disabled:opacity-50 cursor-pointer"
                           >
                             {isProcessing ? (

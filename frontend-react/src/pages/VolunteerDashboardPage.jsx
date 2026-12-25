@@ -209,7 +209,7 @@ export default function VolunteerDashboardPage() {
     setIsResolving(true);
     try {
       const res = await ApiService.resolveAssignment(
-        activeTaskToResolve.id,
+        activeTaskToResolve.assignment_id || activeTaskToResolve.id,
         resolutionNotes.trim()
       );
       if (res.ok) {
@@ -515,7 +515,7 @@ export default function VolunteerDashboardPage() {
 
               return (
                 <div
-                  key={task.id}
+                  key={task.assignment_id || task.id}
                   className={`bg-white rounded-2xl border shadow-xs transition overflow-hidden ${
                     isAssigned
                       ? 'border-amber-300 ring-1 ring-amber-100'
@@ -539,9 +539,9 @@ export default function VolunteerDashboardPage() {
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className="font-mono">{task.id}</span>
+                      <span className="font-mono">{task.assignment_id || task.id}</span>
                       <span>•</span>
-                      <span>Need Ref: {task.need_id}</span>
+                      <span>Need Ref: {task.need_id || task.id}</span>
                     </div>
 
                     <div>
