@@ -34,6 +34,7 @@ export default function NgoDashboardPage() {
   const [matchedNeeds, setMatchedNeeds] = useState([]);
   const [dispatches, setDispatches] = useState([]);
   const [managedVolunteers, setManagedVolunteers] = useState([]);
+  const [reviewNeeds, setReviewNeeds] = useState([]);
   const [ngoStats, setNgoStats] = useState(null);
   const [isRunningMatch, setIsRunningMatch] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -101,6 +102,15 @@ export default function NgoDashboardPage() {
           const active = dashRes.data.active_assignments || [];
           setDispatches(active);
           setMatchedNeeds(active);
+
+          if (ngo.verified) {
+            const revRes = await ApiService.getReviewNeeds();
+            if (revRes.ok) {
+              setReviewNeeds(revRes.data?.reports || []);
+            }
+          } else {
+            setReviewNeeds([]);
+          }
         } else {
           showToast(dashRes.error || `Could not load NGO dashboard (${activeId})`, 'error');
         }
@@ -157,6 +167,28 @@ export default function NgoDashboardPage() {
       }
     } finally {
       setIsRunningMatch(false);
+    }
+  };
+
+  const handleReviewDecision = async (needId, approve) => {
+    setActionLoadingId(needId);
+    try {
+      const res = approve
+        ? await ApiService.approveNeed(needId)
+        : await ApiService.rejectNeed(needId);
+      if (res.ok) {
+        showToast(
+          approve
+            ? (res.data?.matched ? 'Report approved and matched to a volunteer.' : 'Report approved.')
+            : 'Report rejected.',
+          'success'
+        );
+        await loadDashboardData();
+      } else {
+        showToast(res.error || 'Could not update report review status.', 'error');
+      }
+    } finally {
+      setActionLoadingId(null);
     }
   };
 
@@ -462,6 +494,21 @@ export default function NgoDashboardPage() {
                 {matchedNeeds.length}
               </span>
             </button>
+            {!isMock && currentNgo?.verified && (
+              <button
+                onClick={() => setActiveTab('review')}
+                className={`pb-3 px-3 text-sm font-bold border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
+                  activeTab === 'review'
+                    ? 'border-[#16877F] text-[#16877F]'
+                    : 'border-transparent text-[#526277] hover:text-[#17324F]'
+                }`}
+              >
+                <span>Needs Review</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-bold">
+                  {reviewNeeds.length}
+                </span>
+              </button>
+            )}
             <button
               onClick={() => setActiveTab('dispatches')}
               className={`pb-3 px-3 text-sm font-bold border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
@@ -951,6 +998,87 @@ export default function NgoDashboardPage() {
                     })}
                   </tbody>
                 </table>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Needs Review Queue (GET /need/review — verified NGOs only) */}
+        {!isMock && currentNgo?.verified && (activeTab === 'overview' || activeTab === 'review') && (
+          <section aria-labelledby="review-heading" className="bg-white rounded-2xl border border-[#E1E8F0] shadow-xs overflow-hidden">
+            <div className="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between gap-4">
+              <div>
+                <h2 id="review-heading" className="text-xl font-bold text-[#17324F] flex items-center gap-2">
+                  <AlertTriangle className="w-5 h-5 text-amber-600" />
+                  <span>Needs Review</span>
+                </h2>
+                <p className="text-xs sm:text-sm text-[#526277] mt-0.5">
+                  Reports held for human review. Approve to open and auto-match, or reject.
+                </p>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-xs font-bold">
+                {reviewNeeds.length} waiting
+              </span>
+            </div>
+            {reviewNeeds.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-500">
+                No reports awaiting review right now.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {reviewNeeds.map((item) => (
+                  <div key={item.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-xs font-bold bg-[#17324F] text-white px-2 py-0.5 rounded">
+                          {item.id}
+                        </span>
+                        {item.severity && (
+                          <span className="text-xs font-bold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-900">
+                            {item.severity}
+                          </span>
+                        )}
+                        {item.trust_score != null && (
+                          <span className="text-xs font-semibold text-slate-600">
+                            Trust: {item.trust_score}/100
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm font-medium text-[#17324F]">
+                        {item.description || 'No description provided'}
+                      </p>
+                      <div className="text-xs text-slate-500 flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-[#16877F]" />
+                        <span>{item.location_text || 'Location not provided'}</span>
+                      </div>
+                      {Array.isArray(item.reasons) && item.reasons.length > 0 && (
+                        <ul className="list-disc list-inside text-xs text-slate-600 pt-1">
+                          {item.reasons.map((reason, idx) => (
+                            <li key={idx}>{reason}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={actionLoadingId === item.id}
+                        onClick={() => handleReviewDecision(item.id, true)}
+                        className="px-4 py-2 rounded-lg bg-[#16877F] hover:bg-teal-800 text-white text-xs font-bold disabled:opacity-60"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        disabled={actionLoadingId === item.id}
+                        onClick={() => handleReviewDecision(item.id, false)}
+                        className="px-4 py-2 rounded-lg bg-white hover:bg-red-50 text-red-700 border border-red-300 text-xs font-bold disabled:opacity-60"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </section>

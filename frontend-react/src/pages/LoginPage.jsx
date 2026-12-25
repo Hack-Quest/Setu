@@ -59,6 +59,7 @@ export default function LoginPage() {
         const role = res.data.role;
         if (role === 'ngo') navigate('/ngo-dashboard');
         else if (role === 'volunteer') navigate('/volunteer-dashboard');
+        else if (role === 'admin') navigate('/admin');
         else navigate('/dashboard');
       } else {
         setError(res.error || res.data?.message || 'Invalid or expired verification code.');
@@ -152,7 +153,7 @@ export default function LoginPage() {
               </div>
               <div className="flex flex-col gap-2.5">
                 <Link
-                  to={session.role === 'ngo' ? '/ngo-dashboard' : session.role === 'volunteer' ? '/volunteer-dashboard' : '/dashboard'}
+                  to={session.role === 'ngo' ? '/ngo-dashboard' : session.role === 'volunteer' ? '/volunteer-dashboard' : session.role === 'admin' ? '/admin' : '/dashboard'}
                   className="w-full min-h-[46px] px-4 py-2.5 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition"
                 >
                   <span>Go to Workspace</span>

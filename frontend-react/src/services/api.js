@@ -896,6 +896,25 @@ class ApiService {
     return this.request('/match', { method: 'POST' });
   }
 
+  static async getReviewNeeds() {
+    return this.request('/need/review');
+  }
+
+  static async approveNeed(needId) {
+    return this.request(`/need/${encodeURIComponent(needId)}/approve`, { method: 'POST' });
+  }
+
+  static async rejectNeed(needId) {
+    return this.request(`/need/${encodeURIComponent(needId)}/reject`, { method: 'POST' });
+  }
+
+  static async verifyNGO(ngoId, verified) {
+    return this.request(`/ngo/${encodeURIComponent(ngoId)}/verify`, {
+      method: 'PATCH',
+      body: JSON.stringify({ verified: Boolean(verified) }),
+    });
+  }
+
   static async getNGO(ngoId) {
     if (this.isMockMode()) {
       const db = loadMockDatabase();

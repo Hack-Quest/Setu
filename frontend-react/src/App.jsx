@@ -6,6 +6,7 @@ import NgoDashboardPage from './pages/NgoDashboardPage';
 import VolunteerDashboardPage from './pages/VolunteerDashboardPage';
 import LoginPage from './pages/LoginPage';
 import PrivacyPage from './pages/PrivacyPage';
+import AdminPage from './pages/AdminPage';
 import DemoBanner from './components/DemoBanner';
 
 export default function App() {
@@ -18,6 +19,9 @@ export default function App() {
 
         {/* Privacy Policy */}
         <Route path="/privacy" element={<PrivacyPage />} />
+
+        {/* Admin Verification Console */}
+        <Route path="/admin" element={<AdminPage />} />
 
         {/* Email OTP Authentication */}
         <Route path="/login" element={<LoginPage />} />
