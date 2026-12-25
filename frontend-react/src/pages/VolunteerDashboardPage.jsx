@@ -35,6 +35,10 @@ export default function VolunteerDashboardPage() {
   const [systemMode, setSystemMode] = useState(ApiService.isMockMode() ? 'mock' : 'live');
   const isMock = systemMode === 'mock';
 
+  // Telegram Connect State
+  const [telegramLink, setTelegramLink] = useState(null);
+  const [isConnectingTelegram, setIsConnectingTelegram] = useState(false);
+
   // Filter Tabs: 'ALL' | 'NEW' | 'IN_PROGRESS' | 'COMPLETED'
   const [statusFilter, setStatusFilter] = useState('ALL');
 
@@ -135,6 +139,21 @@ export default function VolunteerDashboardPage() {
   // --------------------------------------------------------------------------
   // Mode Controls
   // --------------------------------------------------------------------------
+  const handleConnectTelegram = async () => {
+    setIsConnectingTelegram(true);
+    try {
+      const res = await ApiService.connectTelegram();
+      if (res.ok && res.data?.url) {
+        setTelegramLink(res.data.url);
+        showToast('Telegram link ready. Open it within 10 minutes to finish connecting.', 'success');
+      } else {
+        showToast(res.error || 'Could not create Telegram link.', 'error');
+      }
+    } finally {
+      setIsConnectingTelegram(false);
+    }
+  };
+
   const handleSignOut = () => {
     ApiService.logout();
     navigate('/login', { replace: true });
@@ -334,7 +353,17 @@ export default function VolunteerDashboardPage() {
             </div>
 
             {/* Availability Toggle (mock mode only — not exposed by backend) */}
-            <div className="flex items-center gap-3 self-start sm:self-auto shrink-0">
+            <div className="flex items-center gap-2 self-start sm:self-auto shrink-0 flex-wrap">
+              {!isMock && (
+                <button
+                  type="button"
+                  disabled={isConnectingTelegram}
+                  onClick={handleConnectTelegram}
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#17324F] hover:bg-[#0E2338] disabled:opacity-60 text-white transition"
+                >
+                  {isConnectingTelegram ? 'Connecting...' : 'Connect Telegram'}
+                </button>
+              )}
               {isMock && (
                 <button
                   type="button"
@@ -371,6 +400,20 @@ export default function VolunteerDashboardPage() {
           </div>
 
           {/* Quick Metrics Bar */}
+          {telegramLink && (
+            <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-900 flex flex-wrap items-center justify-between gap-2">
+              <span>Open this one-time link in Telegram to receive assignment alerts:</span>
+              <a
+                href={telegramLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded-lg bg-[#16877F] hover:bg-teal-800 text-white font-bold inline-flex items-center gap-1"
+              >
+                <span>Open Telegram</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          )}
           <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
             <div className="bg-[#F7F9FC] p-2.5 rounded-xl text-center border border-slate-200/70">
               <span className="text-xs text-slate-500 block font-semibold">New Assigned</span>

@@ -344,6 +344,14 @@ export default function LoginPage() {
               </div>
             </div>
           )}
+          {!session?.token && (
+            <p className="text-center text-xs text-[#526277]">
+              New to SETU?{' '}
+              <Link to="/signup" className="font-bold text-[#16877F] hover:underline">
+                Create an account
+              </Link>
+            </p>
+          )}
         </div>
       </main>
     </div>

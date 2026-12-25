@@ -515,22 +515,27 @@ class ApiService {
       }
 
       if (!response.ok) {
-        let errorMsg = `Server returned HTTP ${response.status}`;
+        let errorMsg = `Request failed (${response.status}). Please try again.`;
         if (data) {
           if (Array.isArray(data.detail)) {
-            const messages = data.detail
+            const plain = data.detail
               .map((err) => {
                 if (typeof err === 'string') return err;
-                if (!err || typeof err !== 'object') return String(err);
-                const loc = Array.isArray(err.loc)
-                  ? err.loc.filter((part) => part !== 'body').join('.')
-                  : '';
-                const msg = err.msg || err.message || JSON.stringify(err);
-                return loc ? `${loc}: ${msg}` : msg;
+                if (!err || typeof err !== 'object') return '';
+                const raw = String(err.msg || err.message || '').replace(/^Value error,\s*/i, '').trim();
+                if (/^Field required$/i.test(raw)) return 'Please fill in all required fields.';
+                if (/^String should have at least (\d+) characters$/i.test(raw)) {
+                  return raw.replace(/^String should have at least (\d+) characters$/i, 'Please write at least $1 characters.');
+                }
+                if (/Send both lat and lng/i.test(raw)) {
+                  return 'Please share both location coordinates, or enter an address.';
+                }
+                return raw;
               })
               .filter(Boolean);
-            errorMsg = messages.length
-              ? messages.join('; ')
+            const unique = [...new Set(plain)];
+            errorMsg = unique.length
+              ? unique.join(' ')
               : (data.error || data.message || errorMsg);
           } else {
             errorMsg = data.detail || data.error || data.message || errorMsg;
@@ -590,6 +595,35 @@ class ApiService {
     if (res.data.id) localStorage.setItem('auth_id', res.data.id);
     if (res.data.email) localStorage.setItem('auth_email', res.data.email);
     return res;
+  }
+
+  static async registerVolunteer(payload) {
+    const res = await this.request('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    if (res.ok && res.data?.token) {
+      localStorage.setItem('auth_token', res.data.token);
+      localStorage.setItem('auth_role', 'volunteer');
+      if (res.data.volunteer_id) localStorage.setItem('auth_id', res.data.volunteer_id);
+      if (payload.email) localStorage.setItem('auth_email', payload.email);
+    }
+    return res;
+  }
+
+  static async registerNGO(payload) {
+    const res = await this.request('/ngo/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    if (res.ok && res.data?.error) {
+      return { ok: false, status: 400, error: res.data.error, data: res.data };
+    }
+    return res;
+  }
+
+  static async connectTelegram() {
+    return this.request('/assignment/telegram/connect', { method: 'POST' });
   }
 
   static async sendOtp(email) {
