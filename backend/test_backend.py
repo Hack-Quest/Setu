@@ -1079,52 +1079,12 @@ class TestDashboardRoutes:
         assert resp.status_code == 200
         assert isinstance(resp.json(), list)
 
-    def test_dashboard_reports_volunteer_coordinates(self, client):
-        """Reports must serialize volunteer_lat and volunteer_lng for map markers."""
-        needs = [{
-            "id": "n-map-1", "description": "Flood assistance",
-            "lat": 19.0760, "lng": 72.8777, "status": "open"
-        }]
-        mock_assignments = [
-            {"id": "a1", "need_id": "n-map-1", "volunteer_id": "v-map-1",
-             "status": "assigned", "resolved_at": None}
-        ]
-        mock_volunteers = [
-            {"id": "v-map-1", "name": "Rahul Verma",
-             "phone": "9876543210", "lat": 19.0800, "lng": 72.8800}
-        ]
-        with patch("backend.routes.dashboard.get_all_needs", return_value=needs), \
-             patch("backend.routes.dashboard.get_db_cursor") as mock_cursor:
-            cursor = MagicMock()
-            cursor.fetchall.side_effect = [mock_assignments, mock_volunteers]
-            mock_cursor.return_value.__enter__.return_value = cursor
-            resp = client.get("/dashboard/reports")
-
-        assert resp.status_code == 200
-        reports = resp.json()
-        rep = reports[0]
-        assert rep["assigned"] is True
-        assert rep["status"] == "assigned"
-        assert rep["volunteer_lat"] == 19.0800
-        assert rep["volunteer_lng"] == 72.8800
-        assert rep["volunteer_name"] == "Rahul Verma"
-        assert len(rep["assigned_volunteers"]) == 1
-
-    def test_dashboard_reports_no_assignment_sets_nulls(self, client):
-        """Unassigned needs must have None volunteer fields."""
-        needs = [{"id": "n-unassigned", "status": "open", "lat": 28.6, "lng": 77.2}]
-        with patch("backend.routes.dashboard.get_all_needs", return_value=needs), \
-             patch("backend.routes.dashboard.get_db_cursor") as mock_cursor:
-            cursor = MagicMock()
-            cursor.fetchall.side_effect = [[], []]  # No assignments, no volunteers
-            mock_cursor.return_value.__enter__.return_value = cursor
-            resp = client.get("/dashboard/reports")
-
-        assert resp.status_code == 200
-        rep = resp.json()[0]
-        assert rep["volunteer_id"] is None
-        assert rep["volunteer_name"] is None
-        assert rep["assigned"] is False
+    def test_dashboard_reports_carry_no_volunteer_details(self, client):
+        needs = [{"id": "n1", "status": "assigned", "volunteer_id": "v1"}]
+        with patch("backend.routes.dashboard.get_all_needs", return_value=needs):
+            report = client.get("/dashboard/reports").json()[0]
+        assert report["assigned"] is True
+        assert not [key for key in report if "volunteer" in key]
 
 
 # =============================================================================

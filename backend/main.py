@@ -165,10 +165,8 @@ async def webhook_ngo_register_alias(request: Request, payload: Dict, background
         doc_id = save_volunteer(mapped_volunteer)
 
         # 🔥 Broadcast update via WebSocket
-        await manager.broadcast_json({
-            "type": "NEW_VOLUNTEER",
-            "data": mapped_volunteer
-        })
+        # Anyone can listen on this socket, so send no details
+        await manager.broadcast_json({"type": "NEW_VOLUNTEER"})
 
         return {"message": "Volunteer registered", "id": doc_id, "volunteer_id": doc_id, "status": "registered"}
 

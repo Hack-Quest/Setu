@@ -1,6 +1,6 @@
 import traceback
 from fastapi import APIRouter, Depends, HTTPException
-from backend.auth import verify_token                    # ✅ Centralised auth
+from backend.auth import verify_token, is_admin                    # ✅ Centralised auth
 from database.volunteers_db import save_volunteer, get_available_volunteers, get_all_volunteers, hash_password
 from backend.models import VolunteerInput
 from database.ngos_db import get_ngo
@@ -72,9 +72,17 @@ def create_volunteer(data: VolunteerInput, token: dict = Depends(verify_token)):
 
 @router.get("/volunteers")
 def list_volunteers(token: dict = Depends(verify_token)):
-    """Public endpoint — returns all registered volunteers."""
+    """
+    Admins see every volunteer, an NGO sees its own, and a volunteer sees
+    only themselves.
+    """
     try:
         volunteers = get_all_volunteers()
+        if not is_admin(token):
+            owner_field = {"ngo": "ngo_id", "volunteer": "id"}.get(token.get("role"))
+            uid = token.get("uid")
+            volunteers = [v for v in volunteers
+                          if owner_field and uid and v.get(owner_field) == uid]
         # Strip sensitive fields before sending to frontend
         safe_fields = ["id", "name", "skills", "available", "location",
                        "active_assignments", "ngo_id", "registered_at",

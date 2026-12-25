@@ -1,7 +1,8 @@
 from fastapi import APIRouter, HTTPException, Depends, Request
 from backend.models import NGOInput, NGOVerifyInput
 from database.ngos_db import save_ngo, get_ngo, get_all_ngos, verify_ngo
-from backend.auth import verify_token, require_admin
+from backend.auth import verify_token, require_admin, is_admin
+from backend.public_view import public_ngo
 from database.geocoding import get_coordinates
 from database.needs_db import get_need_by_id
 from database.postgres_client import get_db_cursor
@@ -11,40 +12,19 @@ router = APIRouter(prefix="/ngo", tags=["NGO"])
 
 @router.get("/list")
 def list_ngos():
-    """Public endpoint — returns all registered NGOs."""
+    """Public endpoint — returns all registered NGOs, without contact details."""
     try:
-        ngos = get_all_ngos()
-        safe_fields = ["id", "ngo_name", "owner_name", "description", "type", "location", "email",
-                       "phone", "verified", "registered_at", "region"]
         sanitized = []
-        for ngo in ngos:
-            # Map legacy data to new fields
-            ngo_name = ngo.get("ngo_name")
-            owner_name = ngo.get("owner_name")
-            
+        for ngo in get_all_ngos():
+            shown = public_ngo(ngo)
             # Legacy rows without ngo_name: fill in for display only (no DB writes on GET)
-            if not ngo_name:
-                ngo_name = "Helping Hands Foundation"
-                owner_name = ngo.get("name", "Admin")
-            # -------------------------------------------------------------
-            
-            # Combine to the expected structured format
-            sanitized_ngo = {k: v for k, v in ngo.items() if k in safe_fields}
-            sanitized_ngo["ngo_name"] = ngo_name
-            sanitized_ngo["owner_name"] = owner_name
-            sanitized_ngo.setdefault("verified", False)
-            sanitized_ngo.setdefault("email", ngo.get("email", ""))
-            sanitized_ngo.setdefault("description", ngo.get("description", ""))
-            sanitized.append(sanitized_ngo)
-
-        print(f"✅ Returned {len(sanitized)} structured NGOs")
-        if sanitized:
-            print(f"Sample NGO: {sanitized[0]}")
-
+            shown["ngo_name"] = shown["ngo_name"] or "Helping Hands Foundation"
+            shown["verified"] = bool(shown["verified"])
+            sanitized.append(shown)
         return {"ok": True, "data": sanitized}
     except Exception as e:
         print(f"❌ list_ngos error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Could not load NGOs")
 
 
 @router.post("/register")
@@ -85,7 +65,7 @@ def get_ngo_details(ngo_id: str):
     ngo = get_ngo(ngo_id)
     if not ngo:
         raise HTTPException(status_code=404, detail="NGO not found")
-    return ngo
+    return public_ngo(ngo)
 
 
 @router.patch("/{ngo_id}/verify")
@@ -98,23 +78,11 @@ def set_ngo_verification(ngo_id: str, data: NGOVerifyInput, token: dict = Depend
 
 @router.get("/{ngo_id}/dashboard")
 def get_ngo_dashboard(ngo_id: str, token: dict = Depends(verify_token)):
-    ngo = get_ngo(ngo_id)
-    
-    if isinstance(token, dict):
-        role = token.get("role")
-        uid = token.get("uid")
-        if role == "ngo" and uid != ngo_id:
-            raise HTTPException(status_code=403, detail="Access denied: cannot view another NGO's dashboard")
-        elif role == "volunteer":
-            # Check if volunteer is affiliated with this NGO
-            with get_db_cursor(commit=False) as cur:
-                cur.execute("SELECT ngo_id FROM volunteers WHERE id = %s", (uid,))
-                row = cur.fetchone()
-            if not row or row.get("ngo_id") != ngo_id:
-                raise HTTPException(status_code=403, detail="Access denied: not affiliated with this NGO")
-        elif role not in ["system", "ngo", "volunteer"]:
-            raise HTTPException(status_code=403, detail="Access denied: unauthorized role")
+    # This lists volunteers' contact details: the NGO itself and admins only
+    if not is_admin(token) and not (token.get("role") == "ngo" and token.get("uid") == ngo_id):
+        raise HTTPException(status_code=403, detail="Access denied: not your NGO")
 
+    ngo = get_ngo(ngo_id)
     if not ngo:
         raise HTTPException(status_code=404, detail="NGO not found")
 
