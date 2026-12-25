@@ -7,7 +7,7 @@ from unittest.mock import Mock
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.auth import SECRET_TOKEN
+from backend.auth import SECRET_TOKEN, generate_token
 from backend.main import app
 from database import assignments_db, needs_db, volunteers_db
 
@@ -100,3 +100,18 @@ def test_missing_and_open_reports(client, queue, action):
 ])
 def test_auth_required(method, path):
     assert TestClient(app).request(method, path).status_code == 401
+
+
+@pytest.mark.parametrize("role,verified,expected", [
+    ("ngo", False, 403), ("volunteer", False, 403),
+    ("ngo", True, 200), ("admin", False, 200),
+])
+def test_review_permissions(client, queue, monkeypatch, role, verified, expected):
+    monkeypatch.setattr("backend.auth.get_ngo", lambda uid: {"verified": verified})
+    token = generate_token("user", role, "user@example.com")
+    client.headers["Authorization"] = f"Bearer {token}"
+    assert client.get("/need/review").status_code == expected
+    assert client.post("/need/collapse/approve").status_code == expected
+    assert client.post("/need/low/reject").status_code == expected
+    if expected == 403:
+        assert len(needs_db.get_review_needs()) == 2
