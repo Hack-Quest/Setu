@@ -346,36 +346,58 @@ class TestAssignmentsDB:
 # -----------------------------------------------------------------------------
 
 class TestOtpDB:
+    """The rules for sending and checking login codes."""
+    NOW = datetime(2030, 1, 1, 12, 0, tzinfo=timezone.utc)
 
-    def test_save_otp(self, mock_cursor):
-        from database.otp_db import save_otp
-        res = save_otp("test@email.com", "123456")
-        assert res is True
-        assert mock_cursor.execute.called
+    def row(self, **changes):
+        from database.otp_db import hash_code
+        row = {"otp": hash_code("a@b.com", "123456"), "attempts": 0, "blocked_until": None,
+               "last_sent_at": self.NOW, "expires_at": self.NOW + timedelta(minutes=10)}
+        row.update(changes)
+        return row
 
-    def test_verify_otp_valid(self, mock_cursor):
-        mock_cursor.fetchone.return_value = {
-            "otp": "123456",
-            "expires_at": datetime.now(timezone.utc) + timedelta(minutes=5)
-        }
-        from database.otp_db import verify_otp_in_db
-        assert verify_otp_in_db("test@email.com", "123456") is True
+    def check(self, row, code="123456"):
+        from database.otp_db import hash_code, plan_check
+        return plan_check(row, hash_code("a@b.com", code), self.NOW)
 
-    def test_verify_otp_expired(self, mock_cursor):
-        mock_cursor.fetchone.return_value = {
-            "otp": "123456",
-            "expires_at": datetime.now(timezone.utc) - timedelta(minutes=5)
-        }
-        from database.otp_db import verify_otp_in_db
-        assert verify_otp_in_db("test@email.com", "123456") is False
+    def test_code_is_not_stored_as_typed(self):
+        from database.otp_db import hash_code
+        assert "123456" not in hash_code("a@b.com", "123456")
+        assert hash_code("a@b.com", "123456") != hash_code("c@d.com", "123456")
 
-    def test_verify_otp_wrong_code(self, mock_cursor):
-        mock_cursor.fetchone.return_value = {
-            "otp": "999999",
-            "expires_at": datetime.now(timezone.utc) + timedelta(minutes=5)
-        }
-        from database.otp_db import verify_otp_in_db
-        assert verify_otp_in_db("test@email.com", "123456") is False
+    def test_correct_code(self):
+        assert self.check(self.row()) == ("ok", 0)
+
+    def test_expired_missing_or_used_up_code(self):
+        assert self.check(self.row(expires_at=self.NOW))[0] == "expired"
+        assert self.check(self.row(otp=""))[0] == "expired"
+        assert self.check(None)[0] == "expired"
+
+    def test_wrong_code_counts_down_then_locks(self):
+        assert self.check(self.row(), "000000") == ("wrong", 4)
+        assert self.check(self.row(attempts=4), "000000") == ("locked", 900)
+
+    def test_blocked_even_with_the_correct_code(self):
+        until = self.NOW + timedelta(minutes=5)
+        assert self.check(self.row(blocked_until=until)) == ("blocked", 300)
+
+    def test_resend_waits_60_seconds(self):
+        from database.otp_db import plan_send
+        row = self.row(last_sent_at=self.NOW - timedelta(seconds=20))
+        assert plan_send(row, self.NOW)[0] == 40
+
+    def test_new_code_keeps_the_wrong_guess_count(self):
+        from database.otp_db import plan_send
+        row = self.row(attempts=3, last_sent_at=self.NOW - timedelta(minutes=2))
+        assert plan_send(row, self.NOW) == (0, 3)
+
+    def test_guesses_reset_after_a_block_or_quiet_spell(self):
+        from database.otp_db import plan_send
+        ended = self.row(attempts=5, blocked_until=self.NOW - timedelta(seconds=1),
+                         last_sent_at=self.NOW - timedelta(minutes=2))
+        quiet = self.row(attempts=3, last_sent_at=self.NOW - timedelta(minutes=16))
+        assert plan_send(ended, self.NOW) == (0, 0)
+        assert plan_send(quiet, self.NOW) == (0, 0)
 
 
 # -----------------------------------------------------------------------------
