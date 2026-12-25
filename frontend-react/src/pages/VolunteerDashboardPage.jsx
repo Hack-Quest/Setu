@@ -48,8 +48,10 @@ export default function VolunteerDashboardPage() {
   // Lifecycle
   // --------------------------------------------------------------------------
   useEffect(() => {
+    const token = localStorage.getItem('auth_token') || '';
     const authId = localStorage.getItem('auth_id') || '';
-    if (!isMock && !authId) {
+    const role = localStorage.getItem('auth_role') || '';
+    if (!isMock && (!token || !authId || role !== 'volunteer')) {
       navigate('/login', { replace: true });
       return;
     }
@@ -133,16 +135,9 @@ export default function VolunteerDashboardPage() {
   // --------------------------------------------------------------------------
   // Mode Controls
   // --------------------------------------------------------------------------
-  const toggleSystemMode = () => {
-    const nextMode = systemMode === 'mock' ? 'live' : 'mock';
-    ApiService.setMockMode(nextMode === 'mock');
-    setSystemMode(nextMode);
-    showToast(
-      nextMode === 'mock'
-        ? 'Switched to DEMO MODE — Using verified local sample responder records'
-        : 'Connecting to live FastAPI backend at http://localhost:8000...',
-      'info'
-    );
+  const handleSignOut = () => {
+    ApiService.logout();
+    navigate('/login', { replace: true });
   };
 
   // --------------------------------------------------------------------------
@@ -272,61 +267,22 @@ export default function VolunteerDashboardPage() {
             </span>
           </div>
 
-          {/* Switch Demo Volunteer & System Mode */}
+          {/* Navigation & Sign Out */}
           <div className="flex items-center gap-2 sm:gap-3">
-            {/* Volunteer Profile Switcher */}
-            <div className="flex items-center gap-1.5 bg-[#F7F9FC] border border-[#E1E8F0] rounded-xl px-2.5 py-1 text-xs">
-              <Users className="w-3.5 h-3.5 text-[#16877F] shrink-0" />
-              <label htmlFor="volunteer-select" className="sr-only">Switch Demo Volunteer</label>
-              <select
-                id="volunteer-select"
-                value={selectedVolunteerId}
-                onChange={(e) => setSelectedVolunteerId(e.target.value)}
-                className="bg-transparent font-bold text-[#17324F] focus:outline-none cursor-pointer max-w-[130px] sm:max-w-none truncate"
-              >
-                {volunteers.map((vol) => (
-                  <option key={vol.id} value={vol.id}>
-                    {vol.name} ({vol.id})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Mode Switcher */}
-            <button
-              onClick={toggleSystemMode}
-              className={`px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition ${
-                systemMode === 'mock'
-                  ? 'bg-amber-50 text-amber-900 border-amber-300'
-                  : 'bg-emerald-50 text-emerald-900 border-emerald-300'
-              }`}
-              title="Click to toggle between Demo Mode and Live Backend"
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  systemMode === 'mock' ? 'bg-amber-500' : 'bg-emerald-500'
-                }`}
-              />
-              <span className="hidden sm:inline">
-                {systemMode === 'mock' ? 'Demo' : 'Live'}
-              </span>
-            </button>
-
-            {/* NGO View Link */}
             <Link
-              to="/ngo-dashboard"
+              to="/dashboard"
               className="hidden md:inline-flex items-center gap-1 text-xs font-bold text-[#526277] hover:text-[#17324F] hover:bg-slate-100 px-2.5 py-1 rounded-lg transition"
             >
-              <Building2 className="w-3.5 h-3.5" />
-              <span>NGO View</span>
+              <span>Coordinator Feed</span>
             </Link>
 
-            <Link
-              to="/login"
-              className="px-2.5 py-1 rounded-xl text-xs font-bold border border-slate-300 text-[#17324F] hover:bg-slate-50 transition"
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 text-[#17324F] hover:bg-slate-50 transition"
             >
-              Sign In
-            </Link>
+              Sign Out
+            </button>
           </div>
         </div>
       </header>
@@ -377,27 +333,29 @@ export default function VolunteerDashboardPage() {
               </p>
             </div>
 
-            {/* Availability Toggle CTA (High Priority for Field Workers) */}
+            {/* Availability Toggle (mock mode only — not exposed by backend) */}
             <div className="flex items-center gap-3 self-start sm:self-auto shrink-0">
-              <button
-                type="button"
-                onClick={handleToggleAvailability}
-                className={`min-h-[44px] px-4 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2.5 border transition shadow-xs ${
-                  volunteer?.available
-                    ? 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100'
-                    : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200'
-                }`}
-                title="Toggle availability status in backend"
-              >
-                <span
-                  className={`w-3 h-3 rounded-full ${
-                    volunteer?.available ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+              {isMock && (
+                <button
+                  type="button"
+                  onClick={handleToggleAvailability}
+                  className={`min-h-[44px] px-4 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2.5 border transition shadow-xs ${
+                    volunteer?.available
+                      ? 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100'
+                      : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200'
                   }`}
-                />
-                <span>
-                  {volunteer?.available ? 'Available on Duty' : 'Off Duty / Inactive'}
-                </span>
-              </button>
+                  title="Toggle availability status"
+                >
+                  <span
+                    className={`w-3 h-3 rounded-full ${
+                      volunteer?.available ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+                    }`}
+                  />
+                  <span>
+                    {volunteer?.available ? 'Available on Duty' : 'Off Duty / Inactive'}
+                  </span>
+                </button>
+              )}
 
               <button
                 type="button"

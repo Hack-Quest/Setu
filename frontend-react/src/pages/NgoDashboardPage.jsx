@@ -53,8 +53,10 @@ export default function NgoDashboardPage() {
   // Lifecycle
   // --------------------------------------------------------------------------
   useEffect(() => {
+    const token = localStorage.getItem('auth_token') || '';
     const authId = localStorage.getItem('auth_id') || '';
-    if (!isMock && !authId) {
+    const role = localStorage.getItem('auth_role') || '';
+    if (!isMock && (!token || !authId || role !== 'ngo')) {
       navigate('/login', { replace: true });
       return;
     }
@@ -122,16 +124,9 @@ export default function NgoDashboardPage() {
   // --------------------------------------------------------------------------
   // Mode Controls
   // --------------------------------------------------------------------------
-  const toggleSystemMode = () => {
-    const nextMode = systemMode === 'mock' ? 'live' : 'mock';
-    ApiService.setMockMode(nextMode === 'mock');
-    setSystemMode(nextMode);
-    showToast(
-      nextMode === 'mock'
-        ? 'Switched to DEMO MODE — Operating with local verified mock data'
-        : 'Connecting to live FastAPI backend at http://localhost:8000...',
-      'info'
-    );
+  const handleSignOut = () => {
+    ApiService.logout();
+    navigate('/login', { replace: true });
   };
 
   // --------------------------------------------------------------------------
@@ -255,55 +250,9 @@ export default function NgoDashboardPage() {
             </div>
           </div>
 
-          {/* Center/Right Controls: NGO Switcher & System Mode */}
+          {/* Center/Right Controls: Signed-in Account & Sign Out */}
           <div className="flex items-center gap-3">
-            {/* Demo NGO Switcher */}
-            <div className="flex items-center gap-2 bg-[#F7F9FC] border border-[#E1E8F0] rounded-xl px-3 py-1.5 text-xs sm:text-sm">
-              <Building2 className="w-4 h-4 text-[#16877F] shrink-0" />
-              <label htmlFor="ngo-select" className="sr-only">Switch Demo NGO</label>
-              <select
-                id="ngo-select"
-                value={selectedNgoId}
-                onChange={(e) => setSelectedNgoId(e.target.value)}
-                className="bg-transparent font-bold text-[#17324F] focus:outline-none cursor-pointer"
-              >
-                {ngos.map((ngo) => (
-                  <option key={ngo.id} value={ngo.id}>
-                    {ngo.name} ({ngo.id})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Live vs Demo Toggle */}
-            <button
-              onClick={toggleSystemMode}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 border transition ${
-                systemMode === 'mock'
-                  ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
-                  : 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100'
-              }`}
-              title="Click to toggle between Demo Mode and Live Backend"
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  systemMode === 'mock' ? 'bg-amber-500' : 'bg-emerald-500'
-                }`}
-              />
-              <span className="hidden sm:inline">
-                {systemMode === 'mock' ? 'Demo Mode' : 'Live Mode'}
-              </span>
-            </button>
-
-            {/* Quick Navigation to Volunteer Dashboard & Home */}
-            <Link
-              to="/volunteer-dashboard"
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#526277] hover:text-[#17324F] hover:bg-slate-100 rounded-lg transition"
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Volunteer View</span>
-            </Link>
-
+            {/* Quick Navigation to Home */}
             <Link
               to="/"
               className="text-xs font-bold text-[#16877F] hover:underline hidden lg:inline"
@@ -312,11 +261,19 @@ export default function NgoDashboardPage() {
             </Link>
 
             <Link
-              to="/login"
+              to="/dashboard"
+              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#526277] hover:text-[#17324F] hover:bg-slate-100 rounded-lg transition"
+            >
+              <span>Coordinator Feed</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={handleSignOut}
               className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 text-[#17324F] hover:bg-slate-50 transition"
             >
-              Sign In
-            </Link>
+              Sign Out
+            </button>
           </div>
         </div>
       </header>
