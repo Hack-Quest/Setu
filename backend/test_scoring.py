@@ -45,7 +45,6 @@ def intake(monkeypatch):
     match = Mock()
     monkeypatch.setattr(need, "process_need_text", classify)
     monkeypatch.setattr(need, "_auto_match_for_need", match)
-    monkeypatch.setattr(need, "send_alert", Mock())
     monkeypatch.setattr(need, "needs_storage", [])
     client = TestClient(app, headers={"Authorization": f"Bearer {SECRET_TOKEN}"})
 

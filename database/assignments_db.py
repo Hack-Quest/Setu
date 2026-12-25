@@ -63,6 +63,11 @@ def save_assignment(need_id: str, volunteer_id: str) -> str:
         )
     
     print(f"[INFO] Assignment {doc_id} created: Volunteer {volunteer_id} -> Need {need_id}")
+    try:
+        from notifications.dispatcher import notify_assignment
+        notify_assignment(vol_data, need_data)
+    except Exception:
+        print("[WARN] Assignment saved but alert scheduling failed")
     return doc_id
 
 

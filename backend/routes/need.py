@@ -15,7 +15,6 @@ from database.verification import (
     normalize_phone,
     run_common_validation,
 )
-from notifications.gmail_alert import send_alert
 
 router = APIRouter(prefix="/need")
 
@@ -227,8 +226,6 @@ def process_and_save_need(data: NeedInput, background_tasks: BackgroundTasks):
             background_tasks.add_task(_auto_match_for_need, doc_id)
         if validation["passed"] and consistency and not duplicate and dispatch_action != "rejected":
             background_tasks.add_task(_rescore_held_reports, final_data)
-        if dispatch_action == "auto_dispatch":
-            background_tasks.add_task(send_alert, final_data)
 
         return final_data
 
