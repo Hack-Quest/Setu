@@ -267,36 +267,6 @@
                     markersCluster.addLayer(marker);
                     bounds.push([lat, lng]);
 
-                    // Volunteer mapping
-                    let vLat = r.volunteer_lat ? parseFloat(r.volunteer_lat) : null;
-                    let vLng = r.volunteer_lng ? parseFloat(r.volunteer_lng) : null;
-
-                    if (vLat && vLng && !isNaN(vLat) && !isNaN(vLng)) {
-                        const volunteerMarker = L.circleMarker([vLat, vLng], {
-                            radius: 7,
-                            color: '#0053db',
-                            fillColor: '#0053db',
-                            fillOpacity: 0.9,
-                            weight: 1
-                        }).addTo(map);
-
-                        volunteerMarker.bindPopup(`
-                            <div class="p-1">
-                                <b class="text-xs text-slate-800">Volunteer Assigned</b>
-                                <div class="text-[10px] text-slate-500">Name: ${esc(r.volunteer_name || 'Assigned')}</div>
-                            </div>
-                        `);
-
-                        overlays.push(volunteerMarker);
-                        bounds.push([vLat, vLng]);
-
-                        const line = L.polyline([[lat, lng], [vLat, vLng]], {
-                            color: '#0053db',
-                            weight: 3,
-                            dashArray: '5, 5'
-                        }).addTo(map);
-                        overlays.push(line);
-                    }
                 });
 
                 map.addLayer(markersCluster);
