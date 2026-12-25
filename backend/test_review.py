@@ -2,12 +2,12 @@
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.auth import SECRET_TOKEN
+from backend.auth import SECRET_TOKEN, generate_token
 from backend.main import app
 from database import assignments_db, needs_db, volunteers_db
 
@@ -100,3 +100,14 @@ def test_missing_and_open_reports(client, queue, action):
 ])
 def test_auth_required(method, path):
     assert TestClient(app).request(method, path).status_code == 401
+
+
+@pytest.mark.parametrize("role", ["volunteer", "ngo"])
+@pytest.mark.parametrize("method,path", [
+    ("GET", "/need/review"), ("POST", "/need/x/approve"), ("POST", "/need/x/reject")
+])
+def test_volunteers_and_unverified_ngos_are_refused(role, method, path):
+    headers = {"Authorization": f"Bearer {generate_token('u1', role, 'u@example.com')}"}
+    with patch("backend.auth.get_ngo", return_value={"verified": False}):
+        response = TestClient(app).request(method, path, headers=headers)
+    assert response.status_code == 403
