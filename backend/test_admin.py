@@ -29,7 +29,7 @@ def token_for(role, email="user@example.com"):
 
 
 def login(email):
-    with patch("backend.routes.volunteer_auth.verify_otp_in_db", return_value=True), \
+    with patch("backend.routes.volunteer_auth.check_otp", return_value=("ok", 0)), \
          patch("backend.routes.volunteer_auth.get_ngo_by_email",
                return_value={"id": "ngo-1", "ngo_name": "N"}):
         return client.post("/auth/verify-otp", json={"email": email, "otp": "123456"}).json()

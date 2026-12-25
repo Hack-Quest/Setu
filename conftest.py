@@ -12,6 +12,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from backend.shared import limiter
+
 LIVE = os.getenv("SETU_LIVE_TESTS") == "1"
 LIVE_DIR = Path(__file__).parent / "tests"
 
@@ -71,3 +73,9 @@ def no_real_services(request, monkeypatch):
 
     monkeypatch.setattr(socket.socket, "connect", blocked)
     monkeypatch.setattr(socket.socket, "connect_ex", blocked)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    """Stop one test's requests counting against the next one's limit."""
+    limiter.reset()
