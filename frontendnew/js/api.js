@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // frontend/js/api.js  — SETU Centralized API Service
 // ============================================================
 // All HTTP calls to the FastAPI backend go through this class.
@@ -77,10 +77,11 @@ class ApiService {
     // ── Matching Engine ───────────────────────────────────────
     static runMatch()  { return this.request('/match'); }
 
-    // ── Needs / Webhook ───────────────────────────────────────
-    static postNeed(data) { return this.request('/need', { method: 'POST', body: JSON.stringify(data) }); }
+    // ── Reports ───────────────────────────────────────
+    static postNeed(data) { return this.request('/report', { method: 'POST', body: JSON.stringify(data) }); }
 }
 
 // Expose globally for inline HTML onclick handlers
 window.ApiService = ApiService;
 window.api        = ApiService;
+
