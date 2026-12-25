@@ -1,10 +1,10 @@
 import traceback
-from fastapi import APIRouter, Depends, BackgroundTasks
+from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException
 from backend.models import NeedInput
 from backend.auth import verify_token
 from ai_processing.gemini_processor import process_need_text
 from database.geocoding import get_coordinates
-from database.needs_db import save_need, check_corroboration
+from database.needs_db import save_need, check_corroboration, get_review_needs, review_need
 from database.verification import (
     build_common_only_trust_result,
     calculate_trust_score,
@@ -32,25 +32,51 @@ def secondary_review(description: str):
     }
 
 
-# 🚀 AUTO MATCH (unchanged)
-def _auto_match_for_need(need_id: str):
+def _auto_match_for_need(need_id: str) -> bool:
     from database.needs_db import get_need_by_id
     from database.volunteers_db import get_available_volunteers
     from database.assignments_db import save_assignment
     from backend.routes.match import find_best_volunteer, MAX_DISPATCH_KM
 
     need = get_need_by_id(need_id)
-    if not need:
-        return
+    if not need or need["status"] != "open":
+        return False
 
     volunteers = get_available_volunteers()
     best = find_best_volunteer(need, volunteers)
 
-    if not best:
-        return
+    if not best or best.get("_distance_km", 999) > MAX_DISPATCH_KM:
+        return False
 
-    if best.get("_distance_km", 999) <= MAX_DISPATCH_KM:
-        save_assignment(need_id, best["id"])
+    return bool(save_assignment(need_id, best["id"]))
+
+
+def _record_review(need_id: str, *, approve: bool):
+    result = review_need(need_id, approve=approve)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Report not found")
+    if not result:
+        raise HTTPException(status_code=409, detail="Report is not awaiting review")
+
+
+# Switch these three dependencies to require_verified_ngo when auth.py lands.
+@router.get("/review")
+def review_queue(token: dict = Depends(verify_token)):
+    return {"reports": get_review_needs()}
+
+
+@router.post("/{id}/approve")
+def approve_need(id: str, token: dict = Depends(verify_token)):
+    _record_review(id, approve=True)
+    if _auto_match_for_need(id):
+        return {"id": id, "status": "assigned", "matched": True}
+    return {"id": id, "status": "open", "matched": False, "message": "No volunteer found"}
+
+
+@router.post("/{id}/reject")
+def reject_need(id: str, token: dict = Depends(verify_token)):
+    _record_review(id, approve=False)
+    return {"id": id, "status": "rejected"}
 
 
 # 🧠 CORE FUNCTION
@@ -94,7 +120,6 @@ def process_and_save_need(data: NeedInput, background_tasks: BackgroundTasks):
 
             # 🚨 HARD FAIL (MANDATORY)
             if not coords or coords.get("lat") == 0 or coords.get("lng") == 0:
-                from fastapi import HTTPException
                 raise HTTPException(
                     status_code=400,
                     detail=f"Invalid or unresolvable location: {data.location_text}"
@@ -104,7 +129,6 @@ def process_and_save_need(data: NeedInput, background_tasks: BackgroundTasks):
             lng = coords["lng"]
         # 🚨 FINAL SAFETY CHECK (DO NOT SKIP)
         if lat == 0.0 and lng == 0.0:
-            from fastapi import HTTPException
             raise HTTPException(
                 status_code=400,
                 detail="Geocoding failed — coordinates are invalid"
