@@ -67,6 +67,47 @@ def update_need_status(doc_id: str, new_status: str):
     print(f"[INFO] Need {doc_id} status updated to {new_status}")
 
 
+def get_review_needs() -> list:
+    """Show only queue fields, with the oldest report first within each severity."""
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, status, severity, priority, trust_score, reasons,
+                   possible_duplicate, category, description, location_text,
+                   lat, lng, timestamp
+            FROM needs_reports
+            WHERE status = 'secondary_review'
+            ORDER BY CASE LOWER(severity)
+                WHEN 'critical' THEN 0
+                WHEN 'very high' THEN 1
+                WHEN 'high' THEN 2
+                WHEN 'medium' THEN 3
+                WHEN 'low' THEN 4
+                ELSE 5
+            END, timestamp ASC NULLS LAST, id
+            """
+        )
+        return cur.fetchall()
+
+
+def review_need(need_id: str, *, approve: bool) -> bool | None:
+    """Return True for a new decision, False for a conflict, None if missing."""
+    with get_db_cursor(commit=True) as cur:
+        cur.execute(
+            """
+            UPDATE needs_reports
+            SET status = %s, updated_at = CURRENT_TIMESTAMP
+            WHERE id = %s AND status = 'secondary_review'
+            RETURNING id
+            """,
+            ("open" if approve else "rejected", need_id),
+        )
+        if cur.fetchone():
+            return True
+        cur.execute("SELECT id FROM needs_reports WHERE id = %s", (need_id,))
+        return False if cur.fetchone() else None
+
+
 def get_open_needs() -> list:
     """
     Fetches all currently unassigned/open needs for the volunteers to see.
