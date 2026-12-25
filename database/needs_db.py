@@ -53,6 +53,14 @@ def save_need(data: dict) -> str:
     return doc_id
 
 
+def get_need_id_by_submission(submission_id: str) -> str | None:
+    """The report already saved for a form response, if there is one."""
+    with get_db_cursor() as cur:
+        cur.execute("SELECT id FROM needs_reports WHERE submission_id = %s", (submission_id,))
+        row = cur.fetchone()
+    return row["id"] if row else None
+
+
 def update_need_status(doc_id: str, new_status: str):
     """
     Updates the status of a need (e.g., from 'open' to 'assigned' or 'resolved').
@@ -76,7 +84,7 @@ def get_review_needs() -> list:
         cur.execute(
             """
             SELECT id, status, severity, priority, trust_score, reasons,
-                   possible_duplicate, category, description, location_text,
+                   possible_duplicate, source, category, description, location_text,
                    lat, lng, timestamp
             FROM needs_reports
             WHERE status = 'secondary_review'

@@ -1,6 +1,7 @@
 import sys
 import io
 import traceback
+import uuid
 
 # Force UTF-8 stdout/stderr on Windows to prevent UnicodeEncodeError with emojis
 if sys.platform == "win32" and type(sys.stdout).__name__ == "TextIOWrapper":
@@ -11,7 +12,7 @@ if sys.platform == "win32" and type(sys.stderr).__name__ == "TextIOWrapper":
 from typing import Dict
 import os
 from fastapi import (
-    FastAPI, Request, BackgroundTasks, WebSocket, WebSocketDisconnect
+    FastAPI, Depends, Request, BackgroundTasks, WebSocket, WebSocketDisconnect
 )
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,6 +26,10 @@ from backend.shared import WebSocketManager, limiter, manager
 from backend.routes.report import router as report_router
 from backend.routes.need import router as need_router, process_and_save_need
 from backend.models import NeedInput
+from backend.auth import require_forms_secret
+from backend.routes.ngo import save_ngo_signup
+from database.needs_db import get_need_id_by_submission
+from database.volunteers_db import volunteer_exists
 from backend.routes.volunteer import router as volunteer_router
 from backend.routes.volunteer_auth import router as volunteer_auth_router
 from backend.routes.match import router as match_router
@@ -95,39 +100,59 @@ def public_config():
 
     return {"google_maps_api_key": google_maps_api_key}
 
+# ── Google Forms ──────────────────────────────────────────────────────────
+# Only our Apps Scripts may post here (X-Forms-Secret). Each form response has
+# a submission_id, so a retried send is saved once.
+
+def _record_id(submission_id):
+    """The same form response always maps to the same record."""
+    return uuid.uuid5(uuid.NAMESPACE_URL, submission_id).hex if submission_id else None
+
+
+def _safe_float(val):
+    try:
+        return float(val)
+    except (ValueError, TypeError):
+        return 0.0
+
+
+def _text(payload, key):
+    return str(payload.get(key) or "").strip()
+
+
 # 🔗 NEED WEBHOOK
-@app.post("/webhook")
-@limiter.limit("5/minute")
+@app.post("/webhook", dependencies=[Depends(require_forms_secret)])
+@limiter.limit("30/minute")
 async def webhook(request: Request, payload: Dict, background_tasks: BackgroundTasks):
     try:
-        print(f"📥 RAW Need Webhook payload: {payload}", flush=True)
-        
-        def safe_float(val):
-            try:
-                if val is None or str(val).strip() == "":
-                    return 0.0
-                return float(val)
-            except (ValueError, TypeError):
-                return 0.0
+        submission_id = _text(payload, "submission_id") or None
+        if submission_id:
+            saved = get_need_id_by_submission(submission_id)
+            if saved:
+                return {"message": "Already received", "data": {"id": saved}}
 
-        # Concatenate everything into description so the AI doesn't miss the full story
-        # if the user typed their emergency into the wrong box.
-        full_desc = f"Report: {payload.get('description', '')} | Details: {payload.get('location', '')} | Help: {payload.get('help_needed', '')}"
+        description = _text(payload, "description")
+        if len(description) < 10:
+            # Too short to classify: add what they ticked, so the report isn't lost
+            ticked = (_text(payload, "disaster_type"), _text(payload, "help_needed"), description)
+            description = ". ".join(t for t in ticked if t)
 
-        mapped_data = {
-            "reporter_name": payload.get("reporter_name", "Unknown"),
-            "reporter_phone": payload.get("reporter_phone", "0000000000"),
-            "description": full_desc,
-            # Fallback to help_needed if location is a huge paragraph or empty
-            "location_text": payload.get("location") or payload.get("help_needed") or payload.get("address") or "Unknown Location",
-            "lat": safe_float(payload.get("lat") or payload.get("Latitude") or payload.get("latitude")),
-            "lng": safe_float(payload.get("lng") or payload.get("Longitude") or payload.get("longitude")),
-            "disaster_type": payload.get("disaster_type", "Not Specified"),
-            "help_needed": payload.get("help_needed", "Not Specified"),
-        }
-        need_input = NeedInput(**mapped_data)
-        print("🚀 Routing to AI Engine...", flush=True)
-        result = process_and_save_need(need_input, background_tasks)
+        need_input = NeedInput(
+            reporter_name=_text(payload, "reporter_name") or "Unknown",
+            reporter_phone=_text(payload, "reporter_phone") or "0000000000",
+            description=description,
+            location_text=_text(payload, "location") or _text(payload, "address") or "Unknown Location",
+            lat=_safe_float(payload.get("lat") or payload.get("Latitude") or payload.get("latitude")),
+            lng=_safe_float(payload.get("lng") or payload.get("Longitude") or payload.get("longitude")),
+            disaster_type=_text(payload, "disaster_type") or "Not Specified",
+            help_needed=_text(payload, "help_needed") or "Not Specified",
+        )
+        result = process_and_save_need(
+            need_input, background_tasks, source="google_form", submission_id=submission_id
+        )
+        if "error" in result:
+            return {"error": result["error"]}
+
         await manager.broadcast_json({"type": "NEW_NEED"})
         return {"message": "Webhook processed", "data": result}
 
@@ -135,36 +160,35 @@ async def webhook(request: Request, payload: Dict, background_tasks: BackgroundT
         traceback.print_exc()
         return {"error": str(e)}
 
-# 🔗 VOLUNTEER WEBHOOK (Updated to capture Email)
-@app.post("/volunteer_webhook")
-@limiter.limit("5/minute")
-async def webhook_ngo_register_alias(request: Request, payload: Dict, background_tasks: BackgroundTasks):
-    # If a form hits this accidentally, we still process it as an SOS/Need
+
+# 🔗 VOLUNTEER WEBHOOK
+@app.post("/volunteer_webhook", dependencies=[Depends(require_forms_secret)])
+@limiter.limit("30/minute")
+async def volunteer_webhook(request: Request, payload: Dict):
     try:
-        mapped_volunteer = {
-            "name": payload.get("volunteer_name", "Unknown"),
-            "email": payload.get("email", "no-email@setu.com"),  # ✅ Field added to fix the "test" email issue
-            "phone": payload.get("phone", "0000000000"),
-            "skills": (
-                [skill.strip().lower() for skill in payload.get("skills", "").split(",")]
-                if payload.get("skills")
-                else []
-            ),
-            "location": payload.get("location", ""),
-            "ngo_id": payload.get("ngo_id", None),
+        doc_id = _record_id(_text(payload, "submission_id"))
+        if doc_id and volunteer_exists(doc_id):
+            return {"message": "Already received", "id": doc_id, "volunteer_id": doc_id, "status": "registered"}
+
+        volunteer = {
+            "name": _text(payload, "volunteer_name") or "Unknown",
+            # Needed for sign-in by code and for email alerts
+            "email": _text(payload, "email").lower() or None,
+            "phone": _text(payload, "phone") or "0000000000",
+            "skills": [s.strip().lower() for s in _text(payload, "skills").split(",") if s.strip()],
+            "location": _text(payload, "location"),
+            "ngo_id": _text(payload, "ngo_id") or None,
             "available": True,
             "active_assignments": 0,
-            # 🔒 SECURITY: Public webhook NEVER auto-verifies as Tier 1.
-            # Even if a valid ngo_id is supplied, the volunteer starts as Tier 2.
-            # An authenticated NGO must separately verify their volunteers.
-            "ngo_verified": False
+            "source": "google_form",
+            # 🔒 SECURITY: a form sign-up is never auto-verified, even with a valid ngo_id
+            "ngo_verified": False,
         }
+        if doc_id:
+            volunteer["id"] = doc_id
 
-        print(f"📥 Incoming Volunteer: {mapped_volunteer['email']}", flush=True)
+        doc_id = save_volunteer(volunteer)
 
-        doc_id = save_volunteer(mapped_volunteer)
-
-        # 🔥 Broadcast update via WebSocket
         # Anyone can listen on this socket, so send no details
         await manager.broadcast_json({"type": "NEW_VOLUNTEER"})
 
@@ -173,6 +197,25 @@ async def webhook_ngo_register_alias(request: Request, payload: Dict, background
     except Exception as e:
         traceback.print_exc()
         return {"error": str(e)}
+
+
+# 🔗 NGO WEBHOOK
+@app.post("/ngo_webhook", dependencies=[Depends(require_forms_secret)])
+@limiter.limit("30/minute")
+def ngo_webhook(request: Request, payload: Dict):
+    try:
+        doc_id = _record_id(_text(payload, "submission_id"))
+        if doc_id and get_ngo(doc_id):
+            return {"message": "Already received", "id": doc_id}
+
+        fields = {k: v for k, v in payload.items() if k != "submission_id"}
+        doc_id = save_ngo_signup(fields, doc_id)
+        return {"message": "NGO registered successfully", "id": doc_id}
+
+    except Exception as e:
+        traceback.print_exc()
+        return {"error": str(e)}
+
 
 # 📦 Include all specialized routers
 app.include_router(need_router)

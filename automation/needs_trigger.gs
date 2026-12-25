@@ -1,45 +1,22 @@
+// Emergency report form -> POST /webhook. Needs common.gs.
+
+function buildNeed(answers) {
+  return {
+    reporter_name: answer(answers, ["Reporter Name"]),
+    reporter_phone: answer(answers, ["Reporter Phone Number (10 digits)"]),
+    location: answer(answers, ["Exact Location (Paste a Google Maps link, Plus Code, or exact landmark)"]),
+    disaster_type: answer(answers, ["Type of Disaster"]),
+    help_needed: answer(answers, ["What immediate help do you need? (Select all that apply)"]),
+    description: answer(answers, ["Describe the situation in your own words"]),
+  };
+}
+
+// Trigger: From spreadsheet, On form submit
 function onFormSubmit(e) {
-  // Jab Khare Google Cloud ka link degi, tab yahan replace karenge
-  var targetWebsite = "https://tweak-dole-registry.ngrok-free.dev/webhook";
+  sendRow(e.range.getSheet(), e.range.getRow(), "/webhook", buildNeed);
+}
 
-  var answers = e.namedValues;
-
-  // Data ko organized dabbe (JSON) mein pack karna
-  var dataBox = {
-    reporter_name: answers["Reporter Name"] ? answers["Reporter Name"][0] : "",
-    reporter_phone: answers["Reporter Phone Number (10 digits)"]
-      ? answers["Reporter Phone Number (10 digits)"][0]
-      : "",
-    location: answers[
-      "Exact Location (Paste a Google Maps link, Plus Code, or exact landmark)"
-    ]
-      ? answers[
-          "Exact Location (Paste a Google Maps link, Plus Code, or exact landmark)"
-        ][0]
-      : "",
-    disaster_type: answers["Type of Disaster"]
-      ? answers["Type of Disaster"][0]
-      : "",
-    help_needed: answers[
-      "What immediate help do you need? (Select all that apply)"
-    ]
-      ? answers["What immediate help do you need? (Select all that apply)"][0]
-      : "",
-    description: answers["Describe the situation in your own words"]
-      ? answers["Describe the situation in your own words"][0]
-      : "",
-  };
-
-  var shippingDetails = {
-    method: "post",
-    contentType: "application/json",
-    payload: JSON.stringify(dataBox),
-  };
-
-  try {
-    var response = UrlFetchApp.fetch(targetWebsite, shippingDetails);
-    Logger.log("Response: " + response.getContentText());
-  } catch (error) {
-    Logger.log("Error: " + error.toString());
-  }
+// Trigger: Time-driven, every 5 minutes
+function retryNeeds() {
+  retryRows(responseSheet(), "/webhook", buildNeed);
 }

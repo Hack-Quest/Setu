@@ -66,8 +66,8 @@ def register_volunteer_auth(
         cur.execute(
             """
             INSERT INTO volunteers (
-                id, name, email, phone, skills, lat, lng, available, active_assignments, registered_at, location
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                id, name, email, phone, skills, lat, lng, available, active_assignments, registered_at, location, source
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'web')
             """,
             (
                 volunteer_id, name, email, phone, skills_normalized,
@@ -218,6 +218,12 @@ def save_volunteer(data) -> str:
 
     print(f"[OK] Volunteer registered: {doc_id}")
     return doc_id
+
+
+def volunteer_exists(doc_id: str) -> bool:
+    with get_db_cursor() as cur:
+        cur.execute("SELECT 1 FROM volunteers WHERE id = %s", (doc_id,))
+        return cur.fetchone() is not None
 
 
 def get_available_volunteers(category: str = None) -> list:

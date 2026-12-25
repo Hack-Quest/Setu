@@ -27,6 +27,23 @@ def list_ngos():
         raise HTTPException(status_code=500, detail="Could not load NGOs")
 
 
+def save_ngo_signup(raw_data: dict, doc_id: str = None) -> str:
+    """Save an NGO sign-up from the website or the Google Form. Never verified."""
+    # Parse with Pydantic model (with our forgiving aliases)
+    data = NGOInput(**raw_data)
+
+    coords = get_coordinates(data.location) if data.location else None
+    ngo_dict = data.model_dump() if hasattr(data, "model_dump") else data.dict()
+    if coords:
+        ngo_dict["lat"] = coords.get("lat", ngo_dict.get("lat", 0.0))
+        ngo_dict["lng"] = coords.get("lng", ngo_dict.get("lng", 0.0))
+
+    ngo_dict.pop("verified", None)
+    if doc_id:
+        ngo_dict["id"] = doc_id
+    return save_ngo(ngo_dict)
+
+
 @router.post("/register")
 async def register_ngo(request: Request):
     """Webhook/Forms endpoint for NGO registration"""
@@ -39,19 +56,7 @@ async def register_ngo(request: Request):
             form_data = await request.form()
             raw_data = dict(form_data)
             
-        print(f"📥 RAW NGO Registration payload: {raw_data}", flush=True)
-
-        # Parse with Pydantic model (with our forgiving aliases)
-        data = NGOInput(**raw_data)
-        
-        coords = get_coordinates(data.location) if data.location else None
-        ngo_dict = data.model_dump() if hasattr(data, "model_dump") else data.dict()
-        if coords:
-            ngo_dict["lat"] = coords.get("lat", ngo_dict.get("lat", 0.0))
-            ngo_dict["lng"] = coords.get("lng", ngo_dict.get("lng", 0.0))
-            
-        ngo_dict.pop("verified", None)
-        doc_id = save_ngo(ngo_dict)
+        doc_id = save_ngo_signup(raw_data)
         return {"message": "NGO registered successfully", "id": doc_id}
     except Exception as e:
         print("❌ NGO Registration Error:", e, flush=True)

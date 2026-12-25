@@ -41,6 +41,7 @@ if ROOT not in sys.path:
 from dotenv import load_dotenv
 load_dotenv(dotenv_path="config/.env")
 
+FORM_HEADERS = {"X-Forms-Secret": os.getenv("FORMS_WEBHOOK_SECRET", "")}
 VALID_TOKEN = os.getenv("SECRET_TOKEN")
 if not VALID_TOKEN:
     raise RuntimeError("SECRET_TOKEN is not set. Add it to config/.env.")
@@ -423,7 +424,7 @@ class TestNeedRoute:
              patch("backend.routes.need.get_coordinates", return_value={"lat": 28.6, "lng": 77.2}), \
              patch("backend.routes.need.save_need", return_value="wh-need-1"), \
              patch("backend.routes.need.check_corroboration", return_value=2):
-            resp = client.post("/webhook", json={
+            resp = client.post("/webhook", headers=FORM_HEADERS, json={
                 "reporter_name": "Ram", "reporter_phone": "9898989898",
                 "description": "House on fire, people trapped inside, need rescue team immediately",
                 "location": "Noida Sector 15", "help_needed": "rescue",
@@ -489,7 +490,7 @@ class TestVolunteerRoute:
     def test_volunteer_webhook_public_registers_without_auth(self, client):
         """Public /volunteer_webhook must not require auth."""
         with patch("backend.main.save_volunteer", return_value="vol-wh-1"):
-            resp = client.post("/volunteer_webhook", json={
+            resp = client.post("/volunteer_webhook", headers=FORM_HEADERS, json={
                 "volunteer_name": "Ravi", "phone": "9898989898",
                 "skills": "first-aid", "location": "Mumbai",
                 "email": "ravi@test.com"
@@ -502,7 +503,7 @@ class TestVolunteerRoute:
     def test_volunteer_webhook_ngo_verified_is_false(self, client):
         """Public webhook must NEVER auto-verify volunteers as Tier 1."""
         with patch("backend.main.save_volunteer", return_value="vol-wh-2") as mock_save:
-            client.post("/volunteer_webhook", json={
+            client.post("/volunteer_webhook", headers=FORM_HEADERS, json={
                 "volunteer_name": "Cheat Vol", "phone": "9001001001",
                 "skills": "medical", "ngo_id": "ngo-legit",
                 "email": "cheat@test.com"
