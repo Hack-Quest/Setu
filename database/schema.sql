@@ -97,3 +97,30 @@ CREATE TABLE IF NOT EXISTS assignments (
     status TEXT DEFAULT 'assigned',
     resolved_at TIMESTAMPTZ
 );
+
+-- Also upgrade existing installations when this schema is reapplied.
+ALTER TABLE needs_reports
+    ADD COLUMN IF NOT EXISTS reasons TEXT[] NOT NULL DEFAULT '{}',
+    ADD COLUMN IF NOT EXISTS priority TEXT,
+    ADD COLUMN IF NOT EXISTS dispatch_action TEXT,
+    ADD COLUMN IF NOT EXISTS source TEXT,
+    ADD COLUMN IF NOT EXISTS submission_id TEXT,
+    ADD COLUMN IF NOT EXISTS possible_duplicate BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE UNIQUE INDEX IF NOT EXISTS needs_reports_submission_id_key
+    ON needs_reports (submission_id);
+
+ALTER TABLE volunteers
+    ADD COLUMN IF NOT EXISTS location TEXT,
+    ADD COLUMN IF NOT EXISTS telegram_chat_id BIGINT,
+    ADD COLUMN IF NOT EXISTS source TEXT;
+
+ALTER TABLE otps
+    ADD COLUMN IF NOT EXISTS attempts INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS blocked_until TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS last_sent_at TIMESTAMPTZ;
+
+CREATE INDEX IF NOT EXISTS assignments_need_id_idx ON assignments (need_id);
+CREATE INDEX IF NOT EXISTS assignments_volunteer_id_idx ON assignments (volunteer_id);
+CREATE INDEX IF NOT EXISTS needs_reports_status_idx ON needs_reports (status);
+CREATE INDEX IF NOT EXISTS volunteers_ngo_id_idx ON volunteers (ngo_id);

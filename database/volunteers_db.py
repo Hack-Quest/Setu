@@ -66,12 +66,12 @@ def register_volunteer_auth(
         cur.execute(
             """
             INSERT INTO volunteers (
-                id, name, email, phone, skills, lat, lng, available, active_assignments, registered_at
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                id, name, email, phone, skills, lat, lng, available, active_assignments, registered_at, location
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 volunteer_id, name, email, phone, skills_normalized,
-                coords["lat"], coords["lng"], True, 0, registered_at
+                coords["lat"], coords["lng"], True, 0, registered_at, location
             )
         )
 
@@ -184,7 +184,9 @@ def save_volunteer(data) -> str:
                     name = %s, email = %s, phone = %s, skills = %s, lat = %s, lng = %s, 
                     available = %s, active_assignments = %s, registered_at = %s, 
                     ngo_id = %s, ngo_verified = %s, specialty = %s, ngo_affiliation = %s, 
-                    verification_code = %s, updated_at = %s
+                    verification_code = %s, updated_at = %s, location = %s,
+                    telegram_chat_id = COALESCE(%s, telegram_chat_id),
+                    source = COALESCE(%s, source)
                 WHERE id = %s
                 """,
                 (
@@ -192,7 +194,8 @@ def save_volunteer(data) -> str:
                     data_dict["lat"], data_dict["lng"], data_dict["available"], data_dict["active_assignments"],
                     data_dict["registered_at"], data_dict.get("ngo_id"), data_dict.get("ngo_verified", False),
                     data_dict.get("specialty"), data_dict.get("ngo_affiliation"), data_dict.get("verification_code"),
-                    datetime.now(timezone.utc), doc_id
+                    datetime.now(timezone.utc), location_text, data_dict.get("telegram_chat_id"),
+                    data_dict.get("source"), doc_id
                 )
             )
         else:
@@ -200,14 +203,16 @@ def save_volunteer(data) -> str:
                 """
                 INSERT INTO volunteers (
                     id, name, email, phone, skills, lat, lng, available, active_assignments, registered_at, 
-                    ngo_id, ngo_verified, specialty, ngo_affiliation, verification_code
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ngo_id, ngo_verified, specialty, ngo_affiliation, verification_code,
+                    location, telegram_chat_id, source
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 (
                     doc_id, data_dict.get("name"), data_dict.get("email"), data_dict.get("phone"), data_dict.get("skills"),
                     data_dict["lat"], data_dict["lng"], data_dict["available"], data_dict["active_assignments"],
                     data_dict["registered_at"], data_dict.get("ngo_id"), data_dict.get("ngo_verified", False),
-                    data_dict.get("specialty"), data_dict.get("ngo_affiliation"), data_dict.get("verification_code")
+                    data_dict.get("specialty"), data_dict.get("ngo_affiliation"), data_dict.get("verification_code"),
+                    location_text, data_dict.get("telegram_chat_id"), data_dict.get("source")
                 )
             )
 
