@@ -95,7 +95,7 @@ class ApiService {
     static resolveAssignment(id, d)  { return this.request(`/assignment/${id}/resolve`,       { method: 'PATCH', body: JSON.stringify(d) }); }
 
     // ── Matching Engine ───────────────────────────────────────
-    static runMatch()  { return this.request('/match', { method: 'POST' }); }
+    static runMatch()  { return this.request('/match'); }
 
     // ── Reports ───────────────────────────────────────
     static postNeed(data) { return this.request('/report', { method: 'POST', body: JSON.stringify(data) }); }
