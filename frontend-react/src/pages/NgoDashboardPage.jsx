@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Building2,
   Package,
@@ -24,11 +24,12 @@ import ApiService from '../services/api';
 import SetuLogo from '../components/SetuLogo';
 
 export default function NgoDashboardPage() {
+  const navigate = useNavigate();
   // --------------------------------------------------------------------------
   // State
   // --------------------------------------------------------------------------
   const [ngos, setNgos] = useState([]);
-  const [selectedNgoId, setSelectedNgoId] = useState('NGO001');
+  const [selectedNgoId, setSelectedNgoId] = useState(() => localStorage.getItem('auth_id') || '');
   const [currentNgo, setCurrentNgo] = useState(null);
   const [matchedNeeds, setMatchedNeeds] = useState([]);
   const [dispatches, setDispatches] = useState([]);
@@ -36,6 +37,7 @@ export default function NgoDashboardPage() {
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [toast, setToast] = useState(null);
   const [systemMode, setSystemMode] = useState(ApiService.isMockMode() ? 'mock' : 'live');
+  const isMock = systemMode === 'mock';
 
   // Stock Update Modal State
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
@@ -51,8 +53,22 @@ export default function NgoDashboardPage() {
   // Lifecycle
   // --------------------------------------------------------------------------
   useEffect(() => {
+    const token = localStorage.getItem('auth_token') || '';
+    const authId = localStorage.getItem('auth_id') || '';
+    const role = localStorage.getItem('auth_role') || '';
+    if (!isMock && (!token || !authId || role !== 'ngo')) {
+      navigate('/login', { replace: true });
+      return;
+    }
+    if (!isMock && activeTab === 'inventory') {
+      setActiveTab('overview');
+    }
+    if (!isMock && selectedNgoId !== authId) {
+      setSelectedNgoId(authId);
+      return;
+    }
     loadDashboardData();
-  }, [selectedNgoId, systemMode]);
+  }, [selectedNgoId, systemMode, isMock, activeTab, navigate]);
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
@@ -64,22 +80,32 @@ export default function NgoDashboardPage() {
     try {
       // 1. Load NGOs list
       const ngosRes = await ApiService.getNGOs();
+      let activeId = selectedNgoId || localStorage.getItem('auth_id') || '';
       if (ngosRes.ok && Array.isArray(ngosRes.data)) {
         setNgos(ngosRes.data);
+        if (isMock && !activeId && ngosRes.data[0]?.id) {
+          activeId = ngosRes.data[0].id;
+          setSelectedNgoId(activeId);
+        }
+      }
+
+      if (!activeId) {
+        if (!isMock) navigate('/login', { replace: true });
+        return;
       }
 
       // 2. Load Selected NGO
-      const ngoRes = await ApiService.getNGO(selectedNgoId);
+      const ngoRes = await ApiService.getNGO(activeId);
       if (ngoRes.ok && ngoRes.data) {
         setCurrentNgo(ngoRes.data);
       } else {
-        showToast(ngoRes.error || `Could not load NGO ${selectedNgoId}`, 'error');
+        showToast(ngoRes.error || `Could not load NGO ${activeId}`, 'error');
       }
 
       // 3. Load Matched Needs & Dispatches for this NGO
       const [needsRes, dispatchesRes] = await Promise.all([
-        ApiService.getNGONeeds(selectedNgoId),
-        ApiService.getNGODispatches(selectedNgoId),
+        ApiService.getNGONeeds(activeId),
+        ApiService.getNGODispatches(activeId),
       ]);
 
       if (needsRes.ok && Array.isArray(needsRes.data)) {
@@ -98,16 +124,9 @@ export default function NgoDashboardPage() {
   // --------------------------------------------------------------------------
   // Mode Controls
   // --------------------------------------------------------------------------
-  const toggleSystemMode = () => {
-    const nextMode = systemMode === 'mock' ? 'live' : 'mock';
-    ApiService.setMockMode(nextMode === 'mock');
-    setSystemMode(nextMode);
-    showToast(
-      nextMode === 'mock'
-        ? 'Switched to DEMO MODE — Operating with local verified mock data'
-        : 'Connecting to live FastAPI backend at http://localhost:8000...',
-      'info'
-    );
+  const handleSignOut = () => {
+    ApiService.logout();
+    navigate('/login', { replace: true });
   };
 
   // --------------------------------------------------------------------------
@@ -231,55 +250,9 @@ export default function NgoDashboardPage() {
             </div>
           </div>
 
-          {/* Center/Right Controls: NGO Switcher & System Mode */}
+          {/* Center/Right Controls: Signed-in Account & Sign Out */}
           <div className="flex items-center gap-3">
-            {/* Demo NGO Switcher */}
-            <div className="flex items-center gap-2 bg-[#F7F9FC] border border-[#E1E8F0] rounded-xl px-3 py-1.5 text-xs sm:text-sm">
-              <Building2 className="w-4 h-4 text-[#16877F] shrink-0" />
-              <label htmlFor="ngo-select" className="sr-only">Switch Demo NGO</label>
-              <select
-                id="ngo-select"
-                value={selectedNgoId}
-                onChange={(e) => setSelectedNgoId(e.target.value)}
-                className="bg-transparent font-bold text-[#17324F] focus:outline-none cursor-pointer"
-              >
-                {ngos.map((ngo) => (
-                  <option key={ngo.id} value={ngo.id}>
-                    {ngo.name} ({ngo.id})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Live vs Demo Toggle */}
-            <button
-              onClick={toggleSystemMode}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 border transition ${
-                systemMode === 'mock'
-                  ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
-                  : 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100'
-              }`}
-              title="Click to toggle between Demo Mode and Live Backend"
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  systemMode === 'mock' ? 'bg-amber-500' : 'bg-emerald-500'
-                }`}
-              />
-              <span className="hidden sm:inline">
-                {systemMode === 'mock' ? 'Demo Mode' : 'Live Mode'}
-              </span>
-            </button>
-
-            {/* Quick Navigation to Volunteer Dashboard & Home */}
-            <Link
-              to="/volunteer-dashboard"
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#526277] hover:text-[#17324F] hover:bg-slate-100 rounded-lg transition"
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Volunteer View</span>
-            </Link>
-
+            {/* Quick Navigation to Home */}
             <Link
               to="/"
               className="text-xs font-bold text-[#16877F] hover:underline hidden lg:inline"
@@ -288,11 +261,19 @@ export default function NgoDashboardPage() {
             </Link>
 
             <Link
-              to="/login"
+              to="/dashboard"
+              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#526277] hover:text-[#17324F] hover:bg-slate-100 rounded-lg transition"
+            >
+              <span>Coordinator Feed</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={handleSignOut}
               className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 text-[#17324F] hover:bg-slate-50 transition"
             >
-              Sign In
-            </Link>
+              Sign Out
+            </button>
           </div>
         </div>
       </header>
@@ -371,18 +352,20 @@ export default function NgoDashboardPage() {
                 <span>Sync Data</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  if (currentNgo?.capacity?.[0]) {
-                    openStockModal(currentNgo.capacity[0]);
-                  }
-                }}
-                className="h-10 px-4 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition flex items-center gap-2"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Adjust Stock</span>
-              </button>
+              {isMock && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (currentNgo?.capacity?.[0]) {
+                      openStockModal(currentNgo.capacity[0]);
+                    }
+                  }}
+                  className="h-10 px-4 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition flex items-center gap-2"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Adjust Stock</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -398,21 +381,23 @@ export default function NgoDashboardPage() {
             >
               Overview &amp; Metrics
             </button>
-            <button
-              onClick={() => setActiveTab('inventory')}
-              className={`pb-3 px-3 text-sm font-bold border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
-                activeTab === 'inventory'
-                  ? 'border-[#16877F] text-[#16877F]'
-                  : 'border-transparent text-[#526277] hover:text-[#17324F]'
-              }`}
-            >
-              <span>Relief Inventory</span>
-              {lowStockCount > 0 && (
-                <span className="w-5 h-5 rounded-full bg-amber-100 text-amber-800 text-xs flex items-center justify-center font-bold">
-                  {lowStockCount}
-                </span>
-              )}
-            </button>
+            {isMock && (
+              <button
+                onClick={() => setActiveTab('inventory')}
+                className={`pb-3 px-3 text-sm font-bold border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
+                  activeTab === 'inventory'
+                    ? 'border-[#16877F] text-[#16877F]'
+                    : 'border-transparent text-[#526277] hover:text-[#17324F]'
+                }`}
+              >
+                <span>Relief Inventory</span>
+                {lowStockCount > 0 && (
+                  <span className="w-5 h-5 rounded-full bg-amber-100 text-amber-800 text-xs flex items-center justify-center font-bold">
+                    {lowStockCount}
+                  </span>
+                )}
+              </button>
+            )}
             <button
               onClick={() => setActiveTab('needs')}
               className={`pb-3 px-3 text-sm font-bold border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
@@ -457,27 +442,29 @@ export default function NgoDashboardPage() {
               <span>Operational Depot Status</span>
             </h2>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* Card 1: Available Inventory */}
-              <div
-                onClick={() => setActiveTab('inventory')}
-                className="bg-white p-5 rounded-2xl border border-[#E1E8F0] shadow-xs hover:border-teal-300 cursor-pointer transition space-y-2"
-              >
-                <div className="flex items-center justify-between text-[#526277]">
-                  <span className="text-xs font-bold uppercase tracking-wider">Available Stock</span>
-                  <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#16877F] flex items-center justify-center">
-                    <Package className="w-4 h-4" />
+            <div className={`grid grid-cols-1 sm:grid-cols-2 ${isMock ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`}>
+              {/* Card 1: Available Inventory (mock only — not on backend) */}
+              {isMock && (
+                <div
+                  onClick={() => setActiveTab('inventory')}
+                  className="bg-white p-5 rounded-2xl border border-[#E1E8F0] shadow-xs hover:border-teal-300 cursor-pointer transition space-y-2"
+                >
+                  <div className="flex items-center justify-between text-[#526277]">
+                    <span className="text-xs font-bold uppercase tracking-wider">Available Stock</span>
+                    <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#16877F] flex items-center justify-center">
+                      <Package className="w-4 h-4" />
+                    </div>
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-3xl font-black text-[#17324F]">{totalAvailableStock}</span>
+                    <span className="text-xs text-slate-500 font-semibold">units on shelf</span>
+                  </div>
+                  <div className="text-xs text-slate-500 flex items-center gap-1 pt-1 border-t border-slate-100">
+                    <span>Reserved for dispatch:</span>
+                    <strong className="text-slate-800">{totalReservedStock} units</strong>
                   </div>
                 </div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-black text-[#17324F]">{totalAvailableStock}</span>
-                  <span className="text-xs text-slate-500 font-semibold">units on shelf</span>
-                </div>
-                <div className="text-xs text-slate-500 flex items-center gap-1 pt-1 border-t border-slate-100">
-                  <span>Reserved for dispatch:</span>
-                  <strong className="text-slate-800">{totalReservedStock} units</strong>
-                </div>
-              </div>
+              )}
 
               {/* Card 2: Incoming Matched Requests */}
               <div
@@ -545,7 +532,7 @@ export default function NgoDashboardPage() {
         {/* ================================================================== */}
         {/* SECTION B: INVENTORY MANAGEMENT                                    */}
         {/* ================================================================== */}
-        {(activeTab === 'overview' || activeTab === 'inventory') && (
+        {isMock && (activeTab === 'overview' || activeTab === 'inventory') && (
           <section aria-labelledby="inventory-heading" className="bg-white rounded-2xl border border-[#E1E8F0] shadow-xs overflow-hidden">
             <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
@@ -911,7 +898,7 @@ export default function NgoDashboardPage() {
       {/* ==================================================================== */}
       {/* 5. STOCK ADJUSTMENT MODAL                                            */}
       {/* ==================================================================== */}
-      {isUpdateModalOpen && editingItem && (
+      {isMock && isUpdateModalOpen && editingItem && (
         <div
           role="dialog"
           aria-modal="true"

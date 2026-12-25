@@ -1105,7 +1105,11 @@ class ApiService {
     return this.request(`/assignment/volunteer/${volunteerId}`);
   }
 
-  static async acceptAssignment(assignmentId, volunteerId = "V001") {
+  static async acceptAssignment(assignmentId, volunteerId) {
+    const resolvedVolunteerId = volunteerId || localStorage.getItem('auth_id') || '';
+    if (!resolvedVolunteerId) {
+      return { ok: false, status: 401, error: 'Missing volunteer ID. Please sign in.' };
+    }
     if (this.isMockMode()) {
       const db = loadMockDatabase();
       const assignment = db.assignments.find((a) => a.id === assignmentId || a.need_id === assignmentId);
@@ -1114,7 +1118,7 @@ class ApiService {
       }
 
       assignment.status = "accepted";
-      assignment.volunteer_id = volunteerId;
+      assignment.volunteer_id = resolvedVolunteerId;
 
       const need = db.needs.find((n) => n.id === assignment.need_id);
       if (need) {
@@ -1128,12 +1132,12 @@ class ApiService {
         data: {
           assignment_id: assignment.id,
           status: "accepted",
-          message: `Volunteer ${volunteerId} has accepted assignment ${assignment.id}`,
+          message: `Volunteer ${resolvedVolunteerId} has accepted assignment ${assignment.id}`,
         },
       };
     }
 
-    return this.request(`/assignment/volunteer/${assignmentId}?volunteer_id=${encodeURIComponent(volunteerId)}`, {
+    return this.request(`/assignment/volunteer/${assignmentId}?volunteer_id=${encodeURIComponent(resolvedVolunteerId)}`, {
       method: 'POST',
     });
   }
@@ -1216,7 +1220,7 @@ class ApiService {
     });
   }
 
-  static async getActiveAssignments(volunteerId = "V001") {
+  static async getActiveAssignments(volunteerId) {
     if (this.isMockMode()) {
       const db = loadMockDatabase();
       const active = db.assignments.filter((a) => a.status !== "cancelled");
@@ -1239,7 +1243,12 @@ class ApiService {
       };
     }
 
-    return this.request(`/assignment/volunteer/${volunteerId}`);
+    const resolvedVolunteerId = volunteerId || localStorage.getItem('auth_id') || '';
+    if (!resolvedVolunteerId) {
+      return { ok: false, status: 401, error: 'Please sign in to view assignments.', data: [] };
+    }
+
+    return this.request(`/assignment/volunteer/${resolvedVolunteerId}`);
   }
 }
 

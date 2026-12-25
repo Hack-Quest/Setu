@@ -21,11 +21,12 @@ import {
   Activity,
   X
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import ApiService from '../services/api';
 import SetuLogo from '../components/SetuLogo';
 
 export default function DashboardPage() {
+  const navigate = useNavigate();
   // --------------------------------------------------------------------------
   // Application State
   // --------------------------------------------------------------------------
@@ -35,6 +36,7 @@ export default function DashboardPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [systemMode, setSystemMode] = useState(ApiService.isMockMode() ? 'mock' : 'live');
+  const isMock = systemMode === 'mock';
   const [systemHealth, setSystemHealth] = useState(null);
 
   // Form Inputs
@@ -77,9 +79,10 @@ export default function DashboardPage() {
   const loadData = async () => {
     setIsLoading(true);
     try {
+      const authId = localStorage.getItem('auth_id') || '';
       const [needsRes, assignRes] = await Promise.all([
         ApiService.getNeeds(),
-        ApiService.getActiveAssignments(),
+        isMock || authId ? ApiService.getActiveAssignments(authId || undefined) : Promise.resolve({ ok: true, data: [] }),
       ]);
 
       if (needsRes.ok) {
@@ -122,25 +125,12 @@ export default function DashboardPage() {
   // --------------------------------------------------------------------------
   // System Mode Controls
   // --------------------------------------------------------------------------
-  const toggleSystemMode = () => {
-    const nextMode = systemMode === 'mock' ? 'live' : 'mock';
-    ApiService.setMockMode(nextMode === 'mock');
-    setSystemMode(nextMode);
-    showToast(
-      nextMode === 'mock'
-        ? 'Switched to DEMO MODE — Using sample emergency data'
-        : 'Connecting to backend at http://localhost:8000...',
-      'info'
-    );
+  const handleSignOut = () => {
+    ApiService.logout();
+    navigate('/login', { replace: true });
   };
 
-  const handleResetDemoData = () => {
-    if (window.confirm('Reset all demo emergency records to their initial state?')) {
-      ApiService.resetDatabase();
-      loadData();
-      showToast('Sample emergency records have been reset', 'info');
-    }
-  };
+  const session = ApiService.getAuthSession();
 
   // --------------------------------------------------------------------------
   // Form Submission (Report an Emergency)
@@ -199,9 +189,15 @@ export default function DashboardPage() {
   // Responder Action Handlers
   // --------------------------------------------------------------------------
   const handleAcceptAssignment = async (assignmentId) => {
+    const volunteerId = localStorage.getItem('auth_id') || '';
+    if (!volunteerId) {
+      showToast('Please sign in first to accept an assignment.', 'error');
+      navigate('/login');
+      return;
+    }
     setActionLoadingId(assignmentId);
     try {
-      const res = await ApiService.acceptAssignment(assignmentId, 'V001');
+      const res = await ApiService.acceptAssignment(assignmentId, volunteerId);
       if (res.ok) {
         showToast('Assignment accepted! Status updated to In Progress.', 'success');
         await loadData();
@@ -380,12 +376,22 @@ export default function DashboardPage() {
               <Users className="w-3.5 h-3.5" />
               <span>Volunteer Hub</span>
             </Link>
-            <Link
-              to="/login"
-              className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 transition hidden sm:inline-flex items-center gap-1.5"
-            >
-              <span>Sign In</span>
-            </Link>
+            {session?.token ? (
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 transition hidden sm:inline-flex items-center gap-1.5"
+              >
+                <span>Sign Out</span>
+              </button>
+            ) : (
+              <Link
+                to="/login"
+                className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 transition hidden sm:inline-flex items-center gap-1.5"
+              >
+                <span>Sign In</span>
+              </Link>
+            )}
             <SetuLogo variant="dark" showTagline={false} iconSize={40} />
             <div>
               <div className="flex items-center gap-2">
@@ -399,45 +405,23 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Mode Indicator & Connection Controls */}
+          {/* Connection Status & Refresh */}
           <div className="flex items-center flex-wrap gap-2.5">
             {systemMode === 'mock' ? (
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-amber-950/80 text-amber-200 border-2 border-amber-500 shadow-sm">
-                  <Radio className="w-4 h-4 text-amber-400" />
-                  <span>DEMO MODE — Using sample emergency data</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={toggleSystemMode}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 border border-slate-600 transition min-h-[36px]"
-                  title="Switch to live backend mode"
-                >
-                  Connect to Backend
-                </button>
-              </div>
+              <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-amber-950/80 text-amber-200 border-2 border-amber-500 shadow-sm">
+                <Radio className="w-4 h-4 text-amber-400" />
+                <span>DEMO MODE — Sample Data</span>
+              </span>
+            ) : systemHealth?.ok ? (
+              <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-emerald-950/80 text-emerald-200 border-2 border-emerald-500 shadow-sm">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span>CONNECTED — Backend Active</span>
+              </span>
             ) : (
-              <div className="flex items-center gap-2">
-                {systemHealth?.ok ? (
-                  <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-emerald-950/80 text-emerald-200 border-2 border-emerald-500 shadow-sm">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    <span>CONNECTED — Backend Active</span>
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-red-950/80 text-red-200 border-2 border-red-500 shadow-sm">
-                    <AlertTriangle className="w-4 h-4 text-red-400" />
-                    <span>DISCONNECTED — Backend Unreachable</span>
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={toggleSystemMode}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 border border-slate-600 transition min-h-[36px]"
-                  title="Switch back to sample demo mode"
-                >
-                  Switch to Demo Mode
-                </button>
-              </div>
+              <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-red-950/80 text-red-200 border-2 border-red-500 shadow-sm">
+                <AlertTriangle className="w-4 h-4 text-red-400" />
+                <span>DISCONNECTED — Backend Unreachable</span>
+              </span>
             )}
 
             {/* Refresh Action */}
@@ -451,18 +435,6 @@ export default function DashboardPage() {
             >
               <RefreshCw className={`w-5 h-5 ${isLoading ? 'animate-spin text-teal-400' : ''}`} />
             </button>
-
-            {/* Reset Demo Option */}
-            {systemMode === 'mock' && (
-              <button
-                type="button"
-                onClick={handleResetDemoData}
-                className="px-2.5 py-1.5 text-xs text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700 font-mono transition"
-                title="Reset sample records to default starting state"
-              >
-                Reset Demo
-              </button>
-            )}
           </div>
 
         </div>
@@ -976,7 +948,7 @@ export default function DashboardPage() {
                           <div>
                             <span className="text-slate-500 font-bold block uppercase">Assigned Responder</span>
                             <span className="font-bold text-slate-900 text-sm">
-                              {volunteer ? volunteer.name : 'Volunteer V001'}
+                              {volunteer ? volunteer.name : 'Assigned Volunteer'}
                             </span>
                             <span className="text-slate-600 block">
                               Tier {volunteer ? volunteer.tier : 1} Verified Responder
@@ -994,8 +966,8 @@ export default function DashboardPage() {
                         </div>
 
                         {/* Large, Tactile Buttons (>= 48px Height) */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                          {!isAccepted ? (
+                        <div className={`grid grid-cols-1 ${isMock ? 'sm:grid-cols-2' : ''} gap-2.5 pt-1`}>
+                          {isMock && (!isAccepted ? (
                             <button
                               type="button"
                               disabled={isProcessing}
@@ -1014,7 +986,7 @@ export default function DashboardPage() {
                               <CheckCircle2 className="w-5 h-5 text-emerald-600" />
                               <span>Accepted by Responder</span>
                             </div>
-                          )}
+                          ))}
 
                           <button
                             type="button"
@@ -1223,7 +1195,7 @@ export default function DashboardPage() {
                           <div className="flex items-center gap-2">
                             <Users className="w-4 h-4 text-teal-700" />
                             <span>
-                              <strong>Assigned Responder:</strong> {need.volunteer?.name || 'Volunteer V001'}
+                              <strong>Assigned Responder:</strong> {need.volunteer?.name || 'Assigned Volunteer'}
                             </span>
                           </div>
                         </div>
