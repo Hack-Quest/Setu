@@ -21,11 +21,12 @@ import {
   Activity,
   X
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import ApiService from '../services/api';
 import SetuLogo from '../components/SetuLogo';
 
 export default function DashboardPage() {
+  const navigate = useNavigate();
   // --------------------------------------------------------------------------
   // Application State
   // --------------------------------------------------------------------------
@@ -35,6 +36,7 @@ export default function DashboardPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [systemMode, setSystemMode] = useState(ApiService.isMockMode() ? 'mock' : 'live');
+  const isMock = systemMode === 'mock';
   const [systemHealth, setSystemHealth] = useState(null);
 
   // Form Inputs
@@ -77,9 +79,10 @@ export default function DashboardPage() {
   const loadData = async () => {
     setIsLoading(true);
     try {
+      const authId = localStorage.getItem('auth_id') || '';
       const [needsRes, assignRes] = await Promise.all([
         ApiService.getNeeds(),
-        ApiService.getActiveAssignments(),
+        isMock || authId ? ApiService.getActiveAssignments(authId || undefined) : Promise.resolve({ ok: true, data: [] }),
       ]);
 
       if (needsRes.ok) {
@@ -199,9 +202,15 @@ export default function DashboardPage() {
   // Responder Action Handlers
   // --------------------------------------------------------------------------
   const handleAcceptAssignment = async (assignmentId) => {
+    const volunteerId = localStorage.getItem('auth_id') || '';
+    if (!volunteerId) {
+      showToast('Please sign in first to accept an assignment.', 'error');
+      navigate('/login');
+      return;
+    }
     setActionLoadingId(assignmentId);
     try {
-      const res = await ApiService.acceptAssignment(assignmentId, 'V001');
+      const res = await ApiService.acceptAssignment(assignmentId, volunteerId);
       if (res.ok) {
         showToast('Assignment accepted! Status updated to In Progress.', 'success');
         await loadData();
@@ -976,7 +985,7 @@ export default function DashboardPage() {
                           <div>
                             <span className="text-slate-500 font-bold block uppercase">Assigned Responder</span>
                             <span className="font-bold text-slate-900 text-sm">
-                              {volunteer ? volunteer.name : 'Volunteer V001'}
+                              {volunteer ? volunteer.name : 'Assigned Volunteer'}
                             </span>
                             <span className="text-slate-600 block">
                               Tier {volunteer ? volunteer.tier : 1} Verified Responder
@@ -994,8 +1003,8 @@ export default function DashboardPage() {
                         </div>
 
                         {/* Large, Tactile Buttons (>= 48px Height) */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                          {!isAccepted ? (
+                        <div className={`grid grid-cols-1 ${isMock ? 'sm:grid-cols-2' : ''} gap-2.5 pt-1`}>
+                          {isMock && (!isAccepted ? (
                             <button
                               type="button"
                               disabled={isProcessing}
@@ -1014,7 +1023,7 @@ export default function DashboardPage() {
                               <CheckCircle2 className="w-5 h-5 text-emerald-600" />
                               <span>Accepted by Responder</span>
                             </div>
-                          )}
+                          ))}
 
                           <button
                             type="button"
@@ -1223,7 +1232,7 @@ export default function DashboardPage() {
                           <div className="flex items-center gap-2">
                             <Users className="w-4 h-4 text-teal-700" />
                             <span>
-                              <strong>Assigned Responder:</strong> {need.volunteer?.name || 'Volunteer V001'}
+                              <strong>Assigned Responder:</strong> {need.volunteer?.name || 'Assigned Volunteer'}
                             </span>
                           </div>
                         </div>

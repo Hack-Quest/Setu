@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Users,
   CheckCircle2,
@@ -21,17 +21,19 @@ import ApiService from '../services/api';
 import SetuLogo from '../components/SetuLogo';
 
 export default function VolunteerDashboardPage() {
+  const navigate = useNavigate();
   // --------------------------------------------------------------------------
   // State
   // --------------------------------------------------------------------------
   const [volunteers, setVolunteers] = useState([]);
-  const [selectedVolunteerId, setSelectedVolunteerId] = useState('V001');
+  const [selectedVolunteerId, setSelectedVolunteerId] = useState(() => localStorage.getItem('auth_id') || '');
   const [volunteer, setVolunteer] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [toast, setToast] = useState(null);
   const [systemMode, setSystemMode] = useState(ApiService.isMockMode() ? 'mock' : 'live');
+  const isMock = systemMode === 'mock';
 
   // Filter Tabs: 'ALL' | 'NEW' | 'IN_PROGRESS' | 'COMPLETED'
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -46,8 +48,17 @@ export default function VolunteerDashboardPage() {
   // Lifecycle
   // --------------------------------------------------------------------------
   useEffect(() => {
+    const authId = localStorage.getItem('auth_id') || '';
+    if (!isMock && !authId) {
+      navigate('/login', { replace: true });
+      return;
+    }
+    if (!isMock && selectedVolunteerId !== authId) {
+      setSelectedVolunteerId(authId);
+      return;
+    }
     loadVolunteerData();
-  }, [selectedVolunteerId, systemMode]);
+  }, [selectedVolunteerId, systemMode, isMock, navigate]);
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
@@ -59,20 +70,30 @@ export default function VolunteerDashboardPage() {
     try {
       // 1. Fetch volunteers list for role switcher
       const volsRes = await ApiService.getVolunteers();
+      let activeId = selectedVolunteerId || localStorage.getItem('auth_id') || '';
       if (volsRes.ok && Array.isArray(volsRes.data)) {
         setVolunteers(volsRes.data);
+        if (isMock && !activeId && volsRes.data[0]?.id) {
+          activeId = volsRes.data[0].id;
+          setSelectedVolunteerId(activeId);
+        }
+      }
+
+      if (!activeId) {
+        if (!isMock) navigate('/login', { replace: true });
+        return;
       }
 
       // 2. Fetch selected volunteer profile
-      const volRes = await ApiService.getVolunteer(selectedVolunteerId);
+      const volRes = await ApiService.getVolunteer(activeId);
       if (volRes.ok && volRes.data) {
         setVolunteer(volRes.data);
       } else {
-        showToast(volRes.error || `Could not load volunteer ${selectedVolunteerId}`, 'error');
+        showToast(volRes.error || `Could not load volunteer ${activeId}`, 'error');
       }
 
       // 3. Fetch assignments specific to this volunteer
-      const tasksRes = await ApiService.getVolunteerAssignments(selectedVolunteerId);
+      const tasksRes = await ApiService.getVolunteerAssignments(activeId);
       if (tasksRes.ok && Array.isArray(tasksRes.data)) {
         setTasks(tasksRes.data);
       } else {
@@ -632,7 +653,7 @@ export default function VolunteerDashboardPage() {
 
                     {/* Action Buttons (Large Touch-Friendly for Mobile Responders) */}
                     <div className="pt-2 flex items-center gap-3 flex-wrap">
-                      {isAssigned && (
+                      {isMock && isAssigned && (
                         <button
                           type="button"
                           onClick={() => handleAcceptTask(task.id)}
@@ -646,7 +667,7 @@ export default function VolunteerDashboardPage() {
                         </button>
                       )}
 
-                      {isAccepted && (
+                      {isMock && isAccepted && (
                         <button
                           type="button"
                           onClick={() => handleStartTask(task.id)}
@@ -660,7 +681,7 @@ export default function VolunteerDashboardPage() {
                         </button>
                       )}
 
-                      {isInProgress && (
+                      {(isInProgress || (!isMock && !isResolved)) && (
                         <button
                           type="button"
                           onClick={() => openResolveModal(task)}
