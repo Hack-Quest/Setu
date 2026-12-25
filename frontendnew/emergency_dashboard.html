@@ -6,6 +6,7 @@
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>SETU Emergency Dashboard</title>
+    <link rel="stylesheet" href="css/shared.css" />
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap"
         rel="stylesheet" />
@@ -337,7 +338,7 @@
     </footer>
 
     <!-- Report Emergency modal (POST /report) -->
-    <div id="reportModal" class="hidden fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4">
+    <div id="reportModal" class="hidden fixed inset-0 z-[2000] bg-black/40 flex items-center justify-center p-4">
         <form id="reportForm" class="bg-surface-container-lowest border border-border-gray rounded-2xl p-6 w-full max-w-lg flex flex-col gap-3 shadow-xl">
             <h3 class="font-headline-md text-headline-md font-bold text-on-surface">Report Emergency</h3>
             <input name="reporter_name" required placeholder="Your name" class="bg-white border border-border-gray rounded-lg px-4 py-2.5 text-label-md" />

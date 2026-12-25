@@ -16,6 +16,7 @@
     --radius:             12px;
     --shadow-sm:          0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
     --shadow-md:          0 4px 20px rgba(0,0,0,.08);
+    --demo-banner-height: 36px;
 }
 
 /* ── Smooth scrolling ────────────────────────────────────── */
@@ -155,12 +156,34 @@ body {
     background: #fef2f2;
     color: #991b1b;
     border-bottom: 1px solid #fecaca;
-    padding: 8px 16px;
+    padding: 0 12px;
+    height: var(--demo-banner-height);
+    display: flex;
+    align-items: center;
+    justify-content: center;
     text-align: center;
-    font-size: 0.875rem;
+    font-size: clamp(0.75rem, 2.8vw, 0.875rem);
     font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
     width: 100%;
     box-sizing: border-box;
-    position: relative;
-    z-index: 1000;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1100;
+}
+
+body:has(> .demo-banner) {
+    padding-top: var(--demo-banner-height);
+}
+
+body:has(> .demo-banner) > header.fixed {
+    top: var(--demo-banner-height);
+}
+
+body:has(> .demo-banner) > aside.fixed {
+    top: calc(4rem + var(--demo-banner-height));
+    height: calc(100vh - 4rem - var(--demo-banner-height));
 }
