@@ -8,19 +8,21 @@ if sys.platform == "win32" and type(sys.stdout).__name__ == "TextIOWrapper":
 if sys.platform == "win32" and type(sys.stderr).__name__ == "TextIOWrapper":
     sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
 
-from typing import List, Dict
+from typing import Dict
 import os
 from fastapi import (
     FastAPI, Request, BackgroundTasks, WebSocket, WebSocketDisconnect
 )
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from dotenv import load_dotenv
 
+from backend.shared import WebSocketManager, limiter, manager
+
 # Routers
+from backend.routes.report import router as report_router
 from backend.routes.need import router as need_router, process_and_save_need
 from backend.models import NeedInput
 from backend.routes.volunteer import router as volunteer_router
@@ -38,34 +40,9 @@ from database.ngos_db import get_ngo
 
 load_dotenv(dotenv_path="config/.env")
 
-# 🔌 WebSocket Manager
-class WebSocketManager:
-    def __init__(self):
-        self.active_connections: List[WebSocket] = []
-
-    async def connect(self, websocket: WebSocket):
-        await websocket.accept()
-        self.active_connections.append(websocket)
-
-    def disconnect(self, websocket: WebSocket):
-        if websocket in self.active_connections:
-            self.active_connections.remove(websocket)
-
-    async def broadcast_json(self, data: dict):
-        stale_connections = []
-        for connection in self.active_connections:
-            try:
-                await connection.send_json(data)
-            except Exception as e:
-                stale_connections.append(connection)
-        for stale in stale_connections:
-            self.disconnect(stale)
-
-manager = WebSocketManager()
 app = FastAPI()
 
 # 🔒 Rate limiter
-limiter = Limiter(key_func=get_remote_address)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
@@ -201,6 +178,7 @@ async def webhook_ngo_register_alias(request: Request, payload: Dict, background
 
 # 📦 Include all specialized routers
 app.include_router(need_router)
+app.include_router(report_router)
 app.include_router(volunteer_router)
 app.include_router(volunteer_auth_router, prefix="/auth")
 app.include_router(match_router)
