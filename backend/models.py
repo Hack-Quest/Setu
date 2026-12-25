@@ -58,6 +58,10 @@ class NGOInput(BaseModel):
     description: Optional[str] = None
 
 
+class NGOVerifyInput(BaseModel):
+    verified: bool
+
+
 class SendOTPInput(BaseModel):
     email: str
 

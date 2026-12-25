@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 from backend.models import VolunteerRegisterInput, VolunteerLoginInput, SendOTPInput, VerifyOTPInput
 from database.volunteers_db import register_volunteer_auth, login_volunteer
-from backend.auth import generate_token, SECRET_TOKEN
+from backend.auth import generate_token, is_admin_email, SECRET_TOKEN
 import secrets
 import threading
 from datetime import datetime, timezone, timedelta
@@ -150,6 +150,15 @@ def verify_otp_endpoint(data: VerifyOTPInput):
                 _verify_attempts.pop(email)
                 
         # Determine role and return signed JWT
+        # Admins come first, so an NGO or volunteer record can't hide the role
+        if is_admin_email(email):
+            return {
+                "token": generate_token(email, "admin", email),
+                "role": "admin",
+                "id": email,
+                "email": email
+            }
+
         # Check if NGO
         ngo = get_ngo_by_email(email)
         if ngo:

@@ -1,7 +1,8 @@
 import traceback
 from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException
 from backend.models import NeedInput
-from backend.auth import verify_token
+from ai_processing.gemini_processor import 
+from backend.auth import require_verified_ngo, verify_token
 from ai_processing.gemini_processor import _SAFE_DEFAULT_RESULT, process_need_text
 from database.geocoding import get_coordinates
 from database.needs_db import (
@@ -89,14 +90,13 @@ def _record_review(need_id: str, *, approve: bool):
         raise HTTPException(status_code=409, detail="Report is not awaiting review")
 
 
-# Switch these three dependencies to require_verified_ngo when auth.py lands.
 @router.get("/review")
-def review_queue(token: dict = Depends(verify_token)):
+def review_queue(token: dict = Depends(require_verified_ngo)):
     return {"reports": get_review_needs()}
 
 
 @router.post("/{id}/approve")
-def approve_need(id: str, token: dict = Depends(verify_token)):
+def approve_need(id: str, token: dict = Depends(require_verified_ngo)):
     _record_review(id, approve=True)
     if _auto_match_for_need(id):
         return {"id": id, "status": "assigned", "matched": True}
@@ -104,7 +104,7 @@ def approve_need(id: str, token: dict = Depends(verify_token)):
 
 
 @router.post("/{id}/reject")
-def reject_need(id: str, token: dict = Depends(verify_token)):
+def reject_need(id: str, token: dict = Depends(require_verified_ngo)):
     _record_review(id, approve=False)
     return {"id": id, "status": "rejected"}
 
@@ -244,4 +244,4 @@ def create_need(
     background_tasks: BackgroundTasks,
     token: dict = Depends(verify_token),
 ):
-    return process_and_save_need(data, background_tasks)
+    return process_and_save_need(data, background_tasks)
