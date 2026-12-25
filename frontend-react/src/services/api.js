@@ -892,6 +892,10 @@ class ApiService {
     return this.request(`/ngo/${ngoId}/dashboard`);
   }
 
+  static async runMatch() {
+    return this.request('/match', { method: 'POST' });
+  }
+
   static async getNGO(ngoId) {
     if (this.isMockMode()) {
       const db = loadMockDatabase();

@@ -462,10 +462,13 @@ export default function VolunteerDashboardPage() {
               const isInProgress = task.status === 'in_progress';
               const isResolved = task.status === 'resolved';
 
-              // Navigation Link to Google Maps turn-by-turn directions
-              const mapsUrl = task.latitude && task.longitude
-                ? `https://www.google.com/maps/dir/?api=1&destination=${task.latitude},${task.longitude}`
-                : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(task.destination || task.need?.location_text || 'Wayanad')}`;
+              // Navigation Link to Google Maps turn-by-turn directions (no fake fallback)
+              const taskLat = task.lat ?? task.latitude;
+              const taskLng = task.lng ?? task.longitude;
+              const taskLoc = task.destination || task.location_text || task.need?.location_text || '';
+              const mapsUrl = taskLat != null && taskLng != null
+                ? `https://www.google.com/maps/dir/?api=1&destination=${taskLat},${taskLng}`
+                : (taskLoc ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(taskLoc)}` : null);
 
               return (
                 <div
@@ -534,7 +537,7 @@ export default function VolunteerDashboardPage() {
                         Mission Payload
                       </div>
                       <h2 className="text-lg sm:text-xl font-black text-[#17324F] leading-snug">
-                        {task.supplies || `${task.quantity} ${task.unit} of emergency relief`}
+                        {task.supplies || task.summary_en || task.description || (task.quantity != null ? `${task.quantity} ${task.unit || 'units'} of emergency relief` : 'Emergency assignment')}
                       </h2>
                     </div>
 
@@ -552,16 +555,18 @@ export default function VolunteerDashboardPage() {
                         </div>
 
                         {/* Direct Turn-by-Turn GPS Button */}
-                        <a
-                          href={mapsUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="min-h-[40px] px-3.5 py-2 bg-white hover:bg-slate-50 text-[#17324F] font-bold text-xs rounded-xl border border-slate-300 shadow-xs flex items-center gap-2 transition"
-                        >
-                          <Navigation className="w-3.5 h-3.5 text-[#16877F]" />
-                          <span>Open Google Maps</span>
-                          <ExternalLink className="w-3 h-3 text-slate-400" />
-                        </a>
+                        {mapsUrl && (
+                          <a
+                            href={mapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[40px] px-3.5 py-2 bg-white hover:bg-slate-50 text-[#17324F] font-bold text-xs rounded-xl border border-slate-300 shadow-xs flex items-center gap-2 transition"
+                          >
+                            <Navigation className="w-3.5 h-3.5 text-[#16877F]" />
+                            <span>Open Google Maps</span>
+                            <ExternalLink className="w-3 h-3 text-slate-400" />
+                          </a>
+                        )}
                       </div>
 
                       {/* Sponsoring NGO Contact Details */}

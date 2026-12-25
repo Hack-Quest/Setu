@@ -52,7 +52,7 @@ export default function LandingPage() {
   const [reportForm, setReportForm] = useState({
     reporter_name: '',
     reporter_phone: '',
-    location_text: 'Wayanad Relief Camp',
+    location_text: '',
     description: '',
     disaster_type: 'Flood',
     resource_type: 'food',
@@ -113,7 +113,7 @@ export default function LandingPage() {
     setReportForm({
       reporter_name: '',
       reporter_phone: '',
-      location_text: 'Wayanad Relief Camp',
+      location_text: '',
       description: '',
       disaster_type: 'Flood',
       resource_type: 'food',
@@ -1276,22 +1276,9 @@ export default function LandingPage() {
                       required
                       value={reportForm.location_text}
                       onChange={(e) => setReportForm({ ...reportForm, location_text: e.target.value })}
-                      placeholder="e.g. Wayanad Relief Camp, Sector 4"
+                      placeholder="Area, landmark, and city"
                       className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none"
                     />
-                    <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                      <span className="text-[11px] text-slate-500 font-medium">Quick presets:</span>
-                      {['Wayanad Relief Camp', 'Kalpetta Emergency Depot', 'Meppadi Community Hall'].map((loc) => (
-                        <button
-                          key={loc}
-                          type="button"
-                          onClick={() => setReportForm({ ...reportForm, location_text: loc })}
-                          className="px-2 py-0.5 rounded-md text-[11px] bg-slate-200/70 hover:bg-slate-300 text-slate-700 transition cursor-pointer"
-                        >
-                          {loc.split(' ')[0]}
-                        </button>
-                      ))}
-                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
@@ -1379,7 +1366,7 @@ export default function LandingPage() {
                       minLength={10}
                       value={reportForm.description}
                       onChange={(e) => setReportForm({ ...reportForm, description: e.target.value })}
-                      placeholder="e.g. 200 people stranded at Wayanad relief camp urgently need cooked meals and drinking water due to roadblock."
+                      placeholder="Describe the emergency and help needed (min 10 characters)."
                       className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none resize-none"
                     />
                   </div>

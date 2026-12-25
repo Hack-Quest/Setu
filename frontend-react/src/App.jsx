@@ -5,13 +5,19 @@ import DashboardPage from './pages/DashboardPage';
 import NgoDashboardPage from './pages/NgoDashboardPage';
 import VolunteerDashboardPage from './pages/VolunteerDashboardPage';
 import LoginPage from './pages/LoginPage';
+import PrivacyPage from './pages/PrivacyPage';
+import DemoBanner from './components/DemoBanner';
 
 export default function App() {
   return (
     <BrowserRouter>
+      <DemoBanner />
       <Routes>
         {/* Public Project Landing Page as the Root Route */}
         <Route path="/" element={<LandingPage />} />
+
+        {/* Privacy Policy */}
+        <Route path="/privacy" element={<PrivacyPage />} />
 
         {/* Email OTP Authentication */}
         <Route path="/login" element={<LoginPage />} />
