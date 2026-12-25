@@ -1,14 +1,18 @@
 import traceback
-from fastapi import APIRouter, Depends, BackgroundTasks
+from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException
 from backend.models import NeedInput
-from backend.auth import verify_token
-from ai_processing.gemini_processor import process_need_text
+from backend.auth import require_verified_ngo, verify_token
+from ai_processing.gemini_processor import _SAFE_DEFAULT_RESULT, process_need_text
 from database.geocoding import get_coordinates
-from database.needs_db import save_need, check_corroboration
+from database.needs_db import (
+    save_need, check_corroboration, get_review_needs, review_need,
+    nearby_reports, update_held_score,
+)
 from database.verification import (
     build_common_only_trust_result,
     calculate_trust_score,
-    is_high_stakes_disaster,
+    finalize_score,
+    normalize_phone,
     run_common_validation,
 )
 from notifications.gmail_alert import send_alert
@@ -18,39 +22,90 @@ router = APIRouter(prefix="/need")
 needs_storage = []
 
 
-# 🧠 NEW: Secondary AI Review
-def secondary_review(description: str):
-    """Second-pass AI validation for mid-confidence reports."""
-    result = process_need_text(description)
-
-    # Slight boost if consistent
-    adjustment = 5 if result["consistency"] > 6 else -5
-
-    return {
-        "adjustment": adjustment,
-        "reason": f"Secondary AI consistency: {result['consistency']}"
-    }
+def _consistency(classification: dict) -> int:
+    # The processor currently returns an unmarked copy of its default on failure.
+    if classification.get("error") or classification == _SAFE_DEFAULT_RESULT:
+        return 0
+    return classification["consistency"]
 
 
-# 🚀 AUTO MATCH (unchanged)
-def _auto_match_for_need(need_id: str):
+def _score(report, consistency, validation, nearby):
+    if not validation["passed"] or not consistency:
+        base = build_common_only_trust_result(validation)
+        return finalize_score(base, report["description"], consistency, force_review=not consistency)
+    count = check_corroboration(
+        report["lat"], report["lng"], report["category"], report["reporter_phone"],
+        reports=nearby,
+    )
+    return calculate_trust_score(
+        report, consistency, count, report["category"], validation["base_score"],
+    )
+
+
+def _rescore_held_reports(new_report: dict):
+    """Refresh from the database after insertion, including concurrent submissions."""
+    for held in nearby_reports(new_report["lat"], new_report["lng"], new_report["category"]):
+        if held["status"] != "secondary_review" or held["id"] == new_report["id"]:
+            continue
+        if normalize_phone(held["reporter_phone"]) == new_report["reporter_phone"]:
+            continue
+        validation = run_common_validation(held)
+        if not validation["passed"]:
+            continue
+        consistency = held["ai_consistency"]
+        if consistency is None:
+            # Older rows predate persistence of the original classification score.
+            consistency = _consistency(process_need_text(held["description"] or ""))
+        nearby = nearby_reports(held["lat"], held["lng"], held["category"])
+        result = _score(held, consistency, validation, nearby)
+        if update_held_score(held, result, consistency) and result["dispatch_action"] == "auto_dispatch":
+            _auto_match_for_need(held["id"])
+
+
+def _auto_match_for_need(need_id: str) -> bool:
     from database.needs_db import get_need_by_id
     from database.volunteers_db import get_available_volunteers
     from database.assignments_db import save_assignment
     from backend.routes.match import find_best_volunteer, MAX_DISPATCH_KM
 
     need = get_need_by_id(need_id)
-    if not need:
-        return
+    if not need or need["status"] != "open":
+        return False
 
     volunteers = get_available_volunteers()
     best = find_best_volunteer(need, volunteers)
 
-    if not best:
-        return
+    if not best or best.get("_distance_km", 999) > MAX_DISPATCH_KM:
+        return False
 
-    if best.get("_distance_km", 999) <= MAX_DISPATCH_KM:
-        save_assignment(need_id, best["id"])
+    return bool(save_assignment(need_id, best["id"]))
+
+
+def _record_review(need_id: str, *, approve: bool):
+    result = review_need(need_id, approve=approve)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Report not found")
+    if not result:
+        raise HTTPException(status_code=409, detail="Report is not awaiting review")
+
+
+@router.get("/review")
+def review_queue(token: dict = Depends(require_verified_ngo)):
+    return {"reports": get_review_needs()}
+
+
+@router.post("/{id}/approve")
+def approve_need(id: str, token: dict = Depends(require_verified_ngo)):
+    _record_review(id, approve=True)
+    if _auto_match_for_need(id):
+        return {"id": id, "status": "assigned", "matched": True}
+    return {"id": id, "status": "open", "matched": False, "message": "No volunteer found"}
+
+
+@router.post("/{id}/reject")
+def reject_need(id: str, token: dict = Depends(require_verified_ngo)):
+    _record_review(id, approve=False)
+    return {"id": id, "status": "rejected"}
 
 
 # 🧠 CORE FUNCTION
@@ -76,7 +131,7 @@ def process_and_save_need(data: NeedInput, background_tasks: BackgroundTasks):
 
         category = CATEGORY_NORMALIZATION.get(category.lower(), category.lower())
         severity = ai_result["severity"]
-        consistency = ai_result["consistency"]
+        consistency = _consistency(ai_result)
 
         # 3️⃣ GEOLOCATION
         lat = data.lat
@@ -94,7 +149,6 @@ def process_and_save_need(data: NeedInput, background_tasks: BackgroundTasks):
 
             # 🚨 HARD FAIL (MANDATORY)
             if not coords or coords.get("lat") == 0 or coords.get("lng") == 0:
-                from fastapi import HTTPException
                 raise HTTPException(
                     status_code=400,
                     detail=f"Invalid or unresolvable location: {data.location_text}"
@@ -104,7 +158,6 @@ def process_and_save_need(data: NeedInput, background_tasks: BackgroundTasks):
             lng = coords["lng"]
         # 🚨 FINAL SAFETY CHECK (DO NOT SKIP)
         if lat == 0.0 and lng == 0.0:
-            from fastapi import HTTPException
             raise HTTPException(
                 status_code=400,
                 detail="Geocoding failed — coordinates are invalid"
@@ -122,46 +175,19 @@ def process_and_save_need(data: NeedInput, background_tasks: BackgroundTasks):
             "category": category,
         }
 
-        # 4️⃣ COMMON VALIDATION
-        common_validation = run_common_validation(verification_payload)
-
-        if not common_validation["passed"]:
-            trust_result = build_common_only_trust_result(
-                common_validation,
-                category,
-                data.disaster_type,
-            )
-        else:
-            corroboration = check_corroboration(lat, lng, category)
-
-            trust_result = calculate_trust_score(
-                verification_payload,
-                consistency,
-                corroboration,
-                category,
-                common_validation.get("base_score", 0),
-            )
-
+        phone = normalize_phone(data.reporter_phone)
+        verification_payload["reporter_phone"] = phone
+        validation = run_common_validation(verification_payload)
+        nearby = nearby_reports(lat, lng, category) if validation["passed"] else []
+        duplicate = any(normalize_phone(row["reporter_phone"]) == phone for row in nearby)
+        trust_result = _score(verification_payload, consistency, validation, nearby)
         trust_score = trust_result["score"]
-        # 🔥 BOOST trust for realistic inputs
-        if len(data.description.split()) > 8:
-            trust_score += 10
+        dispatch_action = trust_result["dispatch_action"]
+        if duplicate:
+            trust_result["reasons"].append("Possible duplicate from the same reporter")
+            if dispatch_action == "auto_dispatch":
+                dispatch_action = "secondary_review"
 
-        # Cap at 100
-        trust_score = min(trust_score, 100)
-
-        # 🧠 5️⃣ TIERED TRIAGE SYSTEM (FIXED)
-        if trust_score <= 30:
-            dispatch_action = "rejected"
-        elif 31 <= trust_score <= 75:
-            review = secondary_review(data.description)
-            trust_score += review["adjustment"]
-            trust_score = max(0, min(trust_score, 100))
-            dispatch_action = "secondary_review"
-        else:
-            dispatch_action = "auto_dispatch"
-
-        # 6️⃣ PRIORITY
         if severity in ["critical", "very high"]:
             priority = "HIGH"
         elif severity in ["high", "medium"]:
@@ -172,7 +198,8 @@ def process_and_save_need(data: NeedInput, background_tasks: BackgroundTasks):
         # 7️⃣ FINAL OBJECT
         final_data = {
             "reporter_name": data.reporter_name,
-            "reporter_phone": data.reporter_phone,
+            "reporter_phone": phone,
+            "possible_duplicate": duplicate,
             "location_text": data.location_text,
             "disaster_type": data.disaster_type,
             "help_needed": data.help_needed,
@@ -190,7 +217,7 @@ def process_and_save_need(data: NeedInput, background_tasks: BackgroundTasks):
         }
 
         # 💾 SAVE
-        doc_id = save_need(final_data)
+        doc_id = save_need({**final_data, "ai_consistency": consistency})
         final_data["id"] = doc_id
         final_data["need_id"] = doc_id
         needs_storage.append(final_data)
@@ -198,6 +225,9 @@ def process_and_save_need(data: NeedInput, background_tasks: BackgroundTasks):
         # 🚀 AUTO ACTIONS
         if dispatch_action == "auto_dispatch":
             background_tasks.add_task(_auto_match_for_need, doc_id)
+        if validation["passed"] and consistency and not duplicate and dispatch_action != "rejected":
+            background_tasks.add_task(_rescore_held_reports, final_data)
+        if dispatch_action == "auto_dispatch":
             background_tasks.add_task(send_alert, final_data)
 
         return final_data
@@ -213,4 +243,4 @@ def create_need(
     background_tasks: BackgroundTasks,
     token: dict = Depends(verify_token),
 ):
-    return process_and_save_need(data, background_tasks)
+    return process_and_save_need(data, background_tasks)

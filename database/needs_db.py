@@ -2,6 +2,8 @@ from database.postgres_client import get_db_cursor
 from datetime import datetime, timezone, timedelta
 import uuid
 
+from database.verification import normalize_phone
+
 def save_need(data: dict) -> str:
     """Stores need into Supabase PostgreSQL"""
     doc_id = data.get("id") or uuid.uuid4().hex
@@ -29,10 +31,10 @@ def save_need(data: dict) -> str:
                 id, reporter_name, reporter_phone, location_text, description, lat, lng,
                 severity, category, status, timestamp, updated_at, trust_score,
                 summary_en, summary_local, disaster_type, help_needed,
-                reasons, priority, dispatch_action, source, submission_id, possible_duplicate
+                reasons, priority, dispatch_action, source, submission_id, possible_duplicate, ai_consistency
             ) VALUES (
                 %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                %s, %s, %s, %s, %s, %s
+                %s, %s, %s, %s, %s, %s, %s
             )
             """,
             (
@@ -42,7 +44,8 @@ def save_need(data: dict) -> str:
                 data.get("trust_score"), data.get("summary_en"), data.get("summary_local"),
                 data.get("disaster_type"), data.get("help_needed"),
                 data.get("reasons") or [], data.get("priority"), data.get("dispatch_action"),
-                data.get("source"), data.get("submission_id") or None, data.get("possible_duplicate", False)
+                data.get("source"), data.get("submission_id") or None, data.get("possible_duplicate", False),
+                data.get("ai_consistency"),
             )
         )
 
@@ -65,6 +68,47 @@ def update_need_status(doc_id: str, new_status: str):
             (new_status, datetime.now(timezone.utc), doc_id)
         )
     print(f"[INFO] Need {doc_id} status updated to {new_status}")
+
+
+def get_review_needs() -> list:
+    """Show only queue fields, with the oldest report first within each severity."""
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, status, severity, priority, trust_score, reasons,
+                   possible_duplicate, category, description, location_text,
+                   lat, lng, timestamp
+            FROM needs_reports
+            WHERE status = 'secondary_review'
+            ORDER BY CASE LOWER(severity)
+                WHEN 'critical' THEN 0
+                WHEN 'very high' THEN 1
+                WHEN 'high' THEN 2
+                WHEN 'medium' THEN 3
+                WHEN 'low' THEN 4
+                ELSE 5
+            END, timestamp ASC NULLS LAST, id
+            """
+        )
+        return cur.fetchall()
+
+
+def review_need(need_id: str, *, approve: bool) -> bool | None:
+    """Return True for a new decision, False for a conflict, None if missing."""
+    with get_db_cursor(commit=True) as cur:
+        cur.execute(
+            """
+            UPDATE needs_reports
+            SET status = %s, updated_at = CURRENT_TIMESTAMP
+            WHERE id = %s AND status = 'secondary_review'
+            RETURNING id
+            """,
+            ("open" if approve else "rejected", need_id),
+        )
+        if cur.fetchone():
+            return True
+        cur.execute("SELECT id FROM needs_reports WHERE id = %s", (need_id,))
+        return False if cur.fetchone() else None
 
 
 def get_open_needs() -> list:
@@ -116,44 +160,48 @@ def get_need_by_id(doc_id: str) -> dict | None:
     return None
 
 
-def check_corroboration(lat: float, lng: float, category: str) -> int:
-    """
-    Checks how many recent, nearby reports share the same category.
-    - Time window: last 2 hours
-    - Distance check: within 0.05 degrees (~5km) in both lat and lng
-    - Returns: count of matching corroborating reports (int)
-    """
-    try:
-        two_hours_ago = datetime.now(timezone.utc) - timedelta(hours=2)
+def nearby_reports(lat: float, lng: float, category: str) -> list:
+    """Recent candidates in the same category and existing 0.05 degree window."""
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, reporter_phone, category, disaster_type, description, status,
+                   lat, lng, ai_consistency, trust_score, updated_at
+            FROM needs_reports
+            WHERE category = %s AND timestamp >= %s
+              AND lat BETWEEN %s AND %s AND lng BETWEEN %s AND %s
+              AND status IN ('secondary_review', 'open', 'assigned')
+              AND NOT possible_duplicate AND ai_consistency IS DISTINCT FROM 0
+            """,
+            (category, datetime.now(timezone.utc) - timedelta(hours=2),
+             lat - 0.05, lat + 0.05, lng - 0.05, lng + 0.05),
+        )
+        return cur.fetchall()
 
-        with get_db_cursor(commit=False) as cur:
-            cur.execute(
-                """
-                SELECT lat, lng, timestamp FROM needs_reports
-                WHERE category = %s AND timestamp >= %s
-                """,
-                (category, two_hours_ago)
-            )
-            rows = cur.fetchall()
 
-        count = 0
-        for r in rows:
-            doc_lat = r.get("lat")
-            doc_lng = r.get("lng")
-            if (
-                doc_lat is not None
-                and doc_lng is not None
-                and lat is not None
-                and lng is not None
-            ):
-                if abs(doc_lat - lat) <= 0.05 and abs(doc_lng - lng) <= 0.05:
-                    count += 1
-            else:
-                # Coordinates unavailable — count category + time match alone
-                count += 1
+def check_corroboration(lat: float, lng: float, category: str, phone=None, *, reports=None) -> int:
+    """Count independent reporters, excluding the current phone and invalid numbers."""
+    if reports is None:
+        reports = nearby_reports(lat, lng, category)
+    numbers = {normalize_phone(row.get("reporter_phone")) for row in reports}
+    numbers.discard(normalize_phone(phone))
+    return sum(len(n) == 10 and n.isascii() and n.isdigit() and n != "0000000000" for n in numbers)
 
-        return count
 
-    except Exception as e:
-        print(f"[Corroboration] Query failed: {e}. Defaulting to 0.")
-        return 0
+def update_held_score(report: dict, result: dict, consistency: int) -> bool:
+    """Do not overwrite a reviewer or a newer score if they won the race."""
+    action = result["dispatch_action"]
+    with get_db_cursor(commit=True) as cur:
+        cur.execute(
+            """
+            UPDATE needs_reports
+            SET trust_score = %s, dispatch_action = %s, status = %s, reasons = %s,
+                ai_consistency = %s, updated_at = CURRENT_TIMESTAMP
+            WHERE id = %s AND status = 'secondary_review'
+              AND updated_at IS NOT DISTINCT FROM %s
+            RETURNING id
+            """,
+            (result["score"], action, "open" if action == "auto_dispatch" else action,
+             result["reasons"], consistency, report["id"], report["updated_at"]),
+        )
+        return bool(cur.fetchone())

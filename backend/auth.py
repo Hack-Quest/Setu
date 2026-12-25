@@ -4,6 +4,7 @@ import jwt
 from fastapi import HTTPException, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
+from database.ngos_db import get_ngo
 
 # Load from shared config folder
 load_dotenv(dotenv_path="config/.env")
@@ -63,3 +64,52 @@ def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)) 
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid token. Access denied.")
 
+
+def is_admin_email(email: str) -> bool:
+    """True if the email is listed in ADMIN_EMAILS (comma-separated)."""
+    listed = os.getenv("ADMIN_EMAILS", "").split(",")
+    admins = {item.strip().lower() for item in listed if item.strip()}
+    return (email or "").strip().lower() in admins
+
+
+def is_admin(token: dict) -> bool:
+    """
+    True for the system token, or an admin whose email is still listed. The list
+    is checked each time, so removing an email takes effect at once.
+    """
+    role = token.get("role")
+    if role == "system":
+        return True
+    return role == "admin" and is_admin_email(token.get("email"))
+
+
+def require_admin(token: dict = Depends(verify_token)) -> dict:
+    """
+    FastAPI dependency for admin actions, such as verifying NGOs.
+    Raises 401 without a valid token and 403 for everyone else.
+    """
+    if is_admin(token):
+        return token
+    raise HTTPException(status_code=403, detail="Only admins can do this.")
+
+
+def require_verified_ngo(token: dict = Depends(verify_token)) -> dict:
+    """
+    FastAPI dependency for coordinator actions, such as reviewing reports.
+    Allows verified NGOs, admins and the system token.
+    Raises 401 without a valid token and 403 for everyone else.
+
+    Use it in a route like this:
+        token: dict = Depends(require_verified_ngo)
+    """
+    if is_admin(token):
+        return token
+
+    if token.get("role") == "ngo":
+        # Read the database each time, so removing verification takes effect
+        # at once and not only when the login token expires.
+        ngo = get_ngo(token.get("uid"))
+        if ngo and ngo.get("verified"):
+            return token
+
+    raise HTTPException(status_code=403, detail="Only verified NGOs can do this.")

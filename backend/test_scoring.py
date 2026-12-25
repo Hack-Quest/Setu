@@ -1,0 +1,110 @@
+"""Report intake through the real scoring and review queries, isolated from services."""
+import json
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime
+from unittest.mock import Mock
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.auth import SECRET_TOKEN
+from backend.main import app
+from backend.routes import need
+from database import needs_db, verification
+
+
+@pytest.fixture
+def intake(monkeypatch):
+    db = sqlite3.connect(":memory:", check_same_thread=False)
+    db.row_factory = lambda cur, row: dict(zip((col[0] for col in cur.description), row))
+    db.execute("""
+        CREATE TABLE needs_reports (
+            id TEXT PRIMARY KEY, reporter_name, reporter_phone, location_text,
+            description, lat, lng, severity, category, status, timestamp, updated_at,
+            trust_score, summary_en, summary_local, disaster_type, help_needed,
+            reasons, priority, dispatch_action, source, submission_id,
+            possible_duplicate, ai_consistency
+        )
+    """)
+
+    class Cursor(sqlite3.Cursor):
+        def execute(self, sql, params=()):
+            args = [json.dumps(v) if isinstance(v, list) else
+                    v.isoformat() if isinstance(v, datetime) else v for v in params]
+            return super().execute(sql.replace("%s", "?"), args)
+
+    @contextmanager
+    def cursor(commit=False):
+        with db:
+            yield db.cursor(Cursor)
+
+    monkeypatch.setattr(needs_db, "get_db_cursor", cursor)
+    monkeypatch.setattr(verification, "get_db_cursor", cursor)
+    classify = Mock(return_value={"category": "rescue", "severity": "critical", "consistency": 9})
+    match = Mock()
+    monkeypatch.setattr(need, "process_need_text", classify)
+    monkeypatch.setattr(need, "_auto_match_for_need", match)
+    monkeypatch.setattr(need, "send_alert", Mock())
+    monkeypatch.setattr(need, "needs_storage", [])
+    client = TestClient(app, headers={"Authorization": f"Bearer {SECRET_TOKEN}"})
+
+    def submit(phone, **changes):
+        payload = dict(reporter_phone=phone, lat=28.6, lng=77.2,
+                       description="Building collapse with people trapped")
+        response = client.post("/need", json={**payload, **changes})
+        assert response.status_code == 200 and "error" not in response.json()
+        return response.json()
+
+    yield submit, classify, match, db
+    db.close()
+
+
+def test_independent_report_rescores_first_collapse(intake):
+    submit, classify, match, db = intake
+    first = submit("+91-98765 43210")
+    assert first["reporter_phone"] == "9876543210"
+    assert first["status"] == "secondary_review"
+    assert [r["id"] for r in needs_db.get_review_needs()] == [first["id"]]
+    duplicate = submit("09876543210")
+    assert duplicate["possible_duplicate"]
+    assert duplicate["trust_score"] == first["trust_score"]
+    match.assert_not_called()
+    second = submit("9876543211", lat=28.61)
+    assert second["trust_score"] == 77
+    assert second["dispatch_action"] == "auto_dispatch"
+    assert classify.call_count == 3
+    assert [c.args[0] for c in match.call_args_list] == [second["id"], first["id"]]
+    row = db.execute("SELECT status, trust_score FROM needs_reports WHERE id=?", (first["id"],)).fetchone()
+    assert row == {"status": "open", "trust_score": 77}
+    assert [r["id"] for r in needs_db.get_review_needs()] == [duplicate["id"]]
+
+
+def test_medical_uses_multiple_supporting_reports(intake):
+    submit, classify, match, _ = intake
+    classify.return_value = {"category": "medical", "severity": "critical", "consistency": 7}
+    for phone in ("9000000001", "9000000002", "9000000003"):
+        result = submit(phone, description="Suspected heart attack")
+    assert result["trust_score"] == 81
+    assert result["dispatch_action"] == "auto_dispatch"
+    assert match.call_count == 3
+
+
+def test_default_answer_stays_held(intake):
+    submit, classify, match, _ = intake
+    classify.return_value = {"category": "other", "severity": "medium", "consistency": 5}
+    original = submit("9000000001", disaster_type="fire")
+    classify.return_value = {"category": "other", "severity": "critical", "consistency": 10}
+    for phone in ("9000000002", "9000000003"):
+        submit(phone, disaster_type="fire")
+    assert original["id"] in [r["id"] for r in needs_db.get_review_needs()]
+    assert original["id"] not in [c.args[0] for c in match.call_args_list]
+
+
+@pytest.mark.parametrize("score,consistency,action", [
+    (35, 5, "rejected"), (36, 5, "secondary_review"),
+    (70, 9, "secondary_review"), (71, 9, "auto_dispatch"),
+])
+def test_action_after_adjustment(score, consistency, action):
+    result = verification.finalize_score({"score": score, "reasons": []}, "", consistency)
+    assert result["dispatch_action"] == action

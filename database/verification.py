@@ -7,7 +7,7 @@ from database.postgres_client import get_db_cursor
 
 dotenv.load_dotenv()
 
-HIGH_STAKES_CATEGORIES = {"rescue"}
+HIGH_STAKES_CATEGORIES = {"rescue", "medical"}
 HIGH_STAKES_DISASTER_KEYWORDS = {
     "flood",
     "earthquake",
@@ -47,6 +47,15 @@ def _build_common_only_score(base_score: int) -> int:
     return min(max(35 + int(base_score * 1.5), 0), 100)
 
 
+def normalize_phone(value: str | None) -> str:
+    phone = str(value or "").strip().replace(" ", "").replace("-", "")
+    if phone.startswith("+91"):
+        phone = phone[3:]
+    elif len(phone) == 11 and phone.startswith("0"):
+        phone = phone[1:]
+    return phone
+
+
 def run_common_validation(data_dict: dict) -> dict:
     """
     Common checks that run for every report before trust scoring:
@@ -67,13 +76,8 @@ def run_common_validation(data_dict: dict) -> dict:
     reasons = []
     base_score = 0
 
-    phone = (
-        str(data_dict.get("reporter_phone", ""))
-        .strip()
-        .replace(" ", "")
-        .replace("-", "")
-    )
-    phone_ok = phone.isdigit() and len(phone) == 10
+    phone = normalize_phone(data_dict.get("reporter_phone"))
+    phone_ok = len(phone) == 10 and phone.isascii() and phone.isdigit() and phone != "0000000000"
     if phone_ok:
         base_score += 10
         reasons.append("+10: Common check passed — valid 10-digit phone number")
@@ -109,32 +113,38 @@ def is_high_stakes_disaster(ai_category: str | None, disaster_type: str | None) 
     )
 
 
-def build_common_only_trust_result(
-    common_validation: dict,
-    ai_category: str | None = None,
-    disaster_type: str | None = None,
-) -> dict:
+def build_common_only_trust_result(common_validation: dict) -> dict:
     """Builds a trust result when complex layers are intentionally skipped."""
     base_score = min(max(int(common_validation.get("base_score", 0)), 0), 20)
     score = _build_common_only_score(base_score)
     reasons = list(common_validation.get("reasons", []))
-    reasons.append(
-        (
-            "+0: Complex trust layers skipped for non high-stakes report "
-            f"(category='{_normalize_text(ai_category) or 'unknown'}', disaster='{_normalize_text(disaster_type) or 'unknown'}')"
-        )
-    )
+    if not common_validation["passed"]:
+        reasons.append("Complex checks skipped after common validation failed")
+    return {"score": score, "reasons": reasons}
 
-    if common_validation.get("passed"):
-        dispatch_action = "verified_common"
+
+def finalize_score(result: dict, description: str, consistency: int, *, ceiling=100, force_review=False) -> dict:
+    """Apply adjustments exactly once, then determine the persisted action."""
+    score = result["score"]
+    reasons = list(result["reasons"])
+    if len(description.split()) > 8:
+        score += 10
+        reasons.append("+10: Detailed description")
+    if 31 <= score <= 75 and consistency:
+        adjustment = 5 if consistency > 6 else -5
+        score += adjustment
+        reasons.append(f"{adjustment:+d}: Consistency adjustment")
+    score = max(0, min(score, ceiling))
+    if force_review or not consistency:
+        action = "secondary_review"
+        reasons.append("Manual review required: classification or verification unavailable")
+    elif score <= 30:
+        action = "rejected"
+    elif score <= 75:
+        action = "secondary_review"
     else:
-        dispatch_action = "pending_verification"
-
-    return {
-        "score": score,
-        "dispatch_action": dispatch_action,
-        "reasons": reasons,
-    }
+        action = "auto_dispatch"
+    return {"score": score, "dispatch_action": action, "reasons": reasons}
 
 
 def calculate_trust_score(
@@ -160,7 +170,7 @@ def calculate_trust_score(
     Returns:
         {
             "score":             int,            # 0-100
-            "dispatch_action":   str,            # "auto_dispatch" | "human_review" | "flagged"
+            "dispatch_action":   str,            # "auto_dispatch" | "secondary_review" | "rejected"
             "reasons":           list[str]       # human-readable explanation of each contribution
         }
     """
@@ -175,22 +185,14 @@ def calculate_trust_score(
                 "+0: Complex trust layers bypassed for non high-stakes report"
             )
             pass_through_score = _build_common_only_score(base_score)
-            return {
-                "score": pass_through_score,
-                "dispatch_action": (
-                    "human_review" if pass_through_score >= 50 else "flagged"
-                ),
-                "reasons": reasons,
-            }
+            return finalize_score(
+                {"score": pass_through_score, "reasons": reasons},
+                data_dict.get("description") or "", ai_consistency, ceiling=75,
+            )
 
         lat = data_dict.get("lat")
         lng = data_dict.get("lng")
-        phone = (
-            str(data_dict.get("reporter_phone", ""))
-            .strip()
-            .replace(" ", "")
-            .replace("-", "")
-        )
+        phone = normalize_phone(data_dict.get("reporter_phone"))
 
         # -20 SPAM CHECK: duplicate phone within the last 1 hour with 'Video Connected' status
         try:
@@ -221,8 +223,8 @@ def calculate_trust_score(
                     )
             else:
                 reasons.append("+0: Spam check skipped (invalid phone)")
-        except Exception as spam_err:
-            reasons.append(f"+0: Spam check failed ({spam_err})")
+        except Exception:
+            reasons.append("+0: Spam check failed")
 
         # ------------------------------------------------------------------ #
         # LAYER 2 — AI Consistency score (max 30 pts)
@@ -244,7 +246,7 @@ def calculate_trust_score(
 
         try:
             api_key = os.getenv("WEATHER_API")
-            if lat is not None and lng is not None and api_key:
+            if disaster_type in WATER_DISASTERS and lat is not None and lng is not None and api_key:
                 resp = requests.get(
                     "https://api.openweathermap.org/data/2.5/weather",
                     params={"lat": lat, "lon": lng, "appid": api_key},
@@ -273,8 +275,8 @@ def calculate_trust_score(
                     "+0: Weather check skipped (Missing coordinates or OWM_API_KEY)"
                 )
 
-        except Exception as weather_err:
-            reasons.append(f"+0: Weather API check failed ({weather_err})")
+        except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
+            reasons.append("+0: Weather API check failed")
 
         # ------------------------------------------------------------------ #
         # LAYER 4 — Corroboration by nearby recent reports (max 40 pts)
@@ -291,29 +293,12 @@ def calculate_trust_score(
             reasons.append("+0: No nearby corroborating reports found")
 
         # ------------------------------------------------------------------ #
-        # Final score — cap at 100
-        # ------------------------------------------------------------------ #
-        final_score = min(score, 100)
-
-        # Determine dispatch action
-        if final_score >= 80:
-            dispatch_action = "auto_dispatch"
-        elif final_score >= 50:
-            dispatch_action = "human_review"
-        else:
-            dispatch_action = "flagged"
-
-        return {
-            "score": final_score,
-            "dispatch_action": dispatch_action,
-            "reasons": reasons,
-        }
-
-    except Exception as e:
-        # Never crash the intake route — return a safe middle-ground score
-        print(f"[Verification] Trust score calculation failed: {e}. Defaulting to 50.")
-        return {
-            "score": 50,
-            "dispatch_action": "human_review",
-            "reasons": [f"Verification engine error — defaulted to 50: {e}"],
-        }
+        return finalize_score(
+            {"score": score, "reasons": reasons},
+            data_dict.get("description") or "", ai_consistency,
+        )
+    except Exception:
+        return finalize_score(
+            {"score": 50, "reasons": ["Verification engine unavailable"]},
+            "", ai_consistency, force_review=True,
+        )

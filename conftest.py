@@ -33,6 +33,8 @@ if not LIVE:
         "SETU_BASE_URL": "http://127.0.0.1:1/",
         "SETU_API_BASE_URL": "http://127.0.0.1:1/",
         "DEV_AUTH_BYPASS": "false",
+        # A made-up admin for tests that log in with an "admin" role
+        "ADMIN_EMAILS": "user@example.com",
     })
 
 
