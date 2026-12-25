@@ -7,6 +7,7 @@ import VolunteerDashboardPage from './pages/VolunteerDashboardPage';
 import LoginPage from './pages/LoginPage';
 import PrivacyPage from './pages/PrivacyPage';
 import AdminPage from './pages/AdminPage';
+import MapPage from './pages/MapPage';
 import DemoBanner from './components/DemoBanner';
 
 export default function App() {
@@ -16,6 +17,9 @@ export default function App() {
       <Routes>
         {/* Public Project Landing Page as the Root Route */}
         <Route path="/" element={<LandingPage />} />
+
+        {/* Public Reports Map */}
+        <Route path="/map" element={<MapPage />} />
 
         {/* Privacy Policy */}
         <Route path="/privacy" element={<PrivacyPage />} />

@@ -42,8 +42,31 @@ export default function DashboardPage() {
   // Form Inputs
   const [reportText, setReportText] = useState('');
   const [locationText, setLocationText] = useState('');
+  const [reportLat, setReportLat] = useState(null);
+  const [reportLng, setReportLng] = useState(null);
+  const [isLocating, setIsLocating] = useState(false);
   const [reporterName, setReporterName] = useState('');
   const [reporterPhone, setReporterPhone] = useState('');
+
+  const handleUseMyLocation = () => {
+    if (!navigator.geolocation) {
+      showToast('Location sharing is not supported in this browser.', 'error');
+      return;
+    }
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setReportLat(Number(pos.coords.latitude.toFixed(6)));
+        setReportLng(Number(pos.coords.longitude.toFixed(6)));
+        setIsLocating(false);
+      },
+      () => {
+        showToast('Could not access your location. Please type it in instead.', 'error');
+        setIsLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
 
   // UI Filters, Search, Modals
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -145,8 +168,8 @@ export default function DashboardPage() {
       showToast('Please enter a 10-digit contact phone number.', 'error');
       return;
     }
-    if (!locationText.trim()) {
-      showToast('Please enter a location or landmark.', 'error');
+    if (!locationText.trim() && (reportLat == null || reportLng == null)) {
+      showToast('Please enter a location or use your current location.', 'error');
       return;
     }
     if (reportText.trim().length < 10) {
@@ -160,12 +183,16 @@ export default function DashboardPage() {
         reporter_name: reporterName.trim(),
         description: reportText.trim(),
         location_text: locationText.trim(),
+        lat: reportLat,
+        lng: reportLng,
         reporter_phone: reporterPhone.trim(),
       });
 
       if (res.ok) {
         setReportText('');
         setLocationText('');
+        setReportLat(null);
+        setReportLng(null);
         setReporterName('');
         setReporterPhone('');
         showToast(
@@ -369,6 +396,13 @@ export default function DashboardPage() {
             >
               <Building2 className="w-3.5 h-3.5" />
               <span>NGO Workspace</span>
+            </Link>
+            <Link
+              to="/map"
+              className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-teal-300 hover:text-white border border-slate-700 transition hidden sm:inline-flex items-center gap-1.5"
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              <span>Map</span>
             </Link>
             <Link
               to="/volunteer-dashboard"
@@ -810,21 +844,43 @@ export default function DashboardPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label htmlFor="report-location" className="block text-sm font-bold text-[#0F172A] mb-1">
-                      Location or Landmark <span className="text-red-600">*</span>
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label htmlFor="report-location" className="block text-sm font-bold text-[#0F172A]">
+                        Location or Landmark {reportLat == null && <span className="text-red-600">*</span>}
+                      </label>
+                      <button
+                        type="button"
+                        disabled={isLocating}
+                        onClick={handleUseMyLocation}
+                        className="text-xs font-bold text-[#0D9488] hover:underline disabled:opacity-60"
+                      >
+                        {isLocating ? 'Locating...' : 'Use my location'}
+                      </button>
+                    </div>
                     <div className="relative">
                       <MapPin className="w-5 h-5 absolute left-3 top-3 text-slate-400 pointer-events-none" />
                       <input
                         id="report-location"
                         type="text"
-                        required
+                        required={reportLat == null}
                         value={locationText}
                         onChange={(e) => setLocationText(e.target.value)}
-                        placeholder="e.g. Meppadi High School"
+                        placeholder="Area, landmark, and city"
                         className="w-full text-base pl-10 pr-3 py-2.5 bg-slate-50 border-2 border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:border-teal-600 font-medium"
                       />
                     </div>
+                    {reportLat != null && reportLng != null && (
+                      <div className="text-xs text-emerald-700 font-semibold mt-1 flex items-center justify-between">
+                        <span>GPS attached: {reportLat}, {reportLng}</span>
+                        <button
+                          type="button"
+                          onClick={() => { setReportLat(null); setReportLng(null); }}
+                          className="text-slate-500 hover:text-slate-800 underline"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   <div>

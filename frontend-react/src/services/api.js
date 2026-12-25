@@ -574,6 +574,24 @@ class ApiService {
     localStorage.removeItem('auth_ngo_name');
   }
 
+  static async getDevIdentities() {
+    return this.request('/dev/identities');
+  }
+
+  static async devLogin(role, id) {
+    const res = await this.request('/dev/login', {
+      method: 'POST',
+      body: JSON.stringify({ role, id }),
+    });
+    if (!res.ok || !res.data?.token) return res;
+
+    localStorage.setItem('auth_token', res.data.token);
+    if (res.data.role) localStorage.setItem('auth_role', res.data.role);
+    if (res.data.id) localStorage.setItem('auth_id', res.data.id);
+    if (res.data.email) localStorage.setItem('auth_email', res.data.email);
+    return res;
+  }
+
   static async sendOtp(email) {
     return this.request('/auth/send-otp', {
       method: 'POST',

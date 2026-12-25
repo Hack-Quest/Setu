@@ -49,16 +49,43 @@ export default function LandingPage() {
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [reportResult, setReportResult] = useState(null);
   const [reportError, setReportError] = useState(null);
+  const [isLocating, setIsLocating] = useState(false);
   const [reportForm, setReportForm] = useState({
     reporter_name: '',
     reporter_phone: '',
     location_text: '',
+    lat: null,
+    lng: null,
     description: '',
     disaster_type: 'Flood',
     resource_type: 'food',
     required_quantity: '200',
     urgency: 'high',
   });
+
+  const handleUseMyLocation = () => {
+    if (!navigator.geolocation) {
+      setReportError('Location sharing is not supported in this browser.');
+      return;
+    }
+    setReportError(null);
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setReportForm((prev) => ({
+          ...prev,
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+        }));
+        setIsLocating(false);
+      },
+      () => {
+        setReportError('Could not access your location. Please type it in instead.');
+        setIsLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
 
   const handleQuickReportSubmit = async (e) => {
     e.preventDefault();
@@ -70,8 +97,8 @@ export default function LandingPage() {
       setReportError('Please enter a 10-digit phone number.');
       return;
     }
-    if (!reportForm.location_text.trim()) {
-      setReportError('Please enter the incident location.');
+    if (!reportForm.location_text.trim() && (reportForm.lat == null || reportForm.lng == null)) {
+      setReportError('Please enter the incident location or use your current location.');
       return;
     }
     if (reportForm.description.trim().length < 10) {
@@ -85,6 +112,8 @@ export default function LandingPage() {
         reporter_name: reportForm.reporter_name.trim(),
         reporter_phone: reportForm.reporter_phone.trim(),
         location_text: reportForm.location_text.trim(),
+        lat: reportForm.lat,
+        lng: reportForm.lng,
         description: reportForm.description.trim(),
         disaster_type: reportForm.disaster_type,
         help_needed: reportForm.resource_type,
@@ -114,6 +143,8 @@ export default function LandingPage() {
       reporter_name: '',
       reporter_phone: '',
       location_text: '',
+      lat: null,
+      lng: null,
       description: '',
       disaster_type: 'Flood',
       resource_type: 'food',
@@ -194,6 +225,12 @@ export default function LandingPage() {
             >
               Contact
             </a>
+            <Link
+              to="/map"
+              className="hover:text-[#16877F] transition whitespace-nowrap"
+            >
+              Map
+            </Link>
           </nav>
 
           {/* Right Action CTAs: Report a Need, NGO Dashboard & Volunteer Dashboard */}
@@ -1268,17 +1305,39 @@ export default function LandingPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Incident Location <span className="text-red-500">*</span>
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                        Incident Location {reportForm.lat == null && <span className="text-red-500">*</span>}
+                      </label>
+                      <button
+                        type="button"
+                        disabled={isLocating}
+                        onClick={handleUseMyLocation}
+                        className="text-xs font-bold text-[#16877F] hover:underline disabled:opacity-60"
+                      >
+                        {isLocating ? 'Locating...' : 'Use my location'}
+                      </button>
+                    </div>
                     <input
                       type="text"
-                      required
+                      required={reportForm.lat == null}
                       value={reportForm.location_text}
                       onChange={(e) => setReportForm({ ...reportForm, location_text: e.target.value })}
                       placeholder="Area, landmark, and city"
                       className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none"
                     />
+                    {reportForm.lat != null && reportForm.lng != null && (
+                      <div className="text-[11px] text-emerald-700 font-semibold mt-1 flex items-center justify-between">
+                        <span>GPS attached: {reportForm.lat}, {reportForm.lng}</span>
+                        <button
+                          type="button"
+                          onClick={() => setReportForm((prev) => ({ ...prev, lat: null, lng: null }))}
+                          className="text-slate-500 hover:text-slate-800 underline"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
