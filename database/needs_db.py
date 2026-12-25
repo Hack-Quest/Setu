@@ -28,15 +28,21 @@ def save_need(data: dict) -> str:
             INSERT INTO needs_reports (
                 id, reporter_name, reporter_phone, location_text, description, lat, lng,
                 severity, category, status, timestamp, updated_at, trust_score,
-                summary_en, summary_local, disaster_type, help_needed
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                summary_en, summary_local, disaster_type, help_needed,
+                reasons, priority, dispatch_action, source, submission_id, possible_duplicate
+            ) VALUES (
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                %s, %s, %s, %s, %s, %s
+            )
             """,
             (
                 doc_id, data.get("reporter_name"), data.get("reporter_phone"), data.get("location_text"),
                 data.get("description"), data.get("lat"), data.get("lng"), data.get("severity"),
                 data.get("category"), data["status"], data["timestamp"], data.get("updated_at"),
                 data.get("trust_score"), data.get("summary_en"), data.get("summary_local"),
-                data.get("disaster_type"), data.get("help_needed")
+                data.get("disaster_type"), data.get("help_needed"),
+                data.get("reasons") or [], data.get("priority"), data.get("dispatch_action"),
+                data.get("source"), data.get("submission_id") or None, data.get("possible_duplicate", False)
             )
         )
 
