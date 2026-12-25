@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // frontend/js/emergency_dashboard.js
 // ============================================================
 // Powers emergency_dashboard.html (admin / ops view):
@@ -71,10 +71,6 @@ function setupReportModal() {
     document.getElementById('reportCancel')?.addEventListener('click', () => modal.classList.add('hidden'));
     form.addEventListener('submit', async e => {
         e.preventDefault();
-        if (!localStorage.getItem('auth_token')) {
-            showToast('Log in first (NGO Login) to submit a report.', 'warning');
-            return;
-        }
         const btn = document.getElementById('reportSubmit');
         btn.disabled = true; btn.textContent = 'Submitting…';
         const payload = Object.fromEntries(new FormData(form).entries());
@@ -261,3 +257,4 @@ function escHtml(str) {
     div.textContent = String(str || '');
     return div.innerHTML;
 }
+
