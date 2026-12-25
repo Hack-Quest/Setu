@@ -1,18 +1,27 @@
-# Automation Module (Google Workspace Integration)
+# Google Forms intake
 
-This folder contains the Google Apps Script (`.gs`) files used to trigger webhooks from our Google Forms.
+Google Apps Scripts that send each form response to SETU. Do not run them
+locally: they are pasted into the Google Sheet linked to each form.
 
-## 🚀 How to deploy these scripts:
+| Form | Files to paste | On form submit | Every 5 minutes |
+|---|---|---|---|
+| Emergency report | `common.gs`, `needs_trigger.gs` | `onFormSubmit` | `retryNeeds` |
+| Volunteer sign-up | `common.gs`, `volunteer_trigger.gs` | `onVolunteerFormSubmit` | `retryVolunteers` |
+| NGO sign-up | `common.gs`, `ngo_trigger.gs` | `onNgoFormSubmit` | `retryNgos` |
 
-**Do NOT run these scripts locally in VS Code.** They must be pasted into Google Sheets.
+## Set up each sheet
 
-1. Open the Google Sheet linked to your Google Form.
-2. Click on **Extensions > Apps Script** in the top menu.
-3. Paste the code from `needs_trigger.gs`.
-4. Replace `YOUR_GOOGLE_CLOUD_RUN_URL_HERE` with the URL provided by Khare (Backend Team).
-5. Click **Save**.
-6. Set up a **Trigger**:
-   - Event source: `From spreadsheet`
-   - Event type: `On form submit`
+1. In the sheet, open **Extensions > Apps Script** and paste the two files.
+2. In **Project Settings > Script properties**, add `SETU_BASE_URL` (the deployed
+   site) and `FORMS_WEBHOOK_SECRET` (the same value the server has).
+3. Under **Triggers**, add both triggers from the table. The first is
+   *From spreadsheet, On form submit*; the second is *Time-driven, every 5 minutes*.
 
-**Author:** Anshika (Frontend & Automation Lead)
+The volunteer form needs a required **Email Address** question. Without it a
+volunteer cannot sign in or receive email alerts.
+
+Each row gets a **SETU status** cell. A failed row is retried up to 5 attempts;
+clear the cell to try again after fixing the cause.
+
+The retry job sends every row without `sent`. If the sheet already holds old
+responses, write `sent` in their status cells before adding that trigger.

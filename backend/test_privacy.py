@@ -129,6 +129,6 @@ def test_live_updates_carry_no_personal_details():
 
     with patch("backend.main.save_volunteer", return_value="v9"), \
          patch("backend.main.manager.broadcast_json", capture):
-        client.post("/volunteer_webhook", json={
+        client.post("/volunteer_webhook", headers={"X-Forms-Secret": "test-forms-secret"}, json={
             "volunteer_name": "Asha", "email": "asha@example.com", "phone": "9111111111"})
     assert sent == [{"type": "NEW_VOLUNTEER"}]

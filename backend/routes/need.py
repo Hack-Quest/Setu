@@ -111,7 +111,12 @@ def reject_need(id: str, token: dict = Depends(require_verified_ngo)):
 
 
 # 🧠 CORE FUNCTION
-def process_and_save_need(data: NeedInput, background_tasks: BackgroundTasks):
+def process_and_save_need(
+    data: NeedInput,
+    background_tasks: BackgroundTasks,
+    source: str = None,
+    submission_id: str = None,
+):
     try:
         # 1️⃣ BASIC VALIDATION
         if len(data.description.strip()) < 10:
@@ -143,12 +148,6 @@ def process_and_save_need(data: NeedInput, background_tasks: BackgroundTasks):
         if lat == 0.0 and lng == 0.0 and data.location_text.strip() and data.location_text != "Unknown Location":
             coords = get_coordinates(data.location_text)
             
-            # Fallback: if the form was mapped backwards, the real address might be in the description under "Help:"
-            if (not coords or coords.get("lat") == 0) and "Help: " in data.description:
-                fallback_loc = data.description.split("Help: ")[-1].strip()
-                if fallback_loc and fallback_loc != "Not Specified":
-                    coords = get_coordinates(fallback_loc)
-
             # 🚨 HARD FAIL (MANDATORY)
             if not coords or coords.get("lat") == 0 or coords.get("lng") == 0:
                 raise HTTPException(
@@ -202,6 +201,8 @@ def process_and_save_need(data: NeedInput, background_tasks: BackgroundTasks):
         final_data = {
             "reporter_name": data.reporter_name,
             "reporter_phone": phone,
+            "source": source,
+            "submission_id": submission_id,
             "possible_duplicate": duplicate,
             "location_text": data.location_text,
             "disaster_type": data.disaster_type,

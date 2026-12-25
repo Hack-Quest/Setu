@@ -71,7 +71,7 @@ def create_report(request: Request, data: ReportInput, background_tasks: Backgro
         lat, lng = coords["lat"], coords["lng"]
 
     need = NeedInput(**data.model_dump(exclude={"lat", "lng"}), lat=lat, lng=lng)
-    result = process_and_save_need(need, background_tasks)
+    result = process_and_save_need(need, background_tasks, source="web")
 
     if "error" in result:
         # The real cause is already logged. Don't show internals to the public.

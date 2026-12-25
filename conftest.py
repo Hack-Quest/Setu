@@ -22,6 +22,7 @@ if not LIVE:
     # existing variables, so real values in config/.env are never used.
     os.environ.update({
         "SECRET_TOKEN": "test-secret-token",
+        "FORMS_WEBHOOK_SECRET": "test-forms-secret",
         "JWT_SECRET": "test-jwt-secret-that-is-long-enough-for-hs256",
         "SUPABASE_DB_URL": "postgresql://test:test@127.0.0.1:1/test",
         "GEMINI_API_KEY": "test-key",

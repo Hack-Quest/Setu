@@ -19,6 +19,9 @@ BASE_URL = os.getenv("SETU_BASE_URL")
 if not BASE_URL:
     raise RuntimeError("SETU_BASE_URL is not set. Add it to config/.env.")
 
+# The form routes need the same secret the server has
+FORM_HEADERS = {"X-Forms-Secret": os.getenv("FORMS_WEBHOOK_SECRET", "")}
+
 # ANSI Colors for a cinematic terminal UI
 class Colors:
     HEADER = '\033[95m'
@@ -78,7 +81,7 @@ def submit_sos():
     
     try:
         # ✅ Strict 10-second timeout prevents freezing
-        response = requests.post(f"{BASE_URL}/webhook", json=payload, timeout=10)
+        response = requests.post(f"{BASE_URL}/webhook", json=payload, headers=FORM_HEADERS, timeout=10)
         
         if response.status_code == 200:
             data = response.json()
@@ -123,7 +126,7 @@ def register_volunteer():
     
     try:
         # ✅ Strict timeout applied
-        response = requests.post(f"{BASE_URL}/volunteer_webhook", json=payload, timeout=10)
+        response = requests.post(f"{BASE_URL}/volunteer_webhook", json=payload, headers=FORM_HEADERS, timeout=10)
         
         if response.status_code == 200:
             data = response.json()

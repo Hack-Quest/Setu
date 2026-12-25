@@ -1,7 +1,8 @@
+import hmac
 import os
 from datetime import datetime, timezone, timedelta
 import jwt
-from fastapi import HTTPException, Depends
+from fastapi import HTTPException, Depends, Header
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from database.ngos_db import get_ngo
@@ -91,6 +92,18 @@ def require_admin(token: dict = Depends(verify_token)) -> dict:
     if is_admin(token):
         return token
     raise HTTPException(status_code=403, detail="Only admins can do this.")
+
+
+def require_forms_secret(x_forms_secret: str = Header(default="")) -> None:
+    """
+    FastAPI dependency for the Google Form routes. Only our Apps Scripts know
+    FORMS_WEBHOOK_SECRET. It opens nothing else, unlike SECRET_TOKEN.
+    """
+    expected = os.getenv("FORMS_WEBHOOK_SECRET", "")
+    if not expected:
+        raise HTTPException(status_code=503, detail="Form intake is not set up.")
+    if not hmac.compare_digest(x_forms_secret.encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="Wrong or missing form secret.")
 
 
 def require_verified_ngo(token: dict = Depends(verify_token)) -> dict:

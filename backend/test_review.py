@@ -32,7 +32,7 @@ def queue(monkeypatch):
     db.execute("""
         CREATE TABLE needs_reports (
             id TEXT PRIMARY KEY, status TEXT, severity TEXT, priority TEXT,
-            trust_score INTEGER, reasons TEXT, possible_duplicate BOOLEAN,
+            trust_score INTEGER, reasons TEXT, possible_duplicate BOOLEAN, source TEXT,
             category TEXT DEFAULT 'rescue', description TEXT DEFAULT 'Building collapse',
             location_text TEXT, lat REAL DEFAULT 28.6, lng REAL DEFAULT 77.2,
             timestamp TEXT, updated_at TEXT, reporter_phone TEXT
