@@ -228,9 +228,9 @@ class TestNeedsDB:
 
     def test_check_corroboration_returns_int(self, mock_cursor):
         mock_cursor.fetchall.return_value = [
-            {"lat": 12.31, "lng": 45.61},
-            {"lat": 12.32, "lng": 45.62},
-            {"lat": 12.33, "lng": 45.63}
+            {"lat": 12.31, "lng": 45.61, "reporter_phone": "9000000001"},
+            {"lat": 12.32, "lng": 45.62, "reporter_phone": "9000000002"},
+            {"lat": 12.33, "lng": 45.63, "reporter_phone": "9000000003"}
         ]
         from database.needs_db import check_corroboration
         count = check_corroboration(12.3, 45.6, "food")
@@ -462,4 +462,5 @@ class TestVerification:
                 )
         assert "score" in result
         assert "dispatch_action" in result
-        assert result["dispatch_action"] in ("auto_dispatch", "human_review", "flagged")
+        assert result["score"] == 74
+        assert result["dispatch_action"] == "secondary_review"

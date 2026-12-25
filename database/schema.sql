@@ -100,6 +100,8 @@ CREATE TABLE IF NOT EXISTS assignments (
 
 -- Also upgrade existing installations when this schema is reapplied.
 ALTER TABLE needs_reports
+    -- NULL for legacy reports, 0 for unavailable AI, 1-10 for a classification.
+    ADD COLUMN IF NOT EXISTS ai_consistency SMALLINT,
     ADD COLUMN IF NOT EXISTS reasons TEXT[] NOT NULL DEFAULT '{}',
     ADD COLUMN IF NOT EXISTS priority TEXT,
     ADD COLUMN IF NOT EXISTS dispatch_action TEXT,
