@@ -148,61 +148,37 @@
                     <span class="material-symbols-outlined text-primary text-2xl">lock</span>
                 </div>
                 <h2 class="font-headline-md text-headline-md text-text-main font-bold">Secure Portal Login</h2>
-                <p class="text-label-md text-text-muted mt-1">Dev mode: pick an existing account to enter the portal.</p>
+                <p class="text-label-md text-text-muted mt-1">We'll email you a one-time code.</p>
             </div>
 
-            <!-- DEV QUICK LOGIN (OTP login is disabled for core-feature testing; original form kept below, commented out) -->
-            <div class="flex flex-col gap-2">
-                <label for="role" class="text-label-sm font-bold text-text-muted">SELECT PORTAL ROLE</label>
-                <select id="role" class="w-full bg-white border border-border-gray rounded-lg px-4 py-3 text-label-md focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all">
-                    <option value="volunteer">Volunteer Responder</option>
-                    <option value="ngo">NGO Administrator</option>
-                </select>
-            </div>
-
-            <div class="flex flex-col gap-2">
-                <label for="identity" class="text-label-sm font-bold text-text-muted">ENTER AS</label>
-                <select id="identity" class="w-full bg-white border border-border-gray rounded-lg px-4 py-3 text-label-md focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all">
-                    <option value="">Loading accounts…</option>
-                </select>
-            </div>
-
-            <button id="devLoginBtn" class="w-full bg-primary text-white font-label-md py-3.5 rounded-lg hover:opacity-90 transition-opacity font-bold">
-                Enter Portal
-            </button>
-
-            <!-- ORIGINAL OTP LOGIN (disabled)
-
-            <div class="flex flex-col gap-2">
-                <label for="role" class="text-label-sm font-bold text-text-muted">SELECT PORTAL ROLE</label>
-                <select id="role" class="w-full bg-white border border-border-gray rounded-lg px-4 py-3 text-label-md focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all">
-                    <option value="volunteer">Volunteer Responder</option>
-                    <option value="ngo">NGO Administrator</option>
-                </select>
-            </div>
-
-            <!-- Email Input - ->
-            <div class="flex flex-col gap-2">
-                <label for="email" class="text-label-sm font-bold text-text-muted">EMAIL ADDRESS</label>
-                <input type="email" id="email" placeholder="Enter your email (e.g. name@domain.com)" class="w-full bg-white border border-border-gray rounded-lg px-4 py-3 text-label-md focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all">
-            </div>
-
-            <!-- Send OTP Button - ->
-            <button id="sendBtn" class="w-full bg-primary text-white font-label-md py-3.5 rounded-lg hover:opacity-90 transition-opacity font-bold">
-                Send Verification OTP
-            </button>
-
-            <!-- OTP Verification Section - ->
-            <div id="otp-section" style="display: none;" class="flex flex-col gap-4 pt-4 border-t border-border-gray">
+            <form id="emailForm" class="flex flex-col gap-4">
                 <div class="flex flex-col gap-2">
-                    <label for="otp" class="text-label-sm font-bold text-text-muted">ENTER OTP CODE</label>
-                    <input type="text" id="otp" placeholder="Enter 6-digit code" class="w-full bg-white border border-border-gray rounded-lg px-4 py-3 text-label-md focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all text-center tracking-widest font-bold">
+                    <label for="email" class="text-label-sm font-bold text-text-muted">EMAIL ADDRESS</label>
+                    <input type="email" id="email" required autocomplete="email" placeholder="name@domain.com" class="w-full bg-white border border-border-gray rounded-lg px-4 py-3 text-label-md focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all">
                 </div>
-                <button id="verifyBtn" class="w-full bg-safety-green text-white font-label-md py-3.5 rounded-lg hover:opacity-90 transition-opacity font-bold">
-                    Verify &amp; Login
-                </button>
+                <button type="submit" id="sendBtn" class="bg-primary w-full text-white font-label-md py-3.5 rounded-lg hover:opacity-90 transition-opacity font-bold">Send code</button>
+            </form>
+
+            <form id="otpForm" class="hidden flex-col gap-4 pt-4 border-t border-border-gray">
+                <div class="flex flex-col gap-2">
+                    <label for="otp" class="text-label-sm font-bold text-text-muted">6-DIGIT CODE</label>
+                    <input type="text" id="otp" required inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" class="w-full bg-white border border-border-gray rounded-lg px-4 py-3 text-label-md focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all text-center tracking-widest font-bold">
+                </div>
+                <button type="submit" id="verifyBtn" class="bg-safety-green w-full text-white font-label-md py-3.5 rounded-lg hover:opacity-90 transition-opacity font-bold">Verify and log in</button>
+            </form>
+
+            <!-- Shown only when the backend runs with DEV_AUTH_BYPASS=true -->
+            <div id="devPanel" class="hidden flex-col gap-2 pt-4 border-t border-border-gray">
+                <p class="text-label-sm font-bold text-text-muted">DEVELOPER QUICK LOGIN</p>
+                <label for="role" class="sr-only">Portal role</label>
+                <select id="role" class="w-full bg-white border border-border-gray rounded-lg px-4 py-3 text-label-md focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all">
+                    <option value="volunteer">Volunteer Responder</option>
+                    <option value="ngo">NGO Administrator</option>
+                </select>
+                <label for="identity" class="sr-only">Account</label>
+                <select id="identity" class="w-full bg-white border border-border-gray rounded-lg px-4 py-3 text-label-md focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all"></select>
+                <button type="button" id="devLoginBtn" class="bg-primary w-full text-white font-label-md py-3.5 rounded-lg hover:opacity-90 transition-opacity font-bold">Enter portal</button>
             </div>
-            -->
         </div>
     </main>
 

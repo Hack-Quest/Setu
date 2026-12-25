@@ -1,21 +1,15 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from backend.models import VolunteerRegisterInput, VolunteerLoginInput, SendOTPInput, VerifyOTPInput
 from database.volunteers_db import register_volunteer_auth, login_volunteer
-from backend.auth import generate_token, is_admin_email, SECRET_TOKEN
+from backend.auth import generate_token, is_admin_email
 import secrets
-import threading
-from datetime import datetime, timezone, timedelta
 from backend.email_utils import send_otp_email
-from database.otp_db import save_otp, verify_otp_in_db
+from database.otp_db import issue_otp, check_otp, allow_resend
+from backend.shared import limiter
 from database.ngos_db import get_ngo_by_email
 from database.postgres_client import get_db_cursor
 
 router = APIRouter()
-
-# Thread-safe in-memory tracking for rate limiting and attempt caps
-_lock = threading.Lock()
-_verify_attempts = {}  # email -> {"count": int, "blocked_until": datetime}
-_last_sent = {}        # email -> last_sent_datetime
 
 
 @router.post("/register")
@@ -68,87 +62,51 @@ def login_volunteer_endpoint(data: VolunteerLoginInput):
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/send-otp")
-def send_otp_endpoint(data: SendOTPInput):
+@limiter.limit("5/minute")
+def send_otp_endpoint(request: Request, data: SendOTPInput):
     """Generate and send an OTP to the user's email."""
     email = data.email.strip().lower()
-    
-    # 1. Enforce send rate limiting (60 seconds resend cooldown)
-    now = datetime.now(timezone.utc)
-    with _lock:
-        last_sent_time = _last_sent.get(email)
-        if last_sent_time and (now - last_sent_time) < timedelta(seconds=60):
-            wait_seconds = int(60 - (now - last_sent_time).total_seconds())
-            raise HTTPException(
-                status_code=429,
-                detail=f"Please wait {wait_seconds} seconds before requesting another OTP."
-            )
-        _last_sent[email] = now
-        
-        # Reset attempt counter when a new OTP is requested/sent
-        if email in _verify_attempts:
-            _verify_attempts[email] = {"count": 0, "blocked_until": None}
-            
-    # Generate 6-digit OTP
     otp = f"{secrets.randbelow(900000) + 100000}"
-    
-    # Save OTP to database
-    save_otp(email, otp)
-    
-    # Send email
-    success = send_otp_email(email, otp)
-    if not success:
+
+    wait_seconds = issue_otp(email, otp)
+    if wait_seconds:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Please wait {wait_seconds} seconds before requesting another OTP."
+        )
+
+    if not send_otp_email(email, otp):
+        allow_resend(email)
         raise HTTPException(status_code=500, detail="Failed to send OTP email")
-        
+
     return {"message": "OTP sent successfully"}
 
 @router.post("/verify-otp")
-def verify_otp_endpoint(data: VerifyOTPInput):
+@limiter.limit("10/minute")
+def verify_otp_endpoint(request: Request, data: VerifyOTPInput):
     """Verify OTP and determine user role for login."""
     try:
         email = data.email.strip().lower()
-        otp = data.otp.strip()
-        
-        now = datetime.now(timezone.utc)
-        
-        # 1. Check if email is currently blocked
-        with _lock:
-            record = _verify_attempts.get(email)
-            if record and record.get("blocked_until") and now < record["blocked_until"]:
-                block_remaining = int((record["blocked_until"] - now).total_seconds())
-                raise HTTPException(
-                    status_code=429,
-                    detail=f"Account temporarily locked. Please request a new OTP in {block_remaining} seconds."
-                )
-        
-        # 2. Verify OTP in database
-        is_valid = verify_otp_in_db(email, otp)
-        if not is_valid:
-            with _lock:
-                record = _verify_attempts.setdefault(email, {"count": 0, "blocked_until": None})
-                record["count"] += 1
-                attempts_left = 5 - record["count"]
-                
-                if record["count"] >= 5:
-                    record["blocked_until"] = now + timedelta(minutes=15)
-                    # Force delete/invalidate OTP in database
-                    with get_db_cursor(commit=True) as cur:
-                        cur.execute("DELETE FROM otps WHERE email = %s", (email,))
-                    
-                    raise HTTPException(
-                        status_code=429,
-                        detail="Too many failed attempts. OTP has been invalidated. Please request a new OTP."
-                    )
-                else:
-                    raise HTTPException(
-                        status_code=401,
-                        detail=f"Invalid or expired OTP. {attempts_left} attempts remaining."
-                    )
-                    
-        # On success, clear verification attempts
-        with _lock:
-            if email in _verify_attempts:
-                _verify_attempts.pop(email)
-                
+
+        result, value = check_otp(email, data.otp.strip())
+        if result == "blocked":
+            raise HTTPException(
+                status_code=429,
+                detail=f"Account temporarily locked. Try again in {value} seconds."
+            )
+        if result == "locked":
+            raise HTTPException(
+                status_code=429,
+                detail=f"Too many failed attempts. Try again in {value // 60} minutes."
+            )
+        if result == "wrong":
+            raise HTTPException(
+                status_code=401,
+                detail=f"Invalid or expired OTP. {value} attempts remaining."
+            )
+        if result != "ok":
+            raise HTTPException(status_code=401, detail="Invalid or expired OTP. Please request a new one.")
+
         # Determine role and return signed JWT
         # Admins come first, so an NGO or volunteer record can't hide the role
         if is_admin_email(email):

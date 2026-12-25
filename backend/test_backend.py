@@ -588,31 +588,35 @@ class TestVolunteerAuth:
         assert resp.status_code == 401
 
     def test_send_otp_success(self, client):
-        with patch("backend.routes.volunteer_auth.save_otp"), \
-             patch("backend.routes.volunteer_auth.send_otp_email", return_value=True), \
-             patch("backend.routes.volunteer_auth._last_sent", {}), \
-             patch("backend.routes.volunteer_auth._verify_attempts", {}):
+        with patch("backend.routes.volunteer_auth.issue_otp", return_value=0), \
+             patch("backend.routes.volunteer_auth.send_otp_email", return_value=True):
             resp = client.post("/auth/send-otp", json={"email": "fresh@test.com"})
         assert resp.status_code == 200
         assert "OTP sent" in resp.json().get("message", "")
 
     def test_send_otp_rate_limit_60_seconds(self, client):
         """Requesting OTP again before 60s cooldown should return 429."""
-        now_utc = datetime.now(timezone.utc)
-        # Pre-seed _last_sent with a recent timestamp (5 seconds ago)
-        with patch("backend.routes.volunteer_auth._last_sent",
-                   {"ratelimit@test.com": now_utc - timedelta(seconds=5)}), \
-             patch("backend.routes.volunteer_auth._verify_attempts", {}):
+        with patch("backend.routes.volunteer_auth.issue_otp", return_value=55), \
+             patch("backend.routes.volunteer_auth.send_otp_email") as send:
             resp = client.post("/auth/send-otp", json={"email": "ratelimit@test.com"})
         assert resp.status_code == 429
+        assert "55 seconds" in resp.json()["detail"]
+        send.assert_not_called()
 
     def test_send_otp_email_failure_returns_500(self, client):
-        with patch("backend.routes.volunteer_auth.save_otp"), \
+        with patch("backend.routes.volunteer_auth.issue_otp", return_value=0), \
              patch("backend.routes.volunteer_auth.send_otp_email", return_value=False), \
-             patch("backend.routes.volunteer_auth._last_sent", {}), \
-             patch("backend.routes.volunteer_auth._verify_attempts", {}):
+             patch("backend.routes.volunteer_auth.allow_resend") as allow:
             resp = client.post("/auth/send-otp", json={"email": "fail@test.com"})
         assert resp.status_code == 500
+        allow.assert_called_once_with("fail@test.com")
+
+    def test_send_otp_is_limited_per_address(self, client):
+        with patch("backend.routes.volunteer_auth.issue_otp", return_value=0), \
+             patch("backend.routes.volunteer_auth.send_otp_email", return_value=True):
+            codes = [client.post("/auth/send-otp", json={"email": f"{i}@test.com"}).status_code
+                     for i in range(6)]
+        assert codes == [200] * 5 + [429]
 
     def test_verify_otp_ngo_role_returns_ngo_token(self, client):
         """Correct OTP for an NGO email must return role='ngo' and a token."""
@@ -620,9 +624,8 @@ class TestVolunteerAuth:
             "id": "ngo-otp-1", "ngo_name": "HelpOrg", "owner_name": "Admin",
             "email": "ngo@test.com", "verified": True, "description": ""
         }
-        with patch("backend.routes.volunteer_auth.verify_otp_in_db", return_value=True), \
-             patch("backend.routes.volunteer_auth.get_ngo_by_email", return_value=mock_ngo), \
-             patch("backend.routes.volunteer_auth._verify_attempts", {}):
+        with patch("backend.routes.volunteer_auth.check_otp", return_value=("ok", 0)), \
+             patch("backend.routes.volunteer_auth.get_ngo_by_email", return_value=mock_ngo):
             resp = client.post("/auth/verify-otp", json={
                 "email": "ngo@test.com", "otp": "123456"
             })
@@ -634,10 +637,9 @@ class TestVolunteerAuth:
 
     def test_verify_otp_volunteer_role_returns_volunteer_token(self, client):
         """Correct OTP for a volunteer email must return role='volunteer' and a token."""
-        with patch("backend.routes.volunteer_auth.verify_otp_in_db", return_value=True), \
+        with patch("backend.routes.volunteer_auth.check_otp", return_value=("ok", 0)), \
              patch("backend.routes.volunteer_auth.get_ngo_by_email", return_value=None), \
-             patch("backend.routes.volunteer_auth.get_db_cursor") as mock_db, \
-             patch("backend.routes.volunteer_auth._verify_attempts", {}):
+             patch("backend.routes.volunteer_auth.get_db_cursor") as mock_db:
             cursor = MagicMock()
             # First query: volunteers_auth, Second query: volunteers (fallback)
             cursor.fetchone.side_effect = [{"id": "vol-otp-1"}, None]
@@ -652,10 +654,9 @@ class TestVolunteerAuth:
 
     def test_verify_otp_new_user_returns_new_user_role(self, client):
         """OTP correct but unregistered email → role='new_user', no token."""
-        with patch("backend.routes.volunteer_auth.verify_otp_in_db", return_value=True), \
+        with patch("backend.routes.volunteer_auth.check_otp", return_value=("ok", 0)), \
              patch("backend.routes.volunteer_auth.get_ngo_by_email", return_value=None), \
-             patch("backend.routes.volunteer_auth.get_db_cursor") as mock_db, \
-             patch("backend.routes.volunteer_auth._verify_attempts", {}):
+             patch("backend.routes.volunteer_auth.get_db_cursor") as mock_db:
             cursor = MagicMock()
             cursor.fetchone.return_value = None  # Not found anywhere
             mock_db.return_value.__enter__.return_value = cursor
@@ -669,19 +670,16 @@ class TestVolunteerAuth:
 
     def test_verify_otp_invalid_otp_returns_401(self, client):
         """Wrong OTP must return 401 with attempts_remaining."""
-        with patch("backend.routes.volunteer_auth.verify_otp_in_db", return_value=False), \
-             patch("backend.routes.volunteer_auth._verify_attempts", {}):
+        with patch("backend.routes.volunteer_auth.check_otp", return_value=("wrong", 4)):
             resp = client.post("/auth/verify-otp", json={
                 "email": "user@test.com", "otp": "999999"
             })
         assert resp.status_code == 401
-        assert "attempts" in resp.json()["detail"].lower()
+        assert "4 attempts" in resp.json()["detail"]
 
     def test_verify_otp_locked_after_5_failures(self, client):
         """After 5 failed OTP attempts email should be locked for 15 min."""
-        locked_until = datetime.now(timezone.utc) + timedelta(minutes=14)
-        attempts = {"locked@test.com": {"count": 5, "blocked_until": locked_until}}
-        with patch("backend.routes.volunteer_auth._verify_attempts", attempts):
+        with patch("backend.routes.volunteer_auth.check_otp", return_value=("blocked", 840)):
             resp = client.post("/auth/verify-otp", json={
                 "email": "locked@test.com", "otp": "111111"
             })

@@ -36,7 +36,7 @@ def send_otp_email(to_email: str, otp: str) -> bool:
 
     try:
         # Connect to Gmail SMTP server
-        server = smtplib.SMTP('smtp.gmail.com', 587)
+        server = smtplib.SMTP('smtp.gmail.com', 587, timeout=15)
         server.starttls()
         server.login(sender_email, app_password)
         server.send_message(msg)
