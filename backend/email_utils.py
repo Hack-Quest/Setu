@@ -1,9 +1,12 @@
+import logging
 import os
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
 import requests
+
+logger = logging.getLogger(__name__)
 
 
 def send_otp_email(to_email: str, otp: str) -> bool:
@@ -31,6 +34,7 @@ def send_otp_email(to_email: str, otp: str) -> bool:
         key = os.getenv("BREVO_API_KEY")
         sender = os.getenv("BREVO_SENDER_EMAIL")
         if not key or not sender:
+            logger.warning("Brevo OTP delivery skipped (missing configuration)")
             return False
         try:
             response = requests.post(
@@ -40,9 +44,13 @@ def send_otp_email(to_email: str, otp: str) -> bool:
                       "to": [{"email": to_email}], "subject": subject, "htmlContent": body},
                 timeout=(3, 10), allow_redirects=False,
             )
-            return response.status_code == 201
         except requests.RequestException:
+            logger.warning("Brevo OTP delivery failed (transport error)")
             return False
+        if response.status_code != 201:
+            logger.warning("Brevo OTP delivery failed (HTTP %d)", response.status_code)
+            return False
+        return True
 
     sender_email = os.getenv("GMAIL_SENDER")
     app_password = os.getenv("GMAIL_APP_PASSWORD")

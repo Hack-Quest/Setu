@@ -31,15 +31,22 @@ def test_render_uses_transactional_http(providers):
 
 
 @pytest.mark.parametrize("failure", ["timeout", "rejected", "missing"])
-def test_render_failure_never_retries_smtp(providers, monkeypatch, failure):
+def test_render_failure_never_retries_smtp(providers, monkeypatch, failure, caplog):
     post, smtp = providers
+    private = "recipient@example.invalid 123456 test-key sender@example.invalid"
     if failure == "missing":
         monkeypatch.delenv("BREVO_API_KEY")
+        expected = "missing configuration"
     elif failure == "timeout":
-        post.side_effect = requests.Timeout()
+        post.side_effect = requests.Timeout(private)
+        expected = "transport error"
     else:
         post.return_value.status_code = 429
+        post.return_value.text = private
+        expected = "HTTP 429"
     assert not send_otp_email("recipient@example.invalid", "123456")
+    assert expected in caplog.text
+    assert all(value not in caplog.text for value in private.split())
     smtp.assert_not_called()
 
 
