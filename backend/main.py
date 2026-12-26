@@ -27,6 +27,7 @@ from backend.routes.report import router as report_router
 from backend.routes.need import router as need_router, process_and_save_need
 from backend.models import NeedInput
 from backend.auth import require_forms_secret
+from backend.frontend import mount_frontend
 from backend.routes.ngo import save_ngo_signup
 from database.needs_db import get_need_id_by_submission
 from database.volunteers_db import volunteer_exists
@@ -234,5 +235,5 @@ if os.getenv("DEV_AUTH_BYPASS", "").lower() == "true":
     app.include_router(dev_router)
     print("WARNING: DEV_AUTH_BYPASS is on; /dev/login is exposed.", flush=True)
 
-from fastapi.staticfiles import StaticFiles
-app.mount("/", StaticFiles(directory="frontendnew", html=True), name="static")
+# Web pages: must stay last, after every API route
+mount_frontend(app)
