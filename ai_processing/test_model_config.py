@@ -31,3 +31,17 @@ def test_configured_model_and_timeout_fallback(monkeypatch, capsys):
 def test_missing_key_allows_startup(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     assert processor._make_client() is None
+
+
+def test_groq_only_scoring(monkeypatch):
+    monkeypatch.setattr(processor, "_gemini_model", None)
+    monkeypatch.setenv("GROQ_API_KEY", "dummy")
+    monkeypatch.setattr(processor, "_GROQ_MODEL", "configured-model")
+    with patch.object(processor.requests, "post") as post:
+        post.return_value.json.return_value = {"choices": [{"message": {
+            "content": '{"category":"rescue","severity":"critical","consistency":9}'
+        }}]}
+        result = processor.process_need_text("Building collapse at demo market")
+        assert result["category"] == "rescue"
+        post.assert_called_once()
+        assert post.call_args.kwargs["json"]["model"] == "configured-model"

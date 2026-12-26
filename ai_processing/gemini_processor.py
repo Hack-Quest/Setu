@@ -47,9 +47,9 @@ class GeminiModelWrapper:
             **kwargs
         )
 
-_gemini_model = GeminiModelWrapper()
+_gemini_model = GeminiModelWrapper() if client is not None else None
 
-_GROQ_MODEL = "llama-3.3-70b-versatile"
+_GROQ_MODEL = os.getenv("GROQ_MODEL", "").strip() or "openai/gpt-oss-20b"
 _GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 _SAFE_DEFAULT_RESULT = {
@@ -179,16 +179,13 @@ def process_need_text(description: str) -> Dict[str, Any]:
 
     prompt = build_prompt(description)
 
-    try:
-        if _gemini_model is None:
-            raise ValueError("Gemini model is not configured")
-
-        response = _gemini_model.generate_content(prompt)
-        raw_text = _extract_gemini_text(response)
-        return _parse_and_validate(raw_text)
-
-    except Exception as gemini_error:
-        print(f"[Gemini] {type(gemini_error).__name__}. Switching to Groq fallback.")
+    if _gemini_model is not None:
+        try:
+            response = _gemini_model.generate_content(prompt)
+            raw_text = _extract_gemini_text(response)
+            return _parse_and_validate(raw_text)
+        except Exception as gemini_error:
+            print(f"[Gemini] {type(gemini_error).__name__}. Switching to Groq fallback.")
 
     try:
         return _call_groq(prompt)
