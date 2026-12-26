@@ -43,6 +43,7 @@ from backend.routes.stats import router as stats_router
 from database.volunteers_db import save_volunteer
 from database.geocoding import get_coordinates
 from database.ngos_db import get_ngo
+from database.postgres_client import get_db_cursor
 
 load_dotenv(dotenv_path="config/.env")
 
@@ -83,6 +84,14 @@ def home(request: Request):
 
 @app.get("/health")
 def health():
+    """503 unless the database answers and has our tables."""
+    try:
+        with get_db_cursor() as cur:
+            cur.execute("SELECT 1 FROM needs_reports LIMIT 1")
+    except Exception as e:
+        # The message can contain the database address, so log only the type
+        print(f"[health] database check failed: {type(e).__name__}", flush=True)
+        return JSONResponse(status_code=503, content={"status": "error", "database": "unavailable"})
     return {"status": "ok", "database": "connected"}
 
 
