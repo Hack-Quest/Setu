@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Users,
+  User,
   CheckCircle2,
   AlertTriangle,
   Clock,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import ApiService from '../services/api';
 import SetuLogo from '../components/SetuLogo';
+import SetuNavbar from '../components/SetuNavbar';
 
 export default function VolunteerDashboardPage() {
   const navigate = useNavigate();
@@ -253,68 +255,50 @@ export default function VolunteerDashboardPage() {
       )}
 
       {/* ==================================================================== */}
-      {/* 1. TOP HEADER & BRAND LOCKUP                                         */}
+      {/* 1. UNIFIED DARK-NAVY NAVBAR                                          */}
       {/* ==================================================================== */}
-      <header className="bg-white border-b border-[#E1E8F0] sticky top-0 z-40 shadow-xs">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-3">
-          {/* Brand Logo & Mobile Tag */}
-          <div className="flex items-center gap-3 min-w-0">
-            <Link
-              to="/"
-              className="focus:outline-none focus:ring-2 focus:ring-[#16877F] rounded-lg shrink-0"
-              aria-label="SETU Home"
-            >
-              <SetuLogo variant="light" iconSize={36} />
-            </Link>
-            <span className="hidden sm:inline-block px-2 py-0.5 bg-teal-50 text-[#16877F] text-xs font-bold uppercase tracking-wider rounded border border-teal-200 whitespace-nowrap">
-              Field Responder
-            </span>
-          </div>
-
-          {/* Navigation & Sign Out */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <Link
-              to="/dashboard"
-              className="hidden md:inline-flex items-center gap-1 text-xs font-bold text-[#526277] hover:text-[#17324F] hover:bg-slate-100 px-2.5 py-1 rounded-lg transition whitespace-nowrap"
-            >
-              <span>Coordinator Feed</span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 text-[#17324F] hover:bg-slate-50 transition whitespace-nowrap"
-            >
-              Sign Out
-            </button>
-          </div>
-        </div>
-      </header>
+      <SetuNavbar activePage="volunteer" />
 
       {/* ==================================================================== */}
-      {/* 2. BACKEND MATCHING & HACKATHON DISCLAIMER                           */}
+      {/* 2. COMPACT VOLUNTEER WORKSPACE TOOLBAR                               */}
       {/* ==================================================================== */}
-      <div className="bg-[#17324F] text-slate-200 border-b border-slate-700 py-2 px-4 text-xs">
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2 min-w-0">
+      <div className="bg-[#17324F] text-white border-b border-slate-800 py-2 px-4 sm:px-6 text-xs">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <span className="px-1.5 py-0.5 rounded bg-teal-800 text-teal-200 font-bold uppercase text-[10px] shrink-0 whitespace-nowrap">
-              Backend Assigned
+            <span className="px-2 py-0.5 rounded bg-teal-900/90 text-teal-200 border border-teal-700 font-bold uppercase text-[10px] tracking-wider shrink-0 whitespace-nowrap">
+              Volunteer Workspace
             </span>
             <span className="text-slate-300 truncate min-w-0">
-              Showing assignments routed by the SETU backend matching engine for this responder.
+              Assignments routed by the SETU backend matching engine for this responder.
             </span>
           </div>
-          <span className="text-amber-300 font-medium shrink-0 hidden sm:inline">
-            Demo Responder Workspace
-          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              to="/volunteer-profile"
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-teal-200 border border-slate-600 font-bold whitespace-nowrap"
+            >
+              <User className="w-3.5 h-3.5" />
+              <span>My Profile</span>
+            </Link>
+            <button
+              type="button"
+              onClick={loadVolunteerData}
+              disabled={isLoading}
+              className="h-7 px-2.5 bg-slate-800 hover:bg-slate-700 text-teal-300 rounded-md border border-slate-600 text-xs font-bold flex items-center gap-1.5 transition"
+              title="Refresh tasks"
+            >
+              <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} />
+              <span>Sync</span>
+            </button>
+          </div>
         </div>
       </div>
 
       {/* ==================================================================== */}
       {/* 3. VOLUNTEER IDENTITY & AVAILABILITY STATUS BAR                      */}
       {/* ==================================================================== */}
-      <section className="bg-white border-b border-[#E1E8F0] py-4 sm:py-5">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-4">
+      <section className="bg-white border-b border-[#D5E0EB] py-4 sm:py-5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             {/* Profile Info */}
             <div className="space-y-1">
@@ -331,6 +315,13 @@ export default function VolunteerDashboardPage() {
                 <span className="text-xs font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
                   {selectedVolunteerId}
                 </span>
+                <Link
+                  to="/volunteer-profile"
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-bold text-teal-700 bg-teal-50 border border-teal-200 hover:bg-teal-100 transition"
+                >
+                  <User className="w-3 h-3" />
+                  <span>View Full Profile &rarr;</span>
+                </Link>
               </div>
               <p className="text-xs sm:text-sm text-[#526277] font-medium">
                 {volunteer?.role_title || 'Emergency Logistics Responder'} • Skills: {volunteer?.skills?.join(', ').replace(/_/g, ' ') || 'field aid'}
@@ -415,7 +406,7 @@ export default function VolunteerDashboardPage() {
       {/* ==================================================================== */}
       {/* 4. MAIN TASK FEED & FILTER TABS                                      */}
       {/* ==================================================================== */}
-      <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-6 py-6 w-full space-y-6">
+      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 w-full space-y-5">
         {/* Status Filter Tabs (Large Touch Friendly for Mobile) */}
         <div className="flex flex-wrap items-center gap-2 pb-1">
           <button

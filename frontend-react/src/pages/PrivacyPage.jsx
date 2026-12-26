@@ -2,24 +2,12 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import SetuLogo from '../components/SetuLogo';
+import SetuNavbar from '../components/SetuNavbar';
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-[#F7F9FC] text-[#17324F] flex flex-col">
-      <header className="bg-white border-b border-[#E1E8F0]">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-3">
-          <Link to="/" aria-label="SETU Home" className="shrink-0 focus:outline-none focus:ring-2 focus:ring-[#16877F] rounded-lg">
-            <SetuLogo variant="light" iconSize={36} />
-          </Link>
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#526277] hover:text-[#17324F] transition whitespace-nowrap shrink-0"
-          >
-            <ArrowLeft className="w-4 h-4 shrink-0" />
-            <span>Back to Home</span>
-          </Link>
-        </div>
-      </header>
+    <div className="min-h-screen bg-[#F4F7FB] text-[#17324F] flex flex-col">
+      <SetuNavbar activePage="privacy" />
 
       <main className="flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-8 sm:py-12 space-y-6">
         <div className="bg-white rounded-2xl border border-[#E1E8F0] shadow-xs p-5 sm:p-8 space-y-6 leading-relaxed">
@@ -67,6 +55,16 @@ export default function PrivacyPage() {
           </div>
         </div>
       </main>
+
+      <footer className="bg-[#17324F] border-t border-slate-800 py-6 text-xs text-slate-300 mt-auto">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <SetuLogo variant="dark" iconSize={24} showTagline={false} />
+            <span>SETU Disaster Response System • Built with Bharat 4.0</span>
+          </div>
+          <Link to="/" className="font-semibold text-teal-300 hover:underline hover:text-white">Public Homepage</Link>
+        </div>
+      </footer>
     </div>
   );
 }
