@@ -1,0 +1,17 @@
+# Keys and local settings must never be copied into the image
+config/.env
+config/cloudrun_env.yaml
+**/.env
+**/.env.local
+**/credentials.json
+serviceAccountKey.json
+
+.git
+venv
+**/node_modules
+**/dist
+**/__pycache__
+.pytest_cache
+*.log
+RUNPLAN.md
+FINALIZATION_PLAN.md
