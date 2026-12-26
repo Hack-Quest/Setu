@@ -87,7 +87,7 @@ SETU automates the entire disaster response pipeline:
 - Custom validation logic  
 
 ### 🌐 Frontend
-- HTML / CSS / JavaScript (served from `new_frontend/`)  
+- React + Vite (in `frontend-react/`), served by the backend  
 
 ### 🧪 Testing
 - Pytest  
@@ -115,7 +115,7 @@ Setu/
 │   └── ngos_db.py
 ├── ai_processing/         # Gemini-powered need classification
 ├── notifications/         # Gmail alert dispatcher
-├── new_frontend/          # Web UI (HTML/CSS/JS)
+├── frontend-react/        # Web UI (React)
 ├── tests/                 # Pytest test suite
 ├── config/
 │   ├── .env               # Your local secrets (gitignored — never commit)
@@ -215,21 +215,14 @@ The API will be available at `http://127.0.0.1:8080`. Visit the interactive docs
 
 ---
 
-### 6. Serve the Frontend
-
-The frontend is a static HTML/CSS/JS site located in `new_frontend/`. Serve it with any static file server:
+### 6. Build the Frontend
 
 ```bash
-# Using Python's built-in server (from repo root):
-python -m http.server 3000 --directory new_frontend
-
-# Or with Node.js npx serve:
-npx serve new_frontend -p 3000
+npm ci --prefix frontend-react
+env VITE_API_BASE_URL=/ npm --prefix frontend-react run build
 ```
 
-Then open `http://localhost:3000` in your browser.
-
-> The frontend fetches the Google Maps API key dynamically from the backend endpoint `GET /config/public`. Make sure the backend is running before opening the frontend.
+The backend then serves it. See [LOCAL_SETUP.md](LOCAL_SETUP.md).
 
 ---
 
