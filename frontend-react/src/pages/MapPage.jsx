@@ -115,37 +115,37 @@ export default function MapPage() {
   return (
     <div className="min-h-screen bg-[#F7F9FC] text-[#17324F] flex flex-col">
       <header className="bg-white border-b border-[#E1E8F0]">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Link to="/" aria-label="SETU Home">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <Link to="/" aria-label="SETU Home" className="shrink-0">
               <SetuLogo variant="light" iconSize={34} />
             </Link>
-            <span className="px-2.5 py-0.5 bg-teal-50 text-[#16877F] text-xs font-bold uppercase tracking-wider rounded border border-teal-200">
+            <span className="hidden sm:inline-block px-2.5 py-0.5 bg-teal-50 text-[#16877F] text-xs font-bold uppercase tracking-wider rounded border border-teal-200 whitespace-nowrap">
               Reports Map
             </span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={loadReports}
               disabled={isLoading}
-              className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold inline-flex items-center gap-1.5"
+              className="px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-[#16877F] ${isLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 text-[#16877F] shrink-0 ${isLoading ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
             </button>
-            <Link to="/dashboard" className="text-xs font-bold text-[#526277] hover:text-[#17324F] hidden sm:inline">
+            <Link to="/dashboard" className="text-xs font-bold text-[#526277] hover:text-[#17324F] hidden sm:inline whitespace-nowrap">
               Coordinator Feed
             </Link>
-            <Link to="/" className="text-xs font-bold text-[#16877F] hover:underline inline-flex items-center gap-1">
-              <ArrowLeft className="w-3.5 h-3.5" />
+            <Link to="/" className="text-xs font-bold text-[#16877F] hover:underline inline-flex items-center gap-1 whitespace-nowrap">
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
               <span>Home</span>
             </Link>
           </div>
         </div>
       </header>
 
-      <div className="bg-white border-b border-[#E1E8F0] px-6 py-2 text-xs text-[#526277] flex flex-wrap items-center justify-between gap-2">
+      <div className="bg-white border-b border-[#E1E8F0] px-4 sm:px-6 py-2 text-xs text-[#526277] flex flex-wrap items-center justify-between gap-2">
         <span>Showing public reports only (approximate areas, no volunteer locations).</span>
         <div className="flex items-center gap-3 font-semibold">
           <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-red-600" /> Critical</span>

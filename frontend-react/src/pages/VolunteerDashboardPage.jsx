@@ -39,7 +39,7 @@ export default function VolunteerDashboardPage() {
   const [telegramLink, setTelegramLink] = useState(null);
   const [isConnectingTelegram, setIsConnectingTelegram] = useState(false);
 
-  // Filter Tabs: 'ALL' | 'NEW' | 'IN_PROGRESS' | 'COMPLETED'
+  // Filter Tabs: 'ALL' | 'IN_PROGRESS' | 'COMPLETED'
   const [statusFilter, setStatusFilter] = useState('ALL');
 
   // Completion Modal State
@@ -162,23 +162,6 @@ export default function VolunteerDashboardPage() {
   // --------------------------------------------------------------------------
   // Field Actions
   // --------------------------------------------------------------------------
-  const handleAcceptTask = async (taskId) => {
-    setActionLoadingId(taskId);
-    try {
-      const res = await ApiService.acceptAssignment(taskId, selectedVolunteerId);
-      if (res.ok) {
-        showToast('Assignment accepted! Proceed with relief pickup.', 'success');
-        await loadVolunteerData();
-      } else {
-        showToast(res.error || 'Could not accept assignment.', 'error');
-      }
-    } catch {
-      showToast('Network error accepting assignment.', 'error');
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
-
   const handleStartTask = async (taskId) => {
     setActionLoadingId(taskId);
     try {
@@ -231,14 +214,16 @@ export default function VolunteerDashboardPage() {
   // Filtered Tasks
   // --------------------------------------------------------------------------
   const filteredTasks = tasks.filter((task) => {
-    if (statusFilter === 'NEW') return task.status === 'assigned';
-    if (statusFilter === 'IN_PROGRESS') return task.status === 'accepted' || task.status === 'in_progress';
+    if (statusFilter === 'IN_PROGRESS') {
+      return task.status === 'assigned' || task.status === 'accepted' || task.status === 'in_progress';
+    }
     if (statusFilter === 'COMPLETED') return task.status === 'resolved';
     return true;
   });
 
-  const newCount = tasks.filter((t) => t.status === 'assigned').length;
-  const inProgressCount = tasks.filter((t) => t.status === 'accepted' || t.status === 'in_progress').length;
+  const activeCount = tasks.filter(
+    (t) => t.status === 'assigned' || t.status === 'accepted' || t.status === 'in_progress'
+  ).length;
   const completedCount = tasks.filter((t) => t.status === 'resolved').length;
 
   return (
@@ -271,26 +256,26 @@ export default function VolunteerDashboardPage() {
       {/* 1. TOP HEADER & BRAND LOCKUP                                         */}
       {/* ==================================================================== */}
       <header className="bg-white border-b border-[#E1E8F0] sticky top-0 z-40 shadow-xs">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-18 sm:h-20 flex items-center justify-between gap-3">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-3">
           {/* Brand Logo & Mobile Tag */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <Link
               to="/"
-              className="focus:outline-none focus:ring-2 focus:ring-[#16877F] rounded-lg"
+              className="focus:outline-none focus:ring-2 focus:ring-[#16877F] rounded-lg shrink-0"
               aria-label="SETU Home"
             >
               <SetuLogo variant="light" iconSize={36} />
             </Link>
-            <span className="hidden sm:inline-block px-2 py-0.5 bg-teal-50 text-[#16877F] text-xs font-bold uppercase tracking-wider rounded border border-teal-200">
+            <span className="hidden sm:inline-block px-2 py-0.5 bg-teal-50 text-[#16877F] text-xs font-bold uppercase tracking-wider rounded border border-teal-200 whitespace-nowrap">
               Field Responder
             </span>
           </div>
 
           {/* Navigation & Sign Out */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <Link
               to="/dashboard"
-              className="hidden md:inline-flex items-center gap-1 text-xs font-bold text-[#526277] hover:text-[#17324F] hover:bg-slate-100 px-2.5 py-1 rounded-lg transition"
+              className="hidden md:inline-flex items-center gap-1 text-xs font-bold text-[#526277] hover:text-[#17324F] hover:bg-slate-100 px-2.5 py-1 rounded-lg transition whitespace-nowrap"
             >
               <span>Coordinator Feed</span>
             </Link>
@@ -298,7 +283,7 @@ export default function VolunteerDashboardPage() {
             <button
               type="button"
               onClick={handleSignOut}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 text-[#17324F] hover:bg-slate-50 transition"
+              className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 text-[#17324F] hover:bg-slate-50 transition whitespace-nowrap"
             >
               Sign Out
             </button>
@@ -310,12 +295,12 @@ export default function VolunteerDashboardPage() {
       {/* 2. BACKEND MATCHING & HACKATHON DISCLAIMER                           */}
       {/* ==================================================================== */}
       <div className="bg-[#17324F] text-slate-200 border-b border-slate-700 py-2 px-4 text-xs">
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="px-1.5 py-0.2 rounded bg-teal-800 text-teal-200 font-bold uppercase text-[10px] shrink-0">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <span className="px-1.5 py-0.5 rounded bg-teal-800 text-teal-200 font-bold uppercase text-[10px] shrink-0 whitespace-nowrap">
               Backend Assigned
             </span>
-            <span className="text-slate-300 truncate">
+            <span className="text-slate-300 truncate min-w-0">
               Showing assignments routed by the SETU backend matching engine for this responder.
             </span>
           </div>
@@ -414,14 +399,10 @@ export default function VolunteerDashboardPage() {
               </a>
             </div>
           )}
-          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
-            <div className="bg-[#F7F9FC] p-2.5 rounded-xl text-center border border-slate-200/70">
-              <span className="text-xs text-slate-500 block font-semibold">New Assigned</span>
-              <strong className="text-lg font-black text-amber-600">{newCount}</strong>
-            </div>
+          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
             <div className="bg-[#F7F9FC] p-2.5 rounded-xl text-center border border-slate-200/70">
               <span className="text-xs text-slate-500 block font-semibold">In Progress</span>
-              <strong className="text-lg font-black text-blue-600">{inProgressCount}</strong>
+              <strong className="text-lg font-black text-blue-600">{activeCount}</strong>
             </div>
             <div className="bg-[#F7F9FC] p-2.5 rounded-xl text-center border border-slate-200/70">
               <span className="text-xs text-slate-500 block font-semibold">Completed</span>
@@ -436,7 +417,7 @@ export default function VolunteerDashboardPage() {
       {/* ==================================================================== */}
       <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-6 py-6 w-full space-y-6">
         {/* Status Filter Tabs (Large Touch Friendly for Mobile) */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+        <div className="flex flex-wrap items-center gap-2 pb-1">
           <button
             onClick={() => setStatusFilter('ALL')}
             className={`min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition border ${
@@ -448,19 +429,6 @@ export default function VolunteerDashboardPage() {
             All Tasks ({tasks.length})
           </button>
           <button
-            onClick={() => setStatusFilter('NEW')}
-            className={`min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition border flex items-center gap-1.5 ${
-              statusFilter === 'NEW'
-                ? 'bg-amber-600 text-white border-amber-600'
-                : 'bg-white text-amber-800 border-amber-200 hover:bg-amber-50'
-            }`}
-          >
-            <span>Needs Acceptance</span>
-            <span className="px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-900 text-xs">
-              {newCount}
-            </span>
-          </button>
-          <button
             onClick={() => setStatusFilter('IN_PROGRESS')}
             className={`min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition border flex items-center gap-1.5 ${
               statusFilter === 'IN_PROGRESS'
@@ -469,8 +437,8 @@ export default function VolunteerDashboardPage() {
             }`}
           >
             <span>In Progress</span>
-            <span className="px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-900 text-xs">
-              {inProgressCount}
+            <span className="px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-900 text-xs">
+              {activeCount}
             </span>
           </button>
           <button
@@ -482,7 +450,7 @@ export default function VolunteerDashboardPage() {
             }`}
           >
             <span>Completed</span>
-            <span className="px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-900 text-xs">
+            <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-xs">
               {completedCount}
             </span>
           </button>
@@ -528,7 +496,7 @@ export default function VolunteerDashboardPage() {
                 >
                   {/* Task Card Header Banner */}
                   <div
-                    className={`px-5 py-3 border-b flex items-center justify-between gap-2 text-xs font-bold ${
+                    className={`px-4 sm:px-5 py-3 border-b flex flex-wrap items-center justify-between gap-2 text-xs font-bold ${
                       isAssigned
                         ? 'bg-amber-50/80 text-amber-900 border-amber-200'
                         : isInProgress
@@ -548,13 +516,13 @@ export default function VolunteerDashboardPage() {
                       {isAssigned && (
                         <span className="inline-flex items-center gap-1 text-amber-800 uppercase tracking-wider text-[11px]">
                           <Clock className="w-3.5 h-3.5" />
-                          <span>Action Required: Accept</span>
+                          <span>Assigned</span>
                         </span>
                       )}
                       {isAccepted && (
                         <span className="inline-flex items-center gap-1 text-teal-800 uppercase tracking-wider text-[11px]">
                           <Check className="w-3.5 h-3.5" />
-                          <span>Accepted — Ready to Roll</span>
+                          <span>Assigned — Ready to Roll</span>
                         </span>
                       )}
                       {isInProgress && (
@@ -593,7 +561,7 @@ export default function VolunteerDashboardPage() {
                           </span>
                           <div className="flex items-center gap-2 text-sm font-bold text-[#17324F]">
                             <MapPin className="w-4 h-4 text-red-600 shrink-0" />
-                            <span>{task.destination || task.need?.location_text || 'Relief Location'}</span>
+                            <span>{task.destination || task.location_text || task.need?.location_text || 'Relief Location'}</span>
                           </div>
                         </div>
 
@@ -658,29 +626,15 @@ export default function VolunteerDashboardPage() {
                     )}
 
                     {/* Action Buttons (Large Touch-Friendly for Mobile Responders) */}
-                    <div className="pt-2 flex items-center gap-3 flex-wrap">
-                      {isMock && isAssigned && (
-                        <button
-                          type="button"
-                          onClick={() => handleAcceptTask(task.id)}
-                          disabled={actionLoadingId === task.id}
-                          className="flex-1 min-h-[48px] px-6 py-3 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-sm sm:text-base rounded-xl shadow-xs transition flex items-center justify-center gap-2"
-                        >
-                          <Check className="w-5 h-5" />
-                          <span>
-                            {actionLoadingId === task.id ? 'Accepting...' : 'Accept Assignment'}
-                          </span>
-                        </button>
-                      )}
-
-                      {isMock && isAccepted && (
+                    <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                      {isMock && (isAssigned || isAccepted) && (
                         <button
                           type="button"
                           onClick={() => handleStartTask(task.id)}
                           disabled={actionLoadingId === task.id}
-                          className="flex-1 min-h-[48px] px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm sm:text-base rounded-xl shadow-xs transition flex items-center justify-center gap-2"
+                          className="flex-1 min-h-[48px] px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm sm:text-base rounded-xl shadow-xs transition flex items-center justify-center gap-2"
                         >
-                          <Navigation className="w-5 h-5" />
+                          <Navigation className="w-5 h-5 shrink-0" />
                           <span>
                             {actionLoadingId === task.id ? 'Updating...' : 'Start Delivery (En Route)'}
                           </span>
@@ -691,9 +645,9 @@ export default function VolunteerDashboardPage() {
                         <button
                           type="button"
                           onClick={() => openResolveModal(task)}
-                          className="flex-1 min-h-[48px] px-6 py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm sm:text-base rounded-xl shadow-xs transition flex items-center justify-center gap-2"
+                          className="flex-1 min-h-[48px] px-5 py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm sm:text-base rounded-xl shadow-xs transition flex items-center justify-center gap-2"
                         >
-                          <CheckCircle2 className="w-5 h-5" />
+                          <CheckCircle2 className="w-5 h-5 shrink-0" />
                           <span>Confirm Delivery &amp; Close Task</span>
                         </button>
                       )}
@@ -701,10 +655,10 @@ export default function VolunteerDashboardPage() {
                       {/* Emergency Assistance Hotline Link */}
                       <a
                         href="tel:112"
-                        className="min-h-[48px] px-4 py-3 bg-white hover:bg-red-50 text-red-700 font-bold text-xs rounded-xl border border-red-200 transition flex items-center gap-1.5"
+                        className="min-h-[48px] px-4 py-3 bg-white hover:bg-red-50 text-red-700 font-bold text-xs rounded-xl border border-red-200 transition flex items-center justify-center gap-1.5 whitespace-nowrap"
                         title="Emergency SOS Contact"
                       >
-                        <AlertOctagon className="w-4 h-4 text-red-600" />
+                        <AlertOctagon className="w-4 h-4 text-red-600 shrink-0" />
                         <span>Field SOS (112)</span>
                       </a>
                     </div>
@@ -733,7 +687,10 @@ export default function VolunteerDashboardPage() {
                   Confirm Aid Delivery
                 </h3>
                 <p className="text-xs text-emerald-100">
-                  Task #{activeTaskToResolve.id} • {activeTaskToResolve.supplies}
+                  Task #{activeTaskToResolve.assignment_id || activeTaskToResolve.id}
+                  {(activeTaskToResolve.supplies || activeTaskToResolve.summary_en || activeTaskToResolve.description)
+                    ? ` • ${activeTaskToResolve.supplies || activeTaskToResolve.summary_en || activeTaskToResolve.description}`
+                    : ''}
                 </p>
               </div>
               <button

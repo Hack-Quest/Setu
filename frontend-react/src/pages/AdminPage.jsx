@@ -85,23 +85,23 @@ export default function AdminPage() {
       )}
 
       <header className="bg-white border-b border-[#E1E8F0] sticky top-0 z-40">
-        <div className="max-w-6xl mx-auto px-6 h-20 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Link to="/" aria-label="SETU Home">
-              <SetuLogo variant="light" iconSize={38} />
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <Link to="/" aria-label="SETU Home" className="shrink-0">
+              <SetuLogo variant="light" iconSize={36} />
             </Link>
-            <span className="px-2.5 py-1 bg-[#17324F] text-white text-xs font-bold uppercase tracking-wider rounded-md">
+            <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 bg-[#17324F] text-white text-[10px] sm:text-xs font-bold uppercase tracking-wider rounded-md whitespace-nowrap">
               Admin
             </span>
           </div>
-          <div className="flex items-center gap-3">
-            <Link to="/dashboard" className="text-xs font-bold text-[#526277] hover:text-[#17324F]">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <Link to="/dashboard" className="hidden sm:inline text-xs font-bold text-[#526277] hover:text-[#17324F] whitespace-nowrap">
               Coordinator Feed
             </Link>
             <button
               type="button"
               onClick={handleSignOut}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 text-[#17324F] hover:bg-slate-50"
+              className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 text-[#17324F] hover:bg-slate-50 whitespace-nowrap"
             >
               Sign Out
             </button>
@@ -109,7 +109,7 @@ export default function AdminPage() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl mx-auto w-full px-6 py-8 space-y-6">
+      <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2">
@@ -137,61 +137,105 @@ export default function AdminPage() {
           ) : ngos.length === 0 ? (
             <div className="p-12 text-center text-sm text-[#526277]">No NGOs registered yet.</div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="bg-[#F7F9FC] text-[#526277] text-xs font-bold uppercase tracking-wider border-b border-slate-200">
-                    <th className="py-3 px-5">Organization</th>
-                    <th className="py-3 px-5">Location</th>
-                    <th className="py-3 px-5">Status</th>
-                    <th className="py-3 px-5 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {ngos.map((ngo) => (
-                    <tr key={ngo.id} className="hover:bg-slate-50/75">
-                      <td className="py-4 px-5">
-                        <div className="font-bold text-[#17324F]">{ngo.ngo_name || ngo.name || ngo.id}</div>
-                        <div className="text-xs font-mono text-slate-500">{ngo.id}</div>
-                      </td>
-                      <td className="py-4 px-5 text-slate-600">
-                        <span className="inline-flex items-center gap-1.5">
-                          <MapPin className="w-3.5 h-3.5 text-[#16877F]" />
-                          <span>{ngo.location || ngo.location_text || '—'}</span>
+            <>
+              {/* Mobile card layout */}
+              <div className="md:hidden divide-y divide-slate-100">
+                {ngos.map((ngo) => (
+                  <div key={ngo.id} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-bold text-[#17324F] break-words">{ngo.ngo_name || ngo.name || ngo.id}</div>
+                        <div className="text-xs font-mono text-slate-500 mt-0.5 break-all">{ngo.id}</div>
+                      </div>
+                      {ngo.verified ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-teal-50 text-[#16877F] border border-teal-200 shrink-0">
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          <span>Verified</span>
                         </span>
-                      </td>
-                      <td className="py-4 px-5">
-                        {ngo.verified ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-teal-50 text-[#16877F] border border-teal-200">
-                            <ShieldCheck className="w-3.5 h-3.5" />
-                            <span>Verified</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200">
-                            <ShieldOff className="w-3.5 h-3.5" />
-                            <span>Unverified</span>
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-4 px-5 text-right">
-                        <button
-                          type="button"
-                          disabled={actionId === ngo.id}
-                          onClick={() => handleToggleVerify(ngo)}
-                          className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition disabled:opacity-60 ${
-                            ngo.verified
-                              ? 'bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-800 border border-slate-300'
-                              : 'bg-[#16877F] hover:bg-teal-800 text-white'
-                          }`}
-                        >
-                          {actionId === ngo.id ? 'Saving...' : ngo.verified ? 'Revoke' : 'Verify'}
-                        </button>
-                      </td>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200 shrink-0">
+                          <ShieldOff className="w-3.5 h-3.5" />
+                          <span>Unverified</span>
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-slate-600 flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-[#16877F] shrink-0" />
+                      <span>{ngo.location || ngo.location_text || '—'}</span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={actionId === ngo.id}
+                      onClick={() => handleToggleVerify(ngo)}
+                      className={`w-full min-h-[42px] px-3.5 py-2 rounded-lg text-xs font-bold transition disabled:opacity-60 ${
+                        ngo.verified
+                          ? 'bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-800 border border-slate-300'
+                          : 'bg-[#16877F] hover:bg-teal-800 text-white'
+                      }`}
+                    >
+                      {actionId === ngo.id ? 'Saving...' : ngo.verified ? 'Revoke' : 'Verify'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop table layout */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr className="bg-[#F7F9FC] text-[#526277] text-xs font-bold uppercase tracking-wider border-b border-slate-200">
+                      <th className="py-3 px-5">Organization</th>
+                      <th className="py-3 px-5">Location</th>
+                      <th className="py-3 px-5">Status</th>
+                      <th className="py-3 px-5 text-right">Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {ngos.map((ngo) => (
+                      <tr key={ngo.id} className="hover:bg-slate-50/75">
+                        <td className="py-4 px-5">
+                          <div className="font-bold text-[#17324F]">{ngo.ngo_name || ngo.name || ngo.id}</div>
+                          <div className="text-xs font-mono text-slate-500">{ngo.id}</div>
+                        </td>
+                        <td className="py-4 px-5 text-slate-600">
+                          <span className="inline-flex items-center gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-[#16877F]" />
+                            <span>{ngo.location || ngo.location_text || '—'}</span>
+                          </span>
+                        </td>
+                        <td className="py-4 px-5">
+                          {ngo.verified ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-teal-50 text-[#16877F] border border-teal-200">
+                              <ShieldCheck className="w-3.5 h-3.5" />
+                              <span>Verified</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200">
+                              <ShieldOff className="w-3.5 h-3.5" />
+                              <span>Unverified</span>
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-4 px-5 text-right">
+                          <button
+                            type="button"
+                            disabled={actionId === ngo.id}
+                            onClick={() => handleToggleVerify(ngo)}
+                            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition disabled:opacity-60 ${
+                              ngo.verified
+                                ? 'bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-800 border border-slate-300'
+                                : 'bg-[#16877F] hover:bg-teal-800 text-white'
+                            }`}
+                          >
+                            {actionId === ngo.id ? 'Saving...' : ngo.verified ? 'Revoke' : 'Verify'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       </main>

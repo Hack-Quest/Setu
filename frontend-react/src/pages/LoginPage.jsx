@@ -137,22 +137,22 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-[#F7F9FC] text-[#17324F] flex flex-col">
       <header className="bg-white border-b border-[#E1E8F0]">
-        <div className="max-w-5xl mx-auto px-6 h-20 flex items-center justify-between gap-4">
-          <Link to="/" aria-label="SETU Home" className="focus:outline-none focus:ring-2 focus:ring-[#16877F] rounded-lg">
-            <SetuLogo variant="light" iconSize={38} />
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-3">
+          <Link to="/" aria-label="SETU Home" className="shrink-0 focus:outline-none focus:ring-2 focus:ring-[#16877F] rounded-lg">
+            <SetuLogo variant="light" iconSize={36} />
           </Link>
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-sm font-bold text-[#526277] hover:text-[#17324F] transition"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#526277] hover:text-[#17324F] transition whitespace-nowrap shrink-0"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4 shrink-0" />
             <span>Back to Home</span>
           </Link>
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md bg-white rounded-2xl border border-[#E1E8F0] shadow-sm p-7 space-y-6">
+      <main className="flex-1 flex items-center justify-center px-4 py-8 sm:py-12">
+        <div className="w-full max-w-md bg-white rounded-2xl border border-[#E1E8F0] shadow-sm p-5 sm:p-7 space-y-6">
           <div className="space-y-1.5 text-center">
             <div className="w-12 h-12 rounded-xl bg-teal-50 text-[#16877F] border border-teal-200 flex items-center justify-center mx-auto">
               {step === 'email' ? <Mail className="w-6 h-6" /> : <KeyRound className="w-6 h-6" />}

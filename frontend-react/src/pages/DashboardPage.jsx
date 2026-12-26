@@ -13,7 +13,7 @@ import {
   Building2,
   Phone,
   Eye,
-  Check,
+  ExternalLink,
   AlertCircle,
   Sparkles,
   Search,
@@ -24,6 +24,8 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import ApiService from '../services/api';
 import SetuLogo from '../components/SetuLogo';
+
+const GOOGLE_FORM_NEED = "https://docs.google.com/forms/d/e/1FAIpQLSfpOTtIUbv4g216ME419DG_BqF_PCS1chJ0es47HRbkznNA1g/viewform";
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -47,6 +49,7 @@ export default function DashboardPage() {
   const [isLocating, setIsLocating] = useState(false);
   const [reporterName, setReporterName] = useState('');
   const [reporterPhone, setReporterPhone] = useState('');
+  const [reportError, setReportError] = useState(null);
 
   const handleUseMyLocation = () => {
     if (!navigator.geolocation) {
@@ -178,6 +181,7 @@ export default function DashboardPage() {
     }
 
     setIsSubmitting(true);
+    setReportError(null);
     try {
       const res = await ApiService.submitEmergencyReport({
         reporter_name: reporterName.trim(),
@@ -195,6 +199,7 @@ export default function DashboardPage() {
         setReportLng(null);
         setReporterName('');
         setReporterPhone('');
+        setReportError(null);
         showToast(
           systemMode === 'mock'
             ? 'Emergency report recorded! (Processed locally with sample data)'
@@ -203,10 +208,14 @@ export default function DashboardPage() {
         );
         await loadData();
       } else {
-        showToast(res.error || 'Could not submit emergency report.', 'error');
+        const msg = res.error || 'Could not submit emergency report.';
+        setReportError(msg);
+        showToast(msg, 'error');
       }
     } catch {
-      showToast('An unexpected network error occurred while submitting.', 'error');
+      const msg = 'An unexpected network error occurred while submitting.';
+      setReportError(msg);
+      showToast(msg, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -215,29 +224,6 @@ export default function DashboardPage() {
   // --------------------------------------------------------------------------
   // Responder Action Handlers
   // --------------------------------------------------------------------------
-  const handleAcceptAssignment = async (assignmentId) => {
-    const volunteerId = localStorage.getItem('auth_id') || '';
-    if (!volunteerId) {
-      showToast('Please sign in first to accept an assignment.', 'error');
-      navigate('/login');
-      return;
-    }
-    setActionLoadingId(assignmentId);
-    try {
-      const res = await ApiService.acceptAssignment(assignmentId, volunteerId);
-      if (res.ok) {
-        showToast('Assignment accepted! Status updated to In Progress.', 'success');
-        await loadData();
-      } else {
-        showToast(res.error || 'Could not accept assignment.', 'error');
-      }
-    } catch {
-      showToast('Network error while accepting assignment.', 'error');
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
-
   const handleResolveAssignment = async (assignmentId) => {
     setActionLoadingId(assignmentId);
     try {
@@ -806,6 +792,23 @@ export default function DashboardPage() {
               </div>
 
               <form onSubmit={handleSubmitReport} className="p-5 space-y-4">
+                {reportError && (
+                  <div role="alert" className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm space-y-2">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                      <span>{reportError}</span>
+                    </div>
+                    <a
+                      href={GOOGLE_FORM_NEED}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 font-bold text-red-900 underline hover:text-red-700"
+                    >
+                      <span>Submit your report via the Google Form instead</span>
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                    </a>
+                  </div>
+                )}
                 
                 <div>
                   <label htmlFor="report-textarea" className="block text-base font-bold text-[#0F172A] mb-1">
@@ -977,7 +980,7 @@ export default function DashboardPage() {
                               </span>
                             </div>
                             <h4 className="text-base font-bold text-slate-900 mt-1">
-                              {need ? need.item : 'Relief Supply Distribution'}
+                              {need?.item || assignment.summary_en || assignment.help_needed || 'Relief Supply Distribution'}
                             </h4>
                           </div>
 
@@ -988,19 +991,19 @@ export default function DashboardPage() {
                                 : 'bg-amber-100 text-amber-900 border-amber-300'
                             }`}
                           >
-                            {isAccepted ? 'Assignment in progress' : 'Awaiting acceptance'}
+                            {isAccepted ? 'Assignment in progress' : 'Assigned'}
                           </span>
                         </div>
 
                         {/* Description & Location */}
                         <p className="text-sm font-medium text-slate-800 leading-relaxed">
-                          {need ? need.description : 'Distress report'}
+                          {need?.description || assignment.description || 'Distress report'}
                         </p>
 
                         <div className="text-sm text-slate-700 flex items-center gap-2">
                           <MapPin className="w-4 h-4 text-teal-700 flex-shrink-0" />
                           <span className="font-bold text-slate-900">Location:</span>{' '}
-                          <span>{need ? need.location_text : 'Assigned Sector'}</span>
+                          <span>{need?.location_text || assignment.location_text || 'Assigned Sector'}</span>
                         </div>
 
                         {/* Matched Entities */}
@@ -1026,28 +1029,7 @@ export default function DashboardPage() {
                         </div>
 
                         {/* Large, Tactile Buttons (>= 48px Height) */}
-                        <div className={`grid grid-cols-1 ${isMock ? 'sm:grid-cols-2' : ''} gap-2.5 pt-1`}>
-                          {isMock && (!isAccepted ? (
-                            <button
-                              type="button"
-                              disabled={isProcessing}
-                              onClick={() => handleAcceptAssignment(assignment.id)}
-                              className="w-full min-h-[48px] px-4 py-2.5 bg-[#0D9488] hover:bg-[#0F766E] active:bg-teal-900 text-white font-bold text-sm sm:text-base rounded-xl transition shadow flex items-center justify-center gap-2 border border-teal-800 focus:ring-4 focus:ring-teal-200 disabled:opacity-50 cursor-pointer"
-                            >
-                              {isProcessing ? (
-                                <RefreshCw className="w-4 h-4 animate-spin" />
-                              ) : (
-                                <Check className="w-5 h-5 text-teal-200" />
-                              )}
-                              <span>Accept This Assignment</span>
-                            </button>
-                          ) : (
-                            <div className="flex items-center justify-center gap-2 bg-emerald-50 border-2 border-emerald-300 text-emerald-900 text-sm font-bold rounded-xl px-3 py-2 min-h-[48px]">
-                              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                              <span>Accepted by Responder</span>
-                            </div>
-                          ))}
-
+                        <div className="pt-1">
                           <button
                             type="button"
                             disabled={isProcessing}
