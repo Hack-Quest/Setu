@@ -32,6 +32,9 @@ def get_pool():
                 "port": parsed.port or 5432,
                 "database": parsed.path.lstrip('/') if parsed.path else None,
             }
+            # Give up on an unreachable database instead of hanging for minutes
+            conn_params["connect_timeout"] = 10
+
             # Remove None values
             conn_params = {k: v for k, v in conn_params.items() if v is not None}
             
