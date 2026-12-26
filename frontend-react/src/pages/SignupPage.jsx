@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Users, Building2, ArrowLeft, ExternalLink, AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
+import { Users, Building2, ExternalLink, AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
 import ApiService from '../services/api';
 import SetuLogo from '../components/SetuLogo';
+import SetuNavbar from '../components/SetuNavbar';
 
 const GOOGLE_FORMS = {
   volunteer: 'https://docs.google.com/forms/d/e/1FAIpQLSclY6jrgE1n3PmEiBQuTwO8o5Ew9QuOrN3_zyTnDLEUbpladw/viewform',
@@ -92,23 +93,8 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F9FC] text-[#17324F] flex flex-col">
-      <header className="bg-white border-b border-[#E1E8F0]">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-3">
-          <Link to="/" aria-label="SETU Home" className="shrink-0">
-            <SetuLogo variant="light" iconSize={36} />
-          </Link>
-          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-            <Link to="/login" className="text-xs sm:text-sm font-bold text-[#16877F] hover:underline whitespace-nowrap">
-              Sign In
-            </Link>
-            <Link to="/" className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#526277] hover:text-[#17324F] whitespace-nowrap">
-              <ArrowLeft className="w-4 h-4 shrink-0" />
-              <span>Home</span>
-            </Link>
-          </div>
-        </div>
-      </header>
+    <div className="min-h-screen bg-[#F4F7FB] text-[#17324F] flex flex-col">
+      <SetuNavbar activePage="signup" />
 
       <main className="flex-1 flex items-center justify-center px-4 py-8 sm:py-10">
         <div className="w-full max-w-lg bg-white rounded-2xl border border-[#E1E8F0] shadow-sm p-5 sm:p-7 space-y-6">
@@ -253,6 +239,20 @@ export default function SignupPage() {
           )}
         </div>
       </main>
+
+      <footer className="bg-[#17324F] border-t border-slate-800 py-6 text-xs text-slate-300 mt-auto">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <SetuLogo variant="dark" iconSize={24} showTagline={false} />
+            <span>SETU Disaster Response System • Built with Bharat 4.0</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-4 font-semibold text-teal-300">
+            <Link to="/login" className="hover:underline hover:text-white">Sign In</Link>
+            <Link to="/privacy" className="hover:underline hover:text-white">Privacy Policy</Link>
+            <Link to="/" className="hover:underline hover:text-white">Public Homepage</Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

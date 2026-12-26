@@ -4,6 +4,7 @@ import LandingPage from './pages/LandingPage';
 import DashboardPage from './pages/DashboardPage';
 import NgoDashboardPage from './pages/NgoDashboardPage';
 import VolunteerDashboardPage from './pages/VolunteerDashboardPage';
+import VolunteerProfilePage from './pages/VolunteerProfilePage';
 import LoginPage from './pages/LoginPage';
 import PrivacyPage from './pages/PrivacyPage';
 import AdminPage from './pages/AdminPage';
@@ -37,8 +38,9 @@ export default function App() {
         {/* Dedicated Role-Specific NGO Dashboard */}
         <Route path="/ngo-dashboard" element={<NgoDashboardPage />} />
 
-        {/* Dedicated Role-Specific Volunteer Dashboard */}
+        {/* Dedicated Role-Specific Volunteer Dashboard & Profile */}
         <Route path="/volunteer-dashboard" element={<VolunteerDashboardPage />} />
+        <Route path="/volunteer-profile" element={<VolunteerProfilePage />} />
 
         {/* Operational Coordinator Operations Dashboard */}
         <Route path="/dashboard" element={<DashboardPage />} />

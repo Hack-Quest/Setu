@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import ApiService from '../services/api';
 import SetuLogo from '../components/SetuLogo';
+import SetuNavbar from '../components/SetuNavbar';
 
 export default function NgoDashboardPage() {
   const navigate = useNavigate();
@@ -300,72 +301,27 @@ export default function NgoDashboardPage() {
       )}
 
       {/* ==================================================================== */}
-      {/* 1. TOP HEADER & BRAND LOCKUP                                         */}
+      {/* 1. UNIFIED DARK-NAVY NAVBAR                                          */}
       {/* ==================================================================== */}
-      <header className="bg-white border-b border-[#E1E8F0] sticky top-0 z-40 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
-          {/* Logo & Portal Label */}
-          <div className="flex items-center gap-4">
-            <Link
-              to="/"
-              className="focus:outline-none focus:ring-2 focus:ring-[#16877F] rounded-lg"
-              aria-label="SETU Home"
-            >
-              <SetuLogo variant="light" iconSize={38} />
-            </Link>
-            <div className="hidden sm:block h-6 w-px bg-slate-200" />
-            <div className="hidden sm:flex items-center gap-2">
-              <span className="px-2.5 py-1 bg-teal-50 text-[#16877F] text-xs font-bold uppercase tracking-wider rounded-md border border-teal-200">
-                NGO Workspace
-              </span>
-            </div>
-          </div>
-
-          {/* Center/Right Controls: Signed-in Account & Sign Out */}
-          <div className="flex items-center gap-3">
-            {/* Quick Navigation to Home */}
-            <Link
-              to="/"
-              className="text-xs font-bold text-[#16877F] hover:underline hidden lg:inline"
-            >
-              Public Site
-            </Link>
-
-            <Link
-              to="/dashboard"
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#526277] hover:text-[#17324F] hover:bg-slate-100 rounded-lg transition"
-            >
-              <span>Coordinator Feed</span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 text-[#17324F] hover:bg-slate-50 transition whitespace-nowrap shrink-0"
-            >
-              Sign Out
-            </button>
-          </div>
-        </div>
-      </header>
+      <SetuNavbar activePage="ngo" />
 
       {/* ==================================================================== */}
-      {/* 2. DEMO / SIMULATION BANNER & BACKEND HONESTY NOTICE                  */}
+      {/* 2. COMPACT NGO WORKSPACE TOOLBAR                                     */}
       {/* ==================================================================== */}
-      <div className="bg-[#17324F] text-slate-200 border-b border-slate-700 py-2.5 px-4 text-xs sm:text-sm">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+      <div className="bg-[#17324F] text-white border-b border-slate-800 py-2 px-4 sm:px-6 text-xs">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-2">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-2">
-            <span className="px-2 py-0.5 rounded bg-teal-800 text-teal-200 font-bold uppercase text-[10px] tracking-wider shrink-0 whitespace-nowrap">
-              Backend-Driven Matching
+            <span className="px-2 py-0.5 rounded bg-teal-900/90 text-teal-200 border border-teal-700 font-bold uppercase text-[10px] tracking-wider shrink-0 whitespace-nowrap">
+              NGO Workspace
             </span>
             <span className="text-slate-300">
-              The SETU backend matching engine determines needs allocation and dispatches. The frontend executes verified inventory and dispatch updates.
+              The SETU backend matching engine determines needs allocation and dispatches.
             </span>
           </div>
           {systemMode === 'mock' && (
             <span className="text-amber-300 font-medium shrink-0 flex items-center gap-1">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Operating with verified sample data for hackathon evaluation</span>
+              <span>Demo sample data</span>
             </span>
           )}
         </div>
@@ -534,93 +490,103 @@ export default function NgoDashboardPage() {
         {/* SECTION A: OPERATIONAL OVERVIEW METRIC CARDS                       */}
         {/* ================================================================== */}
         {(activeTab === 'overview' || activeTab === 'inventory') && (
-          <section aria-labelledby="overview-heading" className="space-y-4">
-            <h2 id="overview-heading" className="text-lg font-bold text-[#17324F] flex items-center gap-2">
-              <Layers className="w-5 h-5 text-[#16877F]" />
-              <span>Operational Depot Status</span>
-            </h2>
+          <section
+            aria-labelledby="overview-heading"
+            className="relative rounded-2xl border border-[#D5E0EB] shadow-sm overflow-hidden p-4 sm:p-5"
+          >
+            <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none z-0" aria-hidden="true">
+              <img
+                src="https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?q=80&w=1600&auto=format&fit=crop"
+                alt=""
+                className="w-full h-full object-cover object-center blur-[2px] scale-105"
+                loading="lazy"
+              />
+              <div className="absolute inset-0 bg-white/[0.88] sm:bg-white/85" />
+            </div>
+            <div className="relative z-10 space-y-3.5">
+              <h2 id="overview-heading" className="text-lg sm:text-xl font-bold text-[#17324F] flex items-center gap-2">
+                <Layers className="w-5 h-5 text-[#16877F]" />
+                <span>Operational Depot Status</span>
+              </h2>
 
-            <div className={`grid grid-cols-1 sm:grid-cols-2 ${isMock ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`}>
-              {/* Card 1: Available Inventory (mock only — not on backend) */}
-              {isMock && (
-                <div
-                  onClick={() => setActiveTab('inventory')}
-                  className="bg-white p-5 rounded-2xl border border-[#E1E8F0] shadow-xs hover:border-teal-300 cursor-pointer transition space-y-2"
-                >
-                  <div className="flex items-center justify-between text-[#526277]">
-                    <span className="text-xs font-bold uppercase tracking-wider">Available Stock</span>
-                    <div className="w-8 h-8 rounded-lg bg-teal-50 text-[#16877F] flex items-center justify-center">
-                      <Package className="w-4 h-4" />
+              <div className={`grid grid-cols-1 sm:grid-cols-2 ${isMock ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`}>
+                {isMock && (
+                  <div
+                    onClick={() => setActiveTab('inventory')}
+                    className="bg-[#E8F7F3] p-4 rounded-xl border border-[#8DD9CA] border-t-4 border-t-[#138A78] shadow-sm cursor-pointer transition flex flex-col justify-between"
+                  >
+                    <div className="flex items-center justify-between text-slate-600">
+                      <span className="text-xs font-semibold uppercase tracking-wider">Available Stock</span>
+                      <div className="w-8 h-8 rounded-lg bg-[#CDEEE5] text-[#138A78] flex items-center justify-center">
+                        <Package className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <div className="flex items-baseline gap-2 mt-2.5">
+                      <span className="text-3xl font-bold text-[#17324F]">{totalAvailableStock}</span>
+                      <span className="text-xs text-slate-600 font-medium">units on shelf</span>
+                    </div>
+                    <div className="text-xs text-slate-600 flex items-center justify-between pt-2.5 mt-2.5 border-t border-[#8DD9CA]/50">
+                      <span>Reserved:</span>
+                      <strong className="text-slate-800">{totalReservedStock} units</strong>
                     </div>
                   </div>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-3xl font-black text-[#17324F]">{totalAvailableStock}</span>
-                    <span className="text-xs text-slate-500 font-semibold">units on shelf</span>
-                  </div>
-                  <div className="text-xs text-slate-500 flex items-center gap-1 pt-1 border-t border-slate-100">
-                    <span>Reserved for dispatch:</span>
-                    <strong className="text-slate-800">{totalReservedStock} units</strong>
-                  </div>
-                </div>
-              )}
+                )}
 
-              {/* Card 2: Incoming Matched Requests */}
-              <div
-                onClick={() => setActiveTab('needs')}
-                className="bg-white p-5 rounded-2xl border border-[#E1E8F0] shadow-xs hover:border-blue-300 cursor-pointer transition space-y-2"
-              >
-                <div className="flex items-center justify-between text-[#526277]">
-                  <span className="text-xs font-bold uppercase tracking-wider">Matched Requests</span>
-                  <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
-                    <FileText className="w-4 h-4" />
+                <div
+                  onClick={() => setActiveTab('needs')}
+                  className="bg-[#EAF2FF] p-4 rounded-xl border border-[#AFCBFF] border-t-4 border-t-[#2563EB] shadow-sm cursor-pointer transition flex flex-col justify-between"
+                >
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span className="text-xs font-semibold uppercase tracking-wider">Matched Requests</span>
+                    <div className="w-8 h-8 rounded-lg bg-[#D4E4FC] text-[#2563EB] flex items-center justify-center">
+                      <FileText className="w-4 h-4" />
+                    </div>
+                  </div>
+                  <div className="flex items-baseline gap-2 mt-2.5">
+                    <span className="text-3xl font-bold text-[#17324F]">{matchedNeeds.length}</span>
+                    <span className="text-xs text-slate-600 font-medium">routed by backend</span>
+                  </div>
+                  <div className="text-xs text-slate-600 pt-2.5 mt-2.5 border-t border-[#AFCBFF]/50">
+                    Verified distress assignments
                   </div>
                 </div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-black text-[#17324F]">{matchedNeeds.length}</span>
-                  <span className="text-xs text-slate-500 font-semibold">needs routed by backend</span>
-                </div>
-                <div className="text-xs text-slate-500 flex items-center gap-1 pt-1 border-t border-slate-100">
-                  <span>Pending readiness check</span>
-                </div>
-              </div>
 
-              {/* Card 3: Active Dispatches */}
-              <div
-                onClick={() => setActiveTab('dispatches')}
-                className="bg-white p-5 rounded-2xl border border-[#E1E8F0] shadow-xs hover:border-amber-300 cursor-pointer transition space-y-2"
-              >
-                <div className="flex items-center justify-between text-[#526277]">
-                  <span className="text-xs font-bold uppercase tracking-wider">Active Dispatches</span>
-                  <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
-                    <Truck className="w-4 h-4" />
+                <div
+                  onClick={() => setActiveTab('dispatches')}
+                  className="bg-[#FFF6E5] p-4 rounded-xl border border-[#F6D28A] border-t-4 border-t-[#D97706] shadow-sm cursor-pointer transition flex flex-col justify-between"
+                >
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span className="text-xs font-semibold uppercase tracking-wider">Active Dispatches</span>
+                    <div className="w-8 h-8 rounded-lg bg-[#FFE7B8] text-[#D97706] flex items-center justify-center">
+                      <Truck className="w-4 h-4" />
+                    </div>
+                  </div>
+                  <div className="flex items-baseline gap-2 mt-2.5">
+                    <span className="text-3xl font-bold text-[#17324F]">{activeDispatches.length}</span>
+                    <span className="text-xs text-slate-600 font-medium">active missions</span>
+                  </div>
+                  <div className="text-xs text-slate-600 pt-2.5 mt-2.5 border-t border-[#F6D28A]/50">
+                    Assigned to field responders
                   </div>
                 </div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-black text-[#17324F]">{activeDispatches.length}</span>
-                  <span className="text-xs text-slate-500 font-semibold">in transit / en route</span>
-                </div>
-                <div className="text-xs text-slate-500 flex items-center gap-1 pt-1 border-t border-slate-100">
-                  <span>Assigned to field responders</span>
-                </div>
-              </div>
 
-              {/* Card 4: Completed Deliveries */}
-              <div
-                onClick={() => setActiveTab('dispatches')}
-                className="bg-white p-5 rounded-2xl border border-[#E1E8F0] shadow-xs hover:border-emerald-300 cursor-pointer transition space-y-2"
-              >
-                <div className="flex items-center justify-between text-[#526277]">
-                  <span className="text-xs font-bold uppercase tracking-wider">Fulfilled Deliveries</span>
-                  <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                    <CheckCircle2 className="w-4 h-4" />
+                <div
+                  onClick={() => setActiveTab('dispatches')}
+                  className="bg-[#EAF8F0] p-4 rounded-xl border border-[#A7DFC2] border-t-4 border-t-[#07805A] shadow-sm cursor-pointer transition flex flex-col justify-between"
+                >
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span className="text-xs font-semibold uppercase tracking-wider">Fulfilled Deliveries</span>
+                    <div className="w-8 h-8 rounded-lg bg-[#CEF2DE] text-[#07805A] flex items-center justify-center">
+                      <CheckCircle2 className="w-4 h-4" />
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-black text-[#17324F]">{completedDispatches.length}</span>
-                  <span className="text-xs text-slate-500 font-semibold">verified on site</span>
-                </div>
-                <div className="text-xs text-slate-500 flex items-center gap-1 pt-1 border-t border-slate-100">
-                  <span>All signatures recorded</span>
+                  <div className="flex items-baseline gap-2 mt-2.5">
+                    <span className="text-3xl font-bold text-[#17324F]">{completedDispatches.length}</span>
+                    <span className="text-xs text-slate-600 font-medium">verified on site</span>
+                  </div>
+                  <div className="text-xs text-[#07805A] font-semibold pt-2.5 mt-2.5 border-t border-[#A7DFC2]/50">
+                    Confirmed handovers
+                  </div>
                 </div>
               </div>
             </div>
@@ -1231,16 +1197,17 @@ export default function NgoDashboardPage() {
       {/* ==================================================================== */}
       {/* 6. FOOTER                                                            */}
       {/* ==================================================================== */}
-      <footer className="bg-white border-t border-[#E1E8F0] py-6 text-xs text-slate-500 mt-auto">
+      <footer className="bg-[#17324F] border-t border-slate-800 py-6 text-xs text-slate-300 mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <SetuLogo variant="light" iconSize={28} showTagline={false} />
+            <SetuLogo variant="dark" iconSize={24} showTagline={false} />
             <span>SETU NGO Resource &amp; Dispatch Console • Built with Bharat 4.0</span>
           </div>
-          <div className="flex items-center gap-4 font-semibold text-[#16877F]">
-            <Link to="/volunteer-dashboard" className="hover:underline">Volunteer Dashboard</Link>
-            <Link to="/dashboard" className="hover:underline">Coordinator Operations</Link>
-            <Link to="/" className="hover:underline">Public Homepage</Link>
+          <div className="flex flex-wrap items-center justify-center gap-4 font-semibold text-teal-300">
+            <Link to="/volunteer-dashboard" className="hover:underline hover:text-white">Volunteer Hub</Link>
+            <Link to="/dashboard" className="hover:underline hover:text-white">Coordinator Panel</Link>
+            <Link to="/privacy" className="hover:underline hover:text-white">Privacy Policy</Link>
+            <Link to="/" className="hover:underline hover:text-white">Public Homepage</Link>
           </div>
         </div>
       </footer>
