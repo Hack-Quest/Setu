@@ -3,14 +3,11 @@ import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
-def send_otp_email(to_email: str, otp: str) -> bool:
-    """Send an OTP email using Gmail SMTP."""
-    sender_email = os.getenv("GMAIL_SENDER")
-    app_password = os.getenv("GMAIL_APP_PASSWORD")
+import requests
 
-    if not sender_email or not app_password:
-        print("⚠️ Email credentials not configured. Skipping email send.")
-        return False
+
+def send_otp_email(to_email: str, otp: str) -> bool:
+    """Report delivery acceptance to the login route so it can release failed codes."""
 
     subject = "Your Setu Login OTP"
     body = f"""
@@ -28,6 +25,30 @@ def send_otp_email(to_email: str, otp: str) -> bool:
     </html>
     """
 
+    render = os.getenv("RENDER", "").lower() == "true"
+    provider = os.getenv("OTP_EMAIL_PROVIDER", "").strip().lower()
+    if render or provider == "brevo" or (not provider and os.getenv("BREVO_API_KEY")):
+        key = os.getenv("BREVO_API_KEY")
+        sender = os.getenv("BREVO_SENDER_EMAIL")
+        if not key or not sender:
+            return False
+        try:
+            response = requests.post(
+                "https://api.brevo.com/v3/smtp/email",
+                headers={"api-key": key},
+                json={"sender": {"name": "SETU", "email": sender},
+                      "to": [{"email": to_email}], "subject": subject, "htmlContent": body},
+                timeout=(3, 10), allow_redirects=False,
+            )
+            return response.status_code == 201
+        except requests.RequestException:
+            return False
+
+    sender_email = os.getenv("GMAIL_SENDER")
+    app_password = os.getenv("GMAIL_APP_PASSWORD")
+    if provider not in ("", "smtp") or not sender_email or not app_password:
+        return False
+
     msg = MIMEMultipart()
     msg['From'] = f"Setu Platform <{sender_email}>"
     msg['To'] = to_email
@@ -36,13 +57,10 @@ def send_otp_email(to_email: str, otp: str) -> bool:
 
     try:
         # Connect to Gmail SMTP server
-        server = smtplib.SMTP('smtp.gmail.com', 587, timeout=15)
-        server.starttls()
-        server.login(sender_email, app_password)
-        server.send_message(msg)
-        server.quit()
-        print(f"📧 OTP email sent to {to_email}")
+        with smtplib.SMTP('smtp.gmail.com', 587, timeout=15) as server:
+            server.starttls()
+            server.login(sender_email, app_password)
+            server.send_message(msg)
         return True
-    except Exception as e:
-        print(f"❌ Failed to send OTP email: {e}")
+    except (OSError, ValueError):
         return False
