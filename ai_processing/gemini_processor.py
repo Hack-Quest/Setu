@@ -5,21 +5,44 @@ from typing import Any, Dict
 import requests
 from dotenv import load_dotenv
 from google import genai
+from google.genai import types
 from ai_processing.prompts import build_prompt, VALID_CATEGORIES, VALID_SEVERITIES
 
 # Load from shared config folder
 load_dotenv(dotenv_path="config/.env")
 
-# For the new google-genai SDK
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+DEFAULT_MODEL = "gemini-3.1-flash-lite"
+
+
+def _make_client():
+    key = os.getenv("GEMINI_API_KEY")
+    if not key:
+        return None
+    try:
+        timeout = int(os.getenv("GEMINI_TIMEOUT_MS", "10000"))
+    except ValueError:
+        timeout = 10000
+    if not 1 <= timeout <= 60000:
+        timeout = 10000
+    return genai.Client(
+        api_key=key,
+        http_options=types.HttpOptions(
+            timeout=timeout,
+            retry_options=types.HttpRetryOptions(attempts=1),
+        ),
+    )
+
+
+client = _make_client()
 
 # Create a mockable _gemini_model helper that the test suite patches.
 # In production, this delegates to client.models.
 class GeminiModelWrapper:
     def generate_content(self, contents, **kwargs):
-        # gemini-2.0-flash is a supported model name.
+        if client is None:
+            raise RuntimeError("Gemini is not configured")
         return client.models.generate_content(
-            model="gemini-2.0-flash",
+            model=os.getenv("GEMINI_MODEL", "").strip() or DEFAULT_MODEL,
             contents=contents,
             **kwargs
         )
@@ -165,11 +188,11 @@ def process_need_text(description: str) -> Dict[str, Any]:
         return _parse_and_validate(raw_text)
 
     except Exception as gemini_error:
-        print(f"[Gemini] Failed: {gemini_error}. Switching to Groq fallback.")
+        print(f"[Gemini] {type(gemini_error).__name__}. Switching to Groq fallback.")
 
     try:
         return _call_groq(prompt)
     except Exception as groq_error:
-        print(f"[Groq] Failed: {groq_error}. Returning safe defaults.")
+        print(f"[Groq] {type(groq_error).__name__}. Returning safe defaults.")
 
     return _SAFE_DEFAULT_RESULT.copy()
