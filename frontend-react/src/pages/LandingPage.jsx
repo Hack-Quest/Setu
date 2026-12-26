@@ -320,6 +320,20 @@ export default function LandingPage() {
               >
                 Contact
               </a>
+              <Link
+                to="/map"
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-2.5 px-3 rounded-lg hover:bg-slate-100 transition"
+              >
+                Map
+              </Link>
+              <Link
+                to="/signup"
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-2.5 px-3 rounded-lg hover:bg-slate-100 transition"
+              >
+                Sign Up
+              </Link>
             </nav>
 
             <div className="pt-3 border-t border-[#E1E8F0] flex flex-col gap-2.5">
@@ -658,7 +672,7 @@ export default function LandingPage() {
                 Track Response to Resolution
               </h3>
               <p className="text-sm text-[#526277] leading-relaxed">
-                Responders accept assignments, confirm delivery on location, and mark tasks as resolved, keeping the entire team accountable.
+                Responders receive assignments, confirm delivery on location, and mark tasks as resolved, keeping the entire team accountable.
               </p>
             </div>
 
@@ -1148,9 +1162,9 @@ export default function LandingPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-title"
-          className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-fade-in"
+          className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 animate-fade-in"
         >
-          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden transform transition-all">
+          <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden transform transition-all">
             
             {/* Modal Header */}
             <div className="bg-[#17324F] px-6 py-5 text-white flex items-center justify-between">
@@ -1269,9 +1283,20 @@ export default function LandingPage() {
                 /* FORM INPUT STATE */
                 <form onSubmit={handleQuickReportSubmit} className="space-y-4">
                   {reportError && (
-                    <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm flex items-start gap-2">
-                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                      <span>{reportError}</span>
+                    <div role="alert" className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm space-y-2">
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>{reportError}</span>
+                      </div>
+                      <a
+                        href={GOOGLE_FORMS.need}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 font-bold text-red-900 underline hover:text-red-700"
+                      >
+                        <span>Submit your report via the Google Form instead</span>
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      </a>
                     </div>
                   )}
 
@@ -1394,7 +1419,7 @@ export default function LandingPage() {
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                       Urgency Level
                     </label>
-                    <div className="grid grid-cols-4 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {[
                         { id: 'critical', label: 'Critical', bg: 'hover:bg-red-50 text-red-700 border-red-300', active: 'bg-red-700 text-white border-red-700' },
                         { id: 'high', label: 'High', bg: 'hover:bg-amber-50 text-amber-700 border-amber-300', active: 'bg-amber-600 text-white border-amber-600' },

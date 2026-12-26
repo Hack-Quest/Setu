@@ -341,7 +341,7 @@ export default function NgoDashboardPage() {
             <button
               type="button"
               onClick={handleSignOut}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 text-[#17324F] hover:bg-slate-50 transition"
+              className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 text-[#17324F] hover:bg-slate-50 transition whitespace-nowrap shrink-0"
             >
               Sign Out
             </button>
@@ -354,8 +354,8 @@ export default function NgoDashboardPage() {
       {/* ==================================================================== */}
       <div className="bg-[#17324F] text-slate-200 border-b border-slate-700 py-2.5 px-4 text-xs sm:text-sm">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded bg-teal-800 text-teal-200 font-bold uppercase text-[10px] tracking-wider shrink-0">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-2">
+            <span className="px-2 py-0.5 rounded bg-teal-800 text-teal-200 font-bold uppercase text-[10px] tracking-wider shrink-0 whitespace-nowrap">
               Backend-Driven Matching
             </span>
             <span className="text-slate-300">

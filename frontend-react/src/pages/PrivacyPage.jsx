@@ -7,22 +7,22 @@ export default function PrivacyPage() {
   return (
     <div className="min-h-screen bg-[#F7F9FC] text-[#17324F] flex flex-col">
       <header className="bg-white border-b border-[#E1E8F0]">
-        <div className="max-w-4xl mx-auto px-6 h-20 flex items-center justify-between gap-4">
-          <Link to="/" aria-label="SETU Home" className="focus:outline-none focus:ring-2 focus:ring-[#16877F] rounded-lg">
-            <SetuLogo variant="light" iconSize={38} />
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-3">
+          <Link to="/" aria-label="SETU Home" className="shrink-0 focus:outline-none focus:ring-2 focus:ring-[#16877F] rounded-lg">
+            <SetuLogo variant="light" iconSize={36} />
           </Link>
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-sm font-bold text-[#526277] hover:text-[#17324F] transition"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#526277] hover:text-[#17324F] transition whitespace-nowrap shrink-0"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4 shrink-0" />
             <span>Back to Home</span>
           </Link>
         </div>
       </header>
 
-      <main className="flex-1 max-w-3xl mx-auto w-full px-6 py-12 space-y-6">
-        <div className="bg-white rounded-2xl border border-[#E1E8F0] shadow-xs p-8 space-y-6 leading-relaxed">
+      <main className="flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-8 sm:py-12 space-y-6">
+        <div className="bg-white rounded-2xl border border-[#E1E8F0] shadow-xs p-5 sm:p-8 space-y-6 leading-relaxed">
           <div>
             <h1 className="text-3xl font-extrabold text-[#17324F] tracking-tight">Privacy Policy</h1>
             <p className="text-sm font-bold text-[#526277] mt-1">

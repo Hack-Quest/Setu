@@ -38,12 +38,16 @@ export default function SignupPage() {
     e.preventDefault();
     setError(null);
     setSuccess(null);
+    const skills = volForm.skills
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (skills.length === 0) {
+      setError('Please enter at least one skill (comma-separated).');
+      return;
+    }
     setIsSubmitting(true);
     try {
-      const skills = volForm.skills
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
       const res = await ApiService.registerVolunteer({
         email: volForm.email.trim().toLowerCase(),
         password: volForm.password,
@@ -90,24 +94,24 @@ export default function SignupPage() {
   return (
     <div className="min-h-screen bg-[#F7F9FC] text-[#17324F] flex flex-col">
       <header className="bg-white border-b border-[#E1E8F0]">
-        <div className="max-w-5xl mx-auto px-6 h-20 flex items-center justify-between gap-4">
-          <Link to="/" aria-label="SETU Home">
-            <SetuLogo variant="light" iconSize={38} />
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-3">
+          <Link to="/" aria-label="SETU Home" className="shrink-0">
+            <SetuLogo variant="light" iconSize={36} />
           </Link>
-          <div className="flex items-center gap-4">
-            <Link to="/login" className="text-sm font-bold text-[#16877F] hover:underline">
+          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+            <Link to="/login" className="text-xs sm:text-sm font-bold text-[#16877F] hover:underline whitespace-nowrap">
               Sign In
             </Link>
-            <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-bold text-[#526277] hover:text-[#17324F]">
-              <ArrowLeft className="w-4 h-4" />
+            <Link to="/" className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#526277] hover:text-[#17324F] whitespace-nowrap">
+              <ArrowLeft className="w-4 h-4 shrink-0" />
               <span>Home</span>
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-4 py-10">
-        <div className="w-full max-w-lg bg-white rounded-2xl border border-[#E1E8F0] shadow-sm p-7 space-y-6">
+      <main className="flex-1 flex items-center justify-center px-4 py-8 sm:py-10">
+        <div className="w-full max-w-lg bg-white rounded-2xl border border-[#E1E8F0] shadow-sm p-5 sm:p-7 space-y-6">
           <div className="text-center space-y-1">
             <h1 className="text-2xl font-extrabold tracking-tight">Join SETU</h1>
             <p className="text-sm text-[#526277]">

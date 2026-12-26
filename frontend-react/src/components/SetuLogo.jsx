@@ -109,7 +109,7 @@ export default function SetuLogo({
         </span>
         {showTagline && (
           <span
-            className={`text-xs sm:text-xs font-semibold leading-tight tracking-normal truncate mt-0.5 ${
+            className={`hidden sm:block text-xs font-semibold leading-tight tracking-normal truncate mt-0.5 ${
               isDark ? 'text-slate-300' : 'text-[#526277]'
             }`}
           >
