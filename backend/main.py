@@ -73,13 +73,9 @@ async def websocket_endpoint(websocket: WebSocket):
         manager.disconnect(websocket)
 
 # 🏠 Health Checks
-from fastapi.responses import FileResponse
-
 @app.get("/")
-def home(request: Request):
-    if "text/html" in request.headers.get("accept", ""):
-        if os.path.exists("frontendnew/landing.html"):
-            return FileResponse("frontendnew/landing.html")
+def home():
+    # Browsers get the React app instead (see backend/frontend.py)
     return {"message": "Setu Backend Active", "env": "Cloud Run"}
 
 @app.get("/health")
@@ -94,21 +90,6 @@ def health():
         return JSONResponse(status_code=503, content={"status": "error", "database": "unavailable"})
     return {"status": "ok", "database": "connected"}
 
-
-@app.get("/config/public")
-def public_config():
-    google_maps_api_key = (
-        os.getenv("GOOGLE_MAPS_KEY", "").strip()
-        or os.getenv("GOOGLE_MAPS_API_KEY", "").strip()
-    )
-
-    if not google_maps_api_key:
-        return JSONResponse(
-            status_code=503,
-            content={"error": "Google Maps API key is not configured"}
-        )
-
-    return {"google_maps_api_key": google_maps_api_key}
 
 # ── Google Forms ──────────────────────────────────────────────────────────
 # Only our Apps Scripts may post here (X-Forms-Secret). Each form response has

@@ -1,7 +1,6 @@
-"""Serves the web pages from the same address as the API.
+"""Serves the React app from the same address as the API.
 
-The React app is used when it has been built (frontend-react/dist). Without a
-build, the old pages in frontendnew/ are served, so plain `uvicorn` still works.
+It must be built first (frontend-react/dist). Without a build only the API runs.
 """
 import os
 from pathlib import Path
@@ -32,13 +31,14 @@ class ReactApp(StaticFiles):
             return await super().get_response("index.html", scope)
 
 
-def mount_frontend(app: FastAPI, react_dir: str = None, old_dir: str = "frontendnew"):
+def mount_frontend(app: FastAPI, react_dir: str = None):
     """Call this after all API routes are added: the mount catches everything else."""
     react = Path(react_dir or os.getenv("REACT_DIST", "frontend-react/dist"))
     index = react / "index.html"
 
     if not index.is_file():
-        app.mount("/", StaticFiles(directory=old_dir, html=True), name="static")
+        print(f"WARNING: no web pages, {index} is missing. Build the React app "
+              "(see LOCAL_SETUP.md).", flush=True)
         return
 
     @app.middleware("http")

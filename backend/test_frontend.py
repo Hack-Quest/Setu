@@ -49,12 +49,15 @@ def test_missing_data_and_files_stay_404(tmp_path):
     assert client.get("/assets/app.js", headers=DATA).text == "console.log(1)"
 
 
-def test_old_pages_are_served_without_a_build(tmp_path):
-    old = tmp_path / "old"
-    old.mkdir()
-    (old / "ngo.html").write_text("old page")
-
+def test_api_still_runs_without_a_build(tmp_path):
     app = FastAPI()
-    mount_frontend(app, react_dir=str(tmp_path / "missing"), old_dir=str(old))
 
-    assert TestClient(app).get("/ngo.html").text == "old page"
+    @app.get("/health")
+    def health():
+        return {"status": "ok"}
+
+    mount_frontend(app, react_dir=str(tmp_path / "missing"))
+    client = TestClient(app)
+
+    assert client.get("/health").status_code == 200
+    assert client.get("/login", headers=PAGE).status_code == 404

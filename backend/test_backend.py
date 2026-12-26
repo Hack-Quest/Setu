@@ -273,21 +273,8 @@ class TestBasicRoutes:
         assert resp.json()["status"] == "ok"
         assert "database" in resp.json()
 
-    def test_get_config_public_with_key(self, client):
-        with patch.dict(os.environ, {"GOOGLE_MAPS_KEY": "FAKE_MAP_KEY_123"}):
-            resp = client.get("/config/public")
-        assert resp.status_code == 200
-        assert "google_maps_api_key" in resp.json()
-
-    def test_get_config_public_missing_key_returns_503(self, client):
-        with patch.dict(os.environ, {"GOOGLE_MAPS_KEY": "", "GOOGLE_MAPS_API_KEY": ""}):
-            resp = client.get("/config/public")
-        assert resp.status_code == 503
-        assert "error" in resp.json()
-
     def test_root_returns_message(self, client):
         resp = client.get("/", headers={"Accept": "application/json"})
-        # Either JSON or HTML depending on file existence — check no crash
         assert resp.status_code == 200
 
 
