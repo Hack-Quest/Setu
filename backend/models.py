@@ -36,11 +36,21 @@ class VolunteerInput(BaseModel):
     lat: float = 0.0
     lng: float = 0.0
     email: str
-    password: str
+    password: Optional[str] = None
     # --- Tiered volunteer fields (set only by authenticated NGOs) ---
     ngo_id: Optional[str] = None
     credential_tags: List[str] = []
     availability: str = "yes"
+
+    @model_validator(mode="after")
+    def validate_registration(self):
+        if self.password is None:
+            self.email = self.email.strip().lower()
+            if not re.fullmatch(r"[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+", self.email):
+                raise ValueError("A valid email is required for OTP login")
+        elif not self.password.strip():
+            raise ValueError("Password cannot be blank")
+        return self
 
 
 class VolunteerRegisterInput(BaseModel):

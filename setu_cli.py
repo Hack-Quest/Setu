@@ -233,15 +233,42 @@ def bulk_upload_volunteers():
     section("BULK VOLUNTEER UPLOAD")
 
     file_path = input("CSV file path: ")
-    ngo_id = input("NGO ID: ")
+    base_url = BASE_URL.rstrip("/")
 
     try:
-        with open(file_path, newline='', encoding='utf-8') as f:
+        with open(file_path, newline='', encoding='utf-8-sig') as f:
             reader = csv.DictReader(f)
+            if not {"email", "Email"}.intersection(reader.fieldnames or []):
+                print(red("CSV must include an email column for OTP login."))
+                return
+
+            # Keep the NGO session local to this upload.
+            ngo_email = input("Registered NGO email: ").strip().lower()
+            sent = requests.post(
+                f"{base_url}/auth/send-otp", json={"email": ngo_email}, timeout=REQUEST_TIMEOUT
+            )
+            if not handle_response(sent):
+                return
+            code = getpass("Code sent to the NGO email: ").strip()
+            verified = requests.post(
+                f"{base_url}/auth/verify-otp",
+                json={"email": ngo_email, "otp": code},
+                timeout=REQUEST_TIMEOUT,
+            )
+            session = handle_response(verified)
+            if not session or session.get("role") != "ngo" or not session.get("token"):
+                print(red("Bulk upload requires an NGO account."))
+                return
+            headers = {"Authorization": f"Bearer {session['token']}"}
 
             success = failed = 0
 
             for row in reader:
+                email = (row.get("email") or row.get("Email") or "").strip().lower()
+                if not email:
+                    failed += 1
+                    print(red(f"  Row {reader.line_num}: missing email for OTP login."))
+                    continue
                 # Skills may be a comma-separated string in CSV
                 raw_skills = row.get("skills") or row.get("Skills") or ""
                 skills_list = [s.strip().lower() for s in raw_skills.split(",") if s.strip()]
@@ -251,18 +278,19 @@ def bulk_upload_volunteers():
                     "phone": str(row.get("phone") or row.get("Phone") or "0000000000"),
                     "location": row.get("location") or row.get("Location") or "",
                     "skills": skills_list,
-                    "email": row.get("email") or f"vol_{os.urandom(4).hex()}@setu.internal",
-                    "password": "BulkUpload!1",
-                    "ngo_id": ngo_id
+                    "email": email,
                 }
 
-                res = _post("/volunteer", payload, auth=True)
+                res = requests.post(
+                    f"{base_url}/volunteer", json=payload, headers=headers, timeout=REQUEST_TIMEOUT
+                )
 
-                if res.status_code == 200:
+                if res.status_code == 200 and safe_json(res).get("volunteer_id"):
                     success += 1
                 else:
                     failed += 1
                     print(red(f"  ❌ Failed for {payload['name']}: {res.text}"))
+            print(f"Registered: {success}. Failed: {failed}.")
 
     except Exception as e:
         print(red(f"Error: {e}"))
