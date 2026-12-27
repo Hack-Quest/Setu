@@ -1,7 +1,8 @@
 # Packages the running app needs (also used by the Dockerfile)
 fastapi==0.168.3
 uvicorn==0.58.0
-google-genai==3.12.0
+# Live updates on /ws
+websockets==17.4
 python-dotenv==1.2.4
 requests==2.34.2
 slowapi==0.1.10

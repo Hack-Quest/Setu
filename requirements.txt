@@ -2,3 +2,5 @@
 -r backend/requirements.txt
 pytest==9.2.0
 pytest-asyncio==1.5.0
+# Needed by FastAPI's TestClient
+httpx2==2.18.1
