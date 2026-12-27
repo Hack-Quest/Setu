@@ -31,6 +31,7 @@ def queue(monkeypatch):
     db.row_factory = row_factory
     db.execute("""
         CREATE TABLE needs_reports (
+            reported_category TEXT, pincode TEXT,
             id TEXT PRIMARY KEY, status TEXT, severity TEXT, priority TEXT,
             trust_score INTEGER, reasons TEXT, possible_duplicate BOOLEAN, source TEXT,
             category TEXT DEFAULT 'rescue', description TEXT DEFAULT 'Building collapse',

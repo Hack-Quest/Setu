@@ -24,11 +24,11 @@ def get_coordinates(address: str) -> dict:
                     # print("Geocoded via Google Maps")
                     return {"lat": loc["lat"], "lng": loc["lng"]}
                 else:
-                    print(f"Google Maps found no results for: {address}. Trying OSM...")
+                    print(f"Google Maps found no results for that address. Trying OSM...")
                     break
                     
             except Exception as e:
-                print(f"Google Maps API failed ({e}).")
+                print(f"Google Maps API failed ({type(e).__name__}).")
                 if attempt == 1:
                     print("Falling back to OSM...")
                     break
@@ -60,10 +60,10 @@ def get_coordinates(address: str) -> dict:
                 "lng": float(data[0]["lon"])
             }
         else:
-            print(f"📍 OSM also found no results for: {address}")
+            print(f"📍 OSM also found no results for that address")
             
     except Exception as e:
-        print(f"🚨 OSM Geocoder Error: {e}")
+        print(f"🚨 OSM Geocoder Error: {type(e).__name__}")
 
 
     # If both APIs fail, return None so the database knows it's a bad address

@@ -34,7 +34,7 @@ SKILL_MAP = {
         "cpr", "health", "medic", "healthcare", "emt", "clinical", "triage"
     },
     "rescue": {
-        "rescue", "search and rescue", "search & rescue", "sar", "evacuation",
+        "rescue", "search and rescue", "search & rescue", "sar", "evacuation", "debris",
         "swimming", "lifeguard", "firefighting", "disaster response", "extrication"
     },
     "supplies": {

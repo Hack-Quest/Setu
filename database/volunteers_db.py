@@ -16,66 +16,30 @@ def verify_password(password: str, hash_value: str) -> bool:
         return False
 
 
-def register_volunteer_auth(
-    email: str, password: str, name: str, phone: str, location: str, skills: list
-) -> dict:
-    """Register a new volunteer with email and password authentication"""
-    email = email.lower().strip()
+def _email_taken(cur, email: str, own_id: str = None) -> bool:
+    cur.execute(
+        "SELECT id FROM volunteers WHERE LOWER(email) = %s AND id IS DISTINCT FROM %s",
+        (email, own_id),
+    )
+    return cur.fetchone() is not None
 
-    # Check duplicate email
+
+def register_volunteer_auth(
+    email: str, password: str, name: str, phone: str, location: str, skills: list,
+    availability: str = "yes",
+) -> dict:
+    """Website sign-up: a volunteer who also has a password."""
+    email = email.lower().strip()
     with get_db_cursor(commit=False) as cur:
-        cur.execute("SELECT 1 FROM volunteers_auth WHERE email = %s", (email,))
-        if cur.fetchone():
+        if _email_taken(cur, email):
             return {"error": "Email already registered"}
 
-    password_hash = hash_password(password)
-
-    from database.geocoding import get_coordinates
-    coords = get_coordinates(location)
-    
-    if not coords or coords.get("lat") == 0 or coords.get("lng") == 0:
-        from fastapi import HTTPException
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid or unresolvable location: {location}"
-        )
-
-    skills_normalized = (
-        [s.lower().strip() for s in skills]
-        if isinstance(skills, list)
-        else [skills.lower().strip()]
-    )
-
-    volunteer_id = uuid.uuid4().hex
-    registered_at = datetime.now(timezone.utc)
-
-    # We save in both tables using a transaction (commit=True)
-    with get_db_cursor(commit=True) as cur:
-        cur.execute(
-            """
-            INSERT INTO volunteers_auth (
-                id, email, password_hash, name, phone, location, skills, lat, lng, available, registered_at
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """,
-            (
-                volunteer_id, email, password_hash, name, phone, location,
-                skills_normalized, coords["lat"], coords["lng"], True, registered_at
-            )
-        )
-
-        cur.execute(
-            """
-            INSERT INTO volunteers (
-                id, name, email, phone, skills, lat, lng, available, active_assignments, registered_at, location, source
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'web')
-            """,
-            (
-                volunteer_id, name, email, phone, skills_normalized,
-                coords["lat"], coords["lng"], True, 0, registered_at, location
-            )
-        )
-
-    print(f"[OK] Volunteer registered with ID: {volunteer_id}")
+    volunteer_id = save_volunteer({
+        "email": email, "password_hash": hash_password(password), "name": name,
+        "phone": phone, "location": location,
+        "skills": skills if isinstance(skills, list) else [skills],
+        "availability": availability, "source": "web",
+    })
     return {"success": True, "volunteer_id": volunteer_id}
 
 
@@ -83,13 +47,11 @@ def login_volunteer(email: str, password: str) -> dict:
     """Login volunteer with email and password"""
     email = email.lower().strip()
     with get_db_cursor(commit=False) as cur:
-        cur.execute("SELECT * FROM volunteers_auth WHERE email = %s", (email,))
+        cur.execute("SELECT * FROM volunteers WHERE LOWER(email) = %s", (email,))
         row = cur.fetchone()
 
-    if not row:
-        return {"error": "Invalid email or password"}
-
-    if not verify_password(password, row.get("password_hash", "")):
+    # Form sign-ups have no password; they sign in with an email code
+    if not row or not verify_password(password, row.get("password_hash") or ""):
         return {"error": "Invalid email or password"}
 
     return {
@@ -98,6 +60,14 @@ def login_volunteer(email: str, password: str) -> dict:
         "name": row.get("name"),
         "email": row.get("email"),
     }
+
+
+def normalize_availability(value) -> str:
+    """'Yes', 'No' or 'Will be available in a few hours' -> yes, no, few_hours."""
+    text = str(value or "").strip().lower()
+    if text == "no":
+        return "no"
+    return "few_hours" if "few" in text else "yes"
 
 
 def save_volunteer(data) -> str:
@@ -121,8 +91,6 @@ def save_volunteer(data) -> str:
         lat = float(getattr(data, "lat", 0.0))
         lng = float(getattr(data, "lng", 0.0))
 
-    print("📍 LOCATION RECEIVED:", location_text)
-
     # Skip geocoding if coordinates are already provided
     if lat != 0.0 and lng != 0.0:
         coords = {"lat": lat, "lng": lng}
@@ -142,7 +110,7 @@ def save_volunteer(data) -> str:
             from fastapi import HTTPException
             raise HTTPException(
                 status_code=400,
-                detail=f"Invalid or unresolvable location: {location_text}"
+                detail="We couldn't find that location. Add a landmark, area and city."
             )
 
     # Normalize incoming format
@@ -157,7 +125,9 @@ def save_volunteer(data) -> str:
     data_dict["location"] = location_text
     data_dict["lat"] = coords["lat"]
     data_dict["lng"] = coords["lng"]
-    data_dict["available"] = True
+    data_dict["availability"] = normalize_availability(data_dict.get("availability"))
+    data_dict["available"] = data_dict["availability"] == "yes"
+    data_dict["email"] = (data_dict.get("email") or "").strip().lower() or None
     data_dict["active_assignments"] = data_dict.get("active_assignments", 0)
     
     reg_at = data_dict.get("registered_at")
@@ -172,52 +142,46 @@ def save_volunteer(data) -> str:
     else:
         data_dict["registered_at"] = datetime.now(timezone.utc)
 
+    columns = (
+        "name", "email", "phone", "password_hash", "skills", "location", "lat", "lng",
+        "availability", "available", "active_assignments", "ngo_id", "ngo_verified",
+        "source", "telegram_chat_id", "registered_at",
+    )
+    # Don't wipe these when a record is saved again without them
+    keep = ("password_hash", "source", "telegram_chat_id")
+    values = [data_dict.get(c) for c in columns]
+    values[columns.index("ngo_verified")] = bool(data_dict.get("ngo_verified"))
+
     with get_db_cursor(commit=True) as cur:
-        # Check if already exists
+        if data_dict["email"] and _email_taken(cur, data_dict["email"], doc_id):
+            raise ValueError("Email already registered")
         cur.execute("SELECT 1 FROM volunteers WHERE id = %s", (doc_id,))
-        exists = cur.fetchone()
-        
-        if exists:
+        if cur.fetchone():
+            sets = ", ".join(
+                f"{c} = COALESCE(%s, {c})" if c in keep else f"{c} = %s" for c in columns
+            )
             cur.execute(
-                """
-                UPDATE volunteers SET 
-                    name = %s, email = %s, phone = %s, skills = %s, lat = %s, lng = %s, 
-                    available = %s, active_assignments = %s, registered_at = %s, 
-                    ngo_id = %s, ngo_verified = %s, specialty = %s, ngo_affiliation = %s, 
-                    verification_code = %s, updated_at = %s, location = %s,
-                    telegram_chat_id = COALESCE(%s, telegram_chat_id),
-                    source = COALESCE(%s, source)
-                WHERE id = %s
-                """,
-                (
-                    data_dict.get("name"), data_dict.get("email"), data_dict.get("phone"), data_dict.get("skills"),
-                    data_dict["lat"], data_dict["lng"], data_dict["available"], data_dict["active_assignments"],
-                    data_dict["registered_at"], data_dict.get("ngo_id"), data_dict.get("ngo_verified", False),
-                    data_dict.get("specialty"), data_dict.get("ngo_affiliation"), data_dict.get("verification_code"),
-                    datetime.now(timezone.utc), location_text, data_dict.get("telegram_chat_id"),
-                    data_dict.get("source"), doc_id
-                )
+                f"UPDATE volunteers SET {sets}, updated_at = %s WHERE id = %s",
+                (*values, datetime.now(timezone.utc), doc_id),
             )
         else:
             cur.execute(
-                """
-                INSERT INTO volunteers (
-                    id, name, email, phone, skills, lat, lng, available, active_assignments, registered_at, 
-                    ngo_id, ngo_verified, specialty, ngo_affiliation, verification_code,
-                    location, telegram_chat_id, source
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """,
-                (
-                    doc_id, data_dict.get("name"), data_dict.get("email"), data_dict.get("phone"), data_dict.get("skills"),
-                    data_dict["lat"], data_dict["lng"], data_dict["available"], data_dict["active_assignments"],
-                    data_dict["registered_at"], data_dict.get("ngo_id"), data_dict.get("ngo_verified", False),
-                    data_dict.get("specialty"), data_dict.get("ngo_affiliation"), data_dict.get("verification_code"),
-                    location_text, data_dict.get("telegram_chat_id"), data_dict.get("source")
-                )
+                f"INSERT INTO volunteers (id, {', '.join(columns)}) "
+                f"VALUES ({', '.join(['%s'] * (len(columns) + 1))})",
+                (doc_id, *values),
             )
 
     print(f"[OK] Volunteer registered: {doc_id}")
     return doc_id
+
+
+def clean_volunteer(row: dict) -> dict:
+    """A row that is safe to pass around: no password hash, dates as text."""
+    row.pop("password_hash", None)
+    for key in ("registered_at", "updated_at"):
+        if row.get(key):
+            row[key] = row[key].isoformat()
+    return row
 
 
 def volunteer_exists(doc_id: str) -> bool:
@@ -237,13 +201,7 @@ def get_available_volunteers(category: str = None) -> list:
         else:
             cur.execute("SELECT * FROM volunteers WHERE available = TRUE")
         
-        rows = cur.fetchall()
-        for row in rows:
-            if row.get("registered_at"):
-                row["registered_at"] = row["registered_at"].isoformat()
-            if row.get("updated_at"):
-                row["updated_at"] = row["updated_at"].isoformat()
-        return rows
+        return [clean_volunteer(row) for row in cur.fetchall()]
 
 
 def update_volunteer_status(doc_id: str, is_available: bool):
@@ -266,10 +224,4 @@ def get_all_volunteers() -> list:
     """Fetch all volunteers from database"""
     with get_db_cursor(commit=False) as cur:
         cur.execute("SELECT * FROM volunteers")
-        rows = cur.fetchall()
-        for row in rows:
-            if row.get("registered_at"):
-                row["registered_at"] = row["registered_at"].isoformat()
-            if row.get("updated_at"):
-                row["updated_at"] = row["updated_at"].isoformat()
-        return rows
+        return [clean_volunteer(row) for row in cur.fetchall()]

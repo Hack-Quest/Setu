@@ -12,7 +12,7 @@ _REPORT_FIELDS = (
 )
 _TEXT_FIELDS = ("description", "summary_en", "summary_local")
 _NGO_FIELDS = (
-    "id", "ngo_name", "description", "type", "location", "region",
+    "id", "ngo_name", "location", "focus_areas", "operation_level",
     "verified", "registered_at",
 )
 
