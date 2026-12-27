@@ -15,21 +15,18 @@ import {
   Send,
   Award,
   Sparkles,
-  Loader2,
   ClipboardList,
-  Route,
-  Utensils,
-  Truck
+  Route
 } from 'lucide-react';
 import ApiService from '../services/api';
 import SetuLogo from '../components/SetuLogo';
 import SetuNavbar from '../components/SetuNavbar';
-
-const GOOGLE_FORMS = {
-  need: "https://docs.google.com/forms/d/e/1FAIpQLSfpOTtIUbv4g216ME419DG_BqF_PCS1chJ0es47HRbkznNA1g/viewform",
-  volunteer: "https://docs.google.com/forms/d/e/1FAIpQLSclY6jrgE1n3PmEiBQuTwO8o5Ew9QuOrN3_zyTnDLEUbpladw/viewform",
-  ngo: "https://docs.google.com/forms/d/e/1FAIpQLSeGRTbtKLqkpfPfiOwpugNvznyA8wNA6Hpkey8RxSYy9PKclA/viewform",
-};
+import {
+  EmergencyReportForm,
+  VolunteerSignupForm,
+  NgoSignupForm,
+} from '../components/SetuForms';
+import { GOOGLE_FORMS } from '../constants/formOptions';
 
 export default function LandingPage() {
   const navigate = useNavigate();
@@ -38,72 +35,11 @@ export default function LandingPage() {
   const [heroImgError, setHeroImgError] = useState(false);
   const [impactImgError, setImpactImgError] = useState(false);
 
-  // In-app Emergency Intake Modal (Food Assistance & Emergency Transport + GPS)
+  // In-app Modal State
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
-  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [reportResult, setReportResult] = useState(null);
-  const [reportError, setReportError] = useState(null);
-  const [isLocating, setIsLocating] = useState(false);
-  const [activeCategory, setActiveCategory] = useState('food'); // 'food' | 'transport'
-  const [reportLat, setReportLat] = useState(null);
-  const [reportLng, setReportLng] = useState(null);
-
-  const [foodForm, setFoodForm] = useState({
-    reporter_name: '',
-    reporter_phone: '',
-    food_type: 'Cooked Meals',
-    required_quantity: '150',
-    unit: 'meals',
-    people_count: '',
-    urgency: 'high',
-    location_text: '',
-    notes: '',
-    description: '',
-  });
-
-  const [transportForm, setTransportForm] = useState({
-    reporter_name: '',
-    reporter_phone: '',
-    transport_purpose: 'Evacuation of stranded persons',
-    pickup_location: '',
-    dropoff_location: '',
-    transport_type: 'people',
-    people_count: '',
-    cargo_description: '',
-    cargo_quantity: '',
-    vehicle_needed: '4x4 / Off-road Jeep',
-    route_condition: '4WD accessible only',
-    urgency: 'critical',
-    special_requirements: '',
-    description: '',
-  });
-
-  // In-app Volunteer Sign-Up Modal (real POST /auth/register)
   const [isVolunteerModalOpen, setIsVolunteerModalOpen] = useState(false);
-  const [isSubmittingVolunteer, setIsSubmittingVolunteer] = useState(false);
-  const [volunteerError, setVolunteerError] = useState(null);
-  const [volForm, setVolForm] = useState({
-    name: '',
-    email: '',
-    password: '',
-    phone: '',
-    location: '',
-    skills: '',
-  });
-
-  // In-app NGO Sign-Up Modal (real POST /ngo/register)
   const [isNgoModalOpen, setIsNgoModalOpen] = useState(false);
-  const [isSubmittingNgo, setIsSubmittingNgo] = useState(false);
-  const [ngoError, setNgoError] = useState(null);
-  const [ngoSuccess, setNgoSuccess] = useState(null);
-  const [ngoForm, setNgoForm] = useState({
-    ngo_name: '',
-    owner_name: '',
-    email: '',
-    location: '',
-    reg_number: '',
-    description: '',
-  });
 
   useEffect(() => {
     async function loadStats() {
@@ -124,221 +60,17 @@ export default function LandingPage() {
 
   const resetReportModal = () => {
     setReportResult(null);
-    setReportError(null);
-    setActiveCategory('food');
-    setReportLat(null);
-    setReportLng(null);
-    setFoodForm({
-      reporter_name: '',
-      reporter_phone: '',
-      food_type: 'Cooked Meals',
-      required_quantity: '150',
-      unit: 'meals',
-      people_count: '',
-      urgency: 'high',
-      location_text: '',
-      notes: '',
-      description: '',
-    });
-    setTransportForm({
-      reporter_name: '',
-      reporter_phone: '',
-      transport_purpose: 'Evacuation of stranded persons',
-      pickup_location: '',
-      dropoff_location: '',
-      transport_type: 'people',
-      people_count: '',
-      cargo_description: '',
-      cargo_quantity: '',
-      vehicle_needed: '4x4 / Off-road Jeep',
-      route_condition: '4WD accessible only',
-      urgency: 'critical',
-      special_requirements: '',
-      description: '',
-    });
   };
 
-  const handleUseMyLocation = () => {
-    if (!navigator.geolocation) {
-      setReportError('Location sharing is not supported in this browser.');
-      return;
-    }
-    setReportError(null);
-    setIsLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setReportLat(Number(pos.coords.latitude.toFixed(6)));
-        setReportLng(Number(pos.coords.longitude.toFixed(6)));
-        setIsLocating(false);
-      },
-      () => {
-        setReportError('Could not access your location. Please type it in instead.');
-        setIsLocating(false);
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
-  };
+  const resetVolunteerModal = () => {};
+  const resetNgoModal = () => {};
 
-  const handleEmergencyReportSubmit = async (e) => {
-    e.preventDefault();
-    setReportError(null);
-    const hasCoords = reportLat != null && reportLng != null;
-
-    if (activeCategory === 'food') {
-      if (!foodForm.reporter_name.trim()) return setReportError('Please enter your name.');
-      if (!foodForm.reporter_phone.trim()) return setReportError('Please enter a 10-digit phone number.');
-      if (!foodForm.location_text.trim() && !hasCoords) {
-        return setReportError('Please enter the delivery location or use your current location.');
-      }
-      if (foodForm.description.trim().length < 10) {
-        return setReportError('Please describe the emergency in at least 10 characters.');
-      }
-    } else {
-      if (!transportForm.reporter_name.trim()) return setReportError('Please enter your name.');
-      if (!transportForm.reporter_phone.trim()) return setReportError('Please enter a 10-digit phone number.');
-      if (!transportForm.pickup_location.trim() && !hasCoords) {
-        return setReportError('Please enter the pickup location or use your current location.');
-      }
-      if (!transportForm.dropoff_location.trim() && !hasCoords) {
-        return setReportError('Please specify the drop-off destination.');
-      }
-      if (transportForm.description.trim().length < 10) {
-        return setReportError('Please describe the transport need in at least 10 characters.');
-      }
-    }
-
-    setIsSubmittingReport(true);
-    try {
-      let payload;
-      if (activeCategory === 'food') {
-        const descParts = [`[Food Assistance - ${foodForm.food_type}] ${foodForm.description.trim()}`];
-        if (foodForm.people_count.trim()) descParts.push(`Beneficiaries: ~${foodForm.people_count.trim()}`);
-        if (foodForm.notes.trim()) descParts.push(`Notes: ${foodForm.notes.trim()}`);
-        payload = {
-          reporter_name: foodForm.reporter_name.trim(),
-          reporter_phone: foodForm.reporter_phone.trim(),
-          location_text: foodForm.location_text.trim(),
-          lat: reportLat,
-          lng: reportLng,
-          description: descParts.join(' | '),
-          disaster_type: 'Food Emergency',
-          help_needed: 'food',
-          resource_type: 'food',
-          required_quantity: parseInt(foodForm.required_quantity, 10) || 50,
-          unit: foodForm.unit || 'meals',
-          urgency: foodForm.urgency,
-        };
-      } else {
-        const routeLabel = [transportForm.pickup_location.trim(), transportForm.dropoff_location.trim()]
-          .filter(Boolean)
-          .join(' to ');
-        const descParts = [
-          `[Emergency Transport - ${transportForm.transport_purpose}]`,
-          routeLabel ? `Route: ${routeLabel}` : null,
-          transportForm.transport_type === 'people'
-            ? (transportForm.people_count.trim() ? `Passengers: ${transportForm.people_count.trim()}` : null)
-            : (transportForm.cargo_description.trim() ? `Cargo: ${transportForm.cargo_description.trim()} (${transportForm.cargo_quantity.trim() || '1'})` : null),
-          `Vehicle: ${transportForm.vehicle_needed}`,
-          `Route Condition: ${transportForm.route_condition}`,
-          transportForm.special_requirements.trim() ? `Special Reqs: ${transportForm.special_requirements.trim()}` : null,
-          `Notes: ${transportForm.description.trim()}`,
-        ].filter(Boolean);
-        payload = {
-          reporter_name: transportForm.reporter_name.trim(),
-          reporter_phone: transportForm.reporter_phone.trim(),
-          location_text: routeLabel,
-          lat: reportLat,
-          lng: reportLng,
-          description: descParts.join(' | '),
-          disaster_type: 'Transport Evacuation',
-          help_needed: 'transport',
-          resource_type: 'transport',
-          required_quantity: parseInt(transportForm.transport_type === 'people' ? transportForm.people_count : transportForm.cargo_quantity, 10) || 1,
-          unit: transportForm.transport_type === 'people' ? 'passengers' : 'units',
-          urgency: transportForm.urgency,
-        };
-      }
-
-      const res = await ApiService.submitEmergencyReport(payload);
-      if (res.ok && res.data) {
-        setReportResult(res.data);
-      } else {
-        setReportError(res.error || 'Failed to submit emergency report to SETU dispatch.');
-      }
-    } catch (err) {
-      setReportError(`Network error: ${err.message || 'Could not connect to SETU intake server.'}`);
-    } finally {
-      setIsSubmittingReport(false);
+  const handleVolunteerSuccess = (res) => {
+    if (res?.data?.token) {
+      setIsVolunteerModalOpen(false);
+      navigate('/volunteer-dashboard', { state: { justRegistered: true } });
     }
   };
-
-  const resetVolunteerModal = () => {
-    setVolunteerError(null);
-    setVolForm({ name: '', email: '', password: '', phone: '', location: '', skills: '' });
-  };
-
-  const handleVolunteerSubmit = async (e) => {
-    e.preventDefault();
-    setVolunteerError(null);
-    const skills = volForm.skills.split(',').map((s) => s.trim()).filter(Boolean);
-    if (skills.length === 0) {
-      setVolunteerError('Please enter at least one skill (comma-separated).');
-      return;
-    }
-    setIsSubmittingVolunteer(true);
-    try {
-      const res = await ApiService.registerVolunteer({
-        email: volForm.email.trim().toLowerCase(),
-        password: volForm.password,
-        name: volForm.name.trim(),
-        phone: volForm.phone.trim(),
-        location: volForm.location.trim(),
-        skills,
-      });
-      if (res.ok && res.data?.token) {
-        setIsVolunteerModalOpen(false);
-        navigate('/volunteer-dashboard');
-      } else {
-        setVolunteerError(res.error || 'Could not complete volunteer sign-up.');
-      }
-    } finally {
-      setIsSubmittingVolunteer(false);
-    }
-  };
-
-  const resetNgoModal = () => {
-    setNgoError(null);
-    setNgoSuccess(null);
-    setNgoForm({ ngo_name: '', owner_name: '', email: '', location: '', reg_number: '', description: '' });
-  };
-
-  const handleNgoSubmit = async (e) => {
-    e.preventDefault();
-    setNgoError(null);
-    setNgoSuccess(null);
-    setIsSubmittingNgo(true);
-    try {
-      const res = await ApiService.registerNGO({
-        ngo_name: ngoForm.ngo_name.trim(),
-        owner_name: ngoForm.owner_name.trim(),
-        email: ngoForm.email.trim().toLowerCase(),
-        location: ngoForm.location.trim(),
-        reg_number: ngoForm.reg_number.trim(),
-        description: ngoForm.description.trim(),
-      });
-      if (res.ok) {
-        setNgoSuccess('NGO registered. An admin must verify your organization before you can review reports or run matching.');
-        setNgoForm({ ngo_name: '', owner_name: '', email: '', location: '', reg_number: '', description: '' });
-      } else {
-        setNgoError(res.error || 'Could not complete NGO sign-up.');
-      }
-    } finally {
-      setIsSubmittingNgo(false);
-    }
-  };
-
-  const activeName = activeCategory === 'food' ? foodForm.reporter_name : transportForm.reporter_name;
-  const activePhone = activeCategory === 'food' ? foodForm.reporter_phone : transportForm.reporter_phone;
 
   return (
     <div className="min-h-screen bg-[#F7F9FC] text-[#17324F] font-sans selection:bg-teal-100 selection:text-teal-900 flex flex-col">
@@ -890,24 +622,24 @@ export default function LandingPage() {
       </footer>
 
       {/* ==================================================================== */}
-      {/* MODAL 1: EMERGENCY RELIEF REQUEST (Food vs Transport + GPS + Form)   */}
+      {/* MODAL 1: EMERGENCY / LOCAL NEED REPORT                               */}
       {/* ==================================================================== */}
       {isReportModalOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="emergency-modal-title"
-          className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+          className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-6"
         >
-          <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden">
-            <div className="bg-[#17324F] px-5 sm:px-6 py-4 sm:py-5 text-white flex items-center justify-between gap-3">
+          <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden my-auto">
+            <div className="bg-[#17324F] px-4 sm:px-6 py-4 text-white flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${activeCategory === 'food' ? 'bg-emerald-600' : 'bg-blue-600'}`}>
-                  {activeCategory === 'food' ? <Utensils className="w-5 h-5" /> : <Truck className="w-5 h-5" />}
+                <div className="w-10 h-10 rounded-xl bg-red-700 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 id="emergency-modal-title" className="text-lg sm:text-xl font-bold leading-tight">Emergency Relief Request</h3>
-                  <p className="text-xs text-slate-300">Direct intake into SETU AI triage &amp; dispatch</p>
+                  <h3 id="emergency-modal-title" className="text-base sm:text-xl font-bold leading-tight">Report Emergency / Local Need</h3>
+                  <p className="text-xs text-slate-300">Direct intake into SETU triage &amp; dispatch</p>
                 </div>
               </div>
               <button
@@ -920,7 +652,7 @@ export default function LandingPage() {
               </button>
             </div>
 
-            <div className="p-5 sm:p-6 space-y-5 max-h-[80vh] overflow-y-auto bg-white text-[#17324F]">
+            <div className="p-4 sm:p-6 space-y-5 max-h-[80vh] overflow-y-auto bg-white text-[#17324F]">
               {reportResult ? (
                 <div className="space-y-5">
                   <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950 space-y-2">
@@ -955,362 +687,10 @@ export default function LandingPage() {
                   </div>
                 </div>
               ) : (
-                <form onSubmit={handleEmergencyReportSubmit} className="space-y-4">
-                  {reportError && (
-                    <div role="alert" className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm space-y-2">
-                      <div className="flex items-start gap-2">
-                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
-                        <span>{reportError}</span>
-                      </div>
-                      <a
-                        href={GOOGLE_FORMS.need}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 font-bold text-red-900 underline hover:text-red-700"
-                      >
-                        <span>Submit your report via the Google Form instead</span>
-                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                      </a>
-                    </div>
-                  )}
-
-                  {/* Category Selector: Food vs Transport */}
-                  <div>
-                    <label className="block text-xs font-bold text-[#17324F] uppercase tracking-wider mb-2">
-                      Select Emergency Category <span className="text-red-500">*</span>
-                    </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <button
-                        type="button"
-                        onClick={() => { setActiveCategory('food'); setReportError(null); }}
-                        className={`p-3 rounded-2xl border-2 flex items-center gap-3 transition text-left ${
-                          activeCategory === 'food'
-                            ? 'border-emerald-600 bg-emerald-50 ring-2 ring-emerald-500/20'
-                            : 'border-[#CBD5E1] bg-white hover:border-slate-400'
-                        }`}
-                      >
-                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${activeCategory === 'food' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-[#526277]'}`}>
-                          <Utensils className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <div className="font-bold text-sm sm:text-base text-[#17324F]">Food Assistance</div>
-                          <div className="text-xs text-[#526277]">Meals, rations &amp; clean water</div>
-                        </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => { setActiveCategory('transport'); setReportError(null); }}
-                        className={`p-3 rounded-2xl border-2 flex items-center gap-3 transition text-left ${
-                          activeCategory === 'transport'
-                            ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-500/20'
-                            : 'border-[#CBD5E1] bg-white hover:border-slate-400'
-                        }`}
-                      >
-                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${activeCategory === 'transport' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-[#526277]'}`}>
-                          <Truck className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <div className="font-bold text-sm sm:text-base text-[#17324F]">Emergency Transport</div>
-                          <div className="text-xs text-[#526277]">Evacuation &amp; relief transit</div>
-                        </div>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Common Reporter Info (Required by POST /report) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div>
-                      <label className="block text-xs font-bold text-[#17324F] uppercase tracking-wider mb-1">
-                        Reporter Name <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={activeName}
-                        onChange={(e) => activeCategory === 'food'
-                          ? setFoodForm({ ...foodForm, reporter_name: e.target.value })
-                          : setTransportForm({ ...transportForm, reporter_name: e.target.value })}
-                        placeholder="Your full name"
-                        className="w-full px-3.5 py-2.5 bg-white text-[#17324F] placeholder-[#64748B] border border-[#CBD5E1] rounded-xl text-sm focus:border-[#16877F] focus:ring-2 focus:ring-[#16877F]/30 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-[#17324F] uppercase tracking-wider mb-1">
-                        Phone Number <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="tel"
-                        required
-                        value={activePhone}
-                        onChange={(e) => activeCategory === 'food'
-                          ? setFoodForm({ ...foodForm, reporter_phone: e.target.value })
-                          : setTransportForm({ ...transportForm, reporter_phone: e.target.value })}
-                        placeholder="10-digit phone number"
-                        className="w-full px-3.5 py-2.5 bg-white text-[#17324F] placeholder-[#64748B] border border-[#CBD5E1] rounded-xl text-sm focus:border-[#16877F] focus:ring-2 focus:ring-[#16877F]/30 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Use my location button (shared for both categories) */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-[#CBD5E1] rounded-xl px-3.5 py-2.5 text-xs">
-                    <span className="text-[#526277] font-medium">
-                      {reportLat != null && reportLng != null
-                        ? `GPS attached: ${reportLat}, ${reportLng}`
-                        : 'Optional: share GPS coordinates instead of typing an address.'}
-                    </span>
-                    <div className="flex items-center gap-3">
-                      {reportLat != null && reportLng != null && (
-                        <button
-                          type="button"
-                          onClick={() => { setReportLat(null); setReportLng(null); }}
-                          className="text-slate-500 hover:text-slate-800 underline font-semibold"
-                        >
-                          Clear
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        disabled={isLocating}
-                        onClick={handleUseMyLocation}
-                        className="font-bold text-[#16877F] hover:underline disabled:opacity-60 whitespace-nowrap"
-                      >
-                        {isLocating ? 'Locating...' : 'Use my location'}
-                      </button>
-                    </div>
-                  </div>
-
-                  {activeCategory === 'food' ? (
-                    <div className="space-y-4">
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                        <div>
-                          <label className="block text-xs font-bold text-[#17324F] uppercase tracking-wider mb-1">Food Type</label>
-                          <select
-                            value={foodForm.food_type}
-                            onChange={(e) => setFoodForm({ ...foodForm, food_type: e.target.value })}
-                            className="w-full px-3 py-2.5 bg-white text-[#17324F] border border-[#CBD5E1] rounded-xl text-sm focus:border-[#16877F] focus:outline-none"
-                          >
-                            <option value="Cooked Meals">Cooked Meals</option>
-                            <option value="Dry Ration Kits">Dry Ration Kits</option>
-                            <option value="Baby Food / Infant Nutrition">Baby Food / Infant Formula</option>
-                            <option value="Clean Drinking Water Cans">Clean Drinking Water Cans</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-[#17324F] uppercase tracking-wider mb-1">Quantity Needed</label>
-                          <input
-                            type="number"
-                            min="1"
-                            value={foodForm.required_quantity}
-                            onChange={(e) => setFoodForm({ ...foodForm, required_quantity: e.target.value })}
-                            className="w-full px-3.5 py-2.5 bg-white text-[#17324F] border border-[#CBD5E1] rounded-xl text-sm focus:border-[#16877F] focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-[#17324F] uppercase tracking-wider mb-1">Unit</label>
-                          <select
-                            value={foodForm.unit}
-                            onChange={(e) => setFoodForm({ ...foodForm, unit: e.target.value })}
-                            className="w-full px-3 py-2.5 bg-white text-[#17324F] border border-[#CBD5E1] rounded-xl text-sm focus:border-[#16877F] focus:outline-none"
-                          >
-                            <option value="meals">meals</option>
-                            <option value="ration kits">ration kits</option>
-                            <option value="packs">packs</option>
-                            <option value="liters">liters</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-[#17324F] uppercase tracking-wider mb-1">
-                          Delivery / Camp Location {reportLat == null && <span className="text-red-500">*</span>}
-                        </label>
-                        <input
-                          type="text"
-                          required={reportLat == null}
-                          value={foodForm.location_text}
-                          onChange={(e) => setFoodForm({ ...foodForm, location_text: e.target.value })}
-                          placeholder="Area, landmark, and city"
-                          className="w-full px-3.5 py-2.5 bg-white text-[#17324F] border border-[#CBD5E1] rounded-xl text-sm focus:border-[#16877F] focus:outline-none"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-[#17324F] uppercase tracking-wider mb-1">Urgency Level</label>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          {[
-                            { id: 'critical', label: 'Critical', bg: 'hover:bg-red-50 text-red-700 border-red-300', active: 'bg-red-700 text-white border-red-700' },
-                            { id: 'high', label: 'High', bg: 'hover:bg-amber-50 text-amber-700 border-amber-300', active: 'bg-amber-600 text-white border-amber-600' },
-                            { id: 'medium', label: 'Medium', bg: 'hover:bg-teal-50 text-teal-700 border-teal-300', active: 'bg-teal-600 text-white border-teal-600' },
-                            { id: 'low', label: 'Low', bg: 'hover:bg-slate-100 text-[#526277] border-slate-300', active: 'bg-slate-700 text-white border-slate-700' },
-                          ].map((lvl) => (
-                            <button
-                              key={lvl.id}
-                              type="button"
-                              onClick={() => setFoodForm({ ...foodForm, urgency: lvl.id })}
-                              className={`py-2 px-2 text-center rounded-xl text-xs font-bold border transition ${foodForm.urgency === lvl.id ? lvl.active : lvl.bg}`}
-                            >
-                              {lvl.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-[#17324F] uppercase tracking-wider mb-1">
-                          Situation &amp; Access Details <span className="text-red-500">*</span>
-                        </label>
-                        <textarea
-                          rows={3}
-                          required
-                          minLength={10}
-                          value={foodForm.description}
-                          onChange={(e) => setFoodForm({ ...foodForm, description: e.target.value })}
-                          placeholder="Describe the food emergency and access details (min 10 characters)."
-                          className="w-full px-3.5 py-2.5 bg-white text-[#17324F] border border-[#CBD5E1] rounded-xl text-sm focus:border-[#16877F] focus:outline-none resize-none"
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      <div>
-                        <label className="block text-xs font-bold text-[#17324F] uppercase tracking-wider mb-1">Transport Purpose</label>
-                        <select
-                          value={transportForm.transport_purpose}
-                          onChange={(e) => setTransportForm({ ...transportForm, transport_purpose: e.target.value })}
-                          className="w-full px-3 py-2.5 bg-white text-[#17324F] border border-[#CBD5E1] rounded-xl text-sm focus:border-[#16877F] focus:outline-none"
-                        >
-                          <option value="Evacuation of stranded persons">Evacuation of stranded persons</option>
-                          <option value="Moving medical patients">Moving medical patients</option>
-                          <option value="Transporting relief cargo">Transporting relief cargo / rations</option>
-                          <option value="Personnel / Volunteer transit">Personnel / Responder transit</option>
-                        </select>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <div>
-                          <label className="block text-xs font-bold text-[#17324F] uppercase tracking-wider mb-1">
-                            Pickup Location {reportLat == null && <span className="text-red-500">*</span>}
-                          </label>
-                          <input
-                            type="text"
-                            required={reportLat == null}
-                            value={transportForm.pickup_location}
-                            onChange={(e) => setTransportForm({ ...transportForm, pickup_location: e.target.value })}
-                            placeholder="Area, landmark, and city"
-                            className="w-full px-3.5 py-2.5 bg-white text-[#17324F] border border-[#CBD5E1] rounded-xl text-sm focus:border-[#16877F] focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-[#17324F] uppercase tracking-wider mb-1">
-                            Drop-off Destination {reportLat == null && <span className="text-red-500">*</span>}
-                          </label>
-                          <input
-                            type="text"
-                            required={reportLat == null}
-                            value={transportForm.dropoff_location}
-                            onChange={(e) => setTransportForm({ ...transportForm, dropoff_location: e.target.value })}
-                            placeholder="Relief hub or hospital"
-                            className="w-full px-3.5 py-2.5 bg-white text-[#17324F] border border-[#CBD5E1] rounded-xl text-sm focus:border-[#16877F] focus:outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <div>
-                          <label className="block text-xs font-bold text-[#17324F] uppercase tracking-wider mb-1">Vehicle Needed</label>
-                          <select
-                            value={transportForm.vehicle_needed}
-                            onChange={(e) => setTransportForm({ ...transportForm, vehicle_needed: e.target.value })}
-                            className="w-full px-3 py-2.5 bg-white text-[#17324F] border border-[#CBD5E1] rounded-xl text-sm focus:border-[#16877F] focus:outline-none"
-                          >
-                            <option value="4x4 / Off-road Jeep">4x4 / Off-road Jeep</option>
-                            <option value="Ambulance / Patient Van">Ambulance / Patient Van</option>
-                            <option value="Light Commercial Van">Light Commercial Van</option>
-                            <option value="Heavy Truck">Heavy Truck</option>
-                            <option value="Rescue Boat">Rescue Boat</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-[#17324F] uppercase tracking-wider mb-1">Route Accessibility</label>
-                          <select
-                            value={transportForm.route_condition}
-                            onChange={(e) => setTransportForm({ ...transportForm, route_condition: e.target.value })}
-                            className="w-full px-3 py-2.5 bg-white text-[#17324F] border border-[#CBD5E1] rounded-xl text-sm focus:border-[#16877F] focus:outline-none"
-                          >
-                            <option value="4WD accessible only">4WD accessible only</option>
-                            <option value="Road flooded / mudslide risk">Road flooded / mudslide risk</option>
-                            <option value="Bridge damaged / alternate route">Bridge damaged / alternate route</option>
-                            <option value="Normal paved road access">Normal paved road access</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-[#17324F] uppercase tracking-wider mb-1">Urgency Level</label>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          {[
-                            { id: 'critical', label: 'Critical', bg: 'hover:bg-red-50 text-red-700 border-red-300', active: 'bg-red-700 text-white border-red-700' },
-                            { id: 'high', label: 'High', bg: 'hover:bg-amber-50 text-amber-700 border-amber-300', active: 'bg-amber-600 text-white border-amber-600' },
-                            { id: 'medium', label: 'Medium', bg: 'hover:bg-teal-50 text-teal-700 border-teal-300', active: 'bg-teal-600 text-white border-teal-600' },
-                            { id: 'low', label: 'Low', bg: 'hover:bg-slate-100 text-[#526277] border-slate-300', active: 'bg-slate-700 text-white border-slate-700' },
-                          ].map((lvl) => (
-                            <button
-                              key={lvl.id}
-                              type="button"
-                              onClick={() => setTransportForm({ ...transportForm, urgency: lvl.id })}
-                              className={`py-2 px-2 text-center rounded-xl text-xs font-bold border transition ${transportForm.urgency === lvl.id ? lvl.active : lvl.bg}`}
-                            >
-                              {lvl.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-[#17324F] uppercase tracking-wider mb-1">
-                          Route Notes &amp; Details <span className="text-red-500">*</span>
-                        </label>
-                        <textarea
-                          rows={3}
-                          required
-                          minLength={10}
-                          value={transportForm.description}
-                          onChange={(e) => setTransportForm({ ...transportForm, description: e.target.value })}
-                          placeholder="Describe terrain, passengers/cargo, and landmark details (min 10 characters)."
-                          className="w-full px-3.5 py-2.5 bg-white text-[#17324F] border border-[#CBD5E1] rounded-xl text-sm focus:border-[#16877F] focus:outline-none resize-none"
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="pt-2 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 border-t border-[#CBD5E1]">
-                    <button
-                      type="button"
-                      onClick={() => setIsReportModalOpen(false)}
-                      className="px-5 py-2.5 rounded-xl border border-[#CBD5E1] text-[#526277] hover:bg-slate-50 font-semibold text-sm transition"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isSubmittingReport}
-                      className="px-6 py-2.5 rounded-xl bg-red-700 hover:bg-red-800 disabled:bg-red-400 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2"
-                    >
-                      {isSubmittingReport ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Submitting...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Send className="w-4 h-4" />
-                          <span>Submit Emergency Report</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </form>
+                <EmergencyReportForm
+                  onSuccess={(data) => setReportResult(data)}
+                  onCancel={() => setIsReportModalOpen(false)}
+                />
               )}
             </div>
           </div>
@@ -1318,141 +698,55 @@ export default function LandingPage() {
       )}
 
       {/* ==================================================================== */}
-      {/* MODAL 2: VOLUNTEER SIGN-UP (Real POST /auth/register)                */}
+      {/* MODAL 2: VOLUNTEER SIGN-UP                                           */}
       {/* ==================================================================== */}
       {isVolunteerModalOpen && (
-        <div role="dialog" aria-modal="true" aria-labelledby="volunteer-modal-title" className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
-          <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
-            <div className="bg-[#17324F] px-5 sm:px-6 py-4 text-white flex items-center justify-between">
-              <div className="flex items-center gap-3">
+        <div role="dialog" aria-modal="true" aria-labelledby="volunteer-modal-title" className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-6">
+          <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden my-auto">
+            <div className="bg-[#17324F] px-4 sm:px-6 py-4 text-white flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-[#16877F] flex items-center justify-center shrink-0">
                   <Users className="w-5 h-5" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 id="volunteer-modal-title" className="text-lg font-bold leading-tight">Volunteer Sign-Up</h3>
                   <p className="text-xs text-slate-300">Join the SETU responder network</p>
                 </div>
               </div>
-              <button type="button" onClick={() => setIsVolunteerModalOpen(false)} className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10" aria-label="Close modal">
+              <button type="button" onClick={() => setIsVolunteerModalOpen(false)} className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 shrink-0" aria-label="Close modal">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <form onSubmit={handleVolunteerSubmit} className="p-5 sm:p-6 space-y-3.5 max-h-[80vh] overflow-y-auto">
-              {volunteerError && (
-                <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
-                  <span>{volunteerError}</span>
-                </div>
-              )}
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Full Name *</label>
-                <input required type="text" value={volForm.name} onChange={(e) => setVolForm({ ...volForm, name: e.target.value })} placeholder="Your full name" className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Email *</label>
-                  <input required type="email" value={volForm.email} onChange={(e) => setVolForm({ ...volForm, email: e.target.value })} placeholder="you@example.org" className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Phone *</label>
-                  <input required type="tel" value={volForm.phone} onChange={(e) => setVolForm({ ...volForm, phone: e.target.value })} placeholder="10-digit phone number" className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Password *</label>
-                <input required type="password" minLength={6} value={volForm.password} onChange={(e) => setVolForm({ ...volForm, password: e.target.value })} placeholder="Choose a password" className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Location *</label>
-                <input required type="text" value={volForm.location} onChange={(e) => setVolForm({ ...volForm, location: e.target.value })} placeholder="City or area" className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Skills (comma-separated) *</label>
-                <input required type="text" value={volForm.skills} onChange={(e) => setVolForm({ ...volForm, skills: e.target.value })} placeholder="e.g. first aid, logistics, food" className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
-              </div>
-              <button type="submit" disabled={isSubmittingVolunteer} className="w-full min-h-[46px] px-5 py-2.5 bg-[#16877F] hover:bg-teal-800 disabled:opacity-60 text-white font-bold text-sm rounded-xl inline-flex items-center justify-center gap-2">
-                {isSubmittingVolunteer && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>{isSubmittingVolunteer ? 'Registering...' : 'Register as Volunteer'}</span>
-              </button>
-              <a href={GOOGLE_FORMS.volunteer} target="_blank" rel="noopener noreferrer" className="w-full py-1.5 text-xs font-semibold text-[#526277] hover:text-[#17324F] inline-flex items-center justify-center gap-1">
-                <span>Or use the Google Form instead</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </form>
+            <div className="p-4 sm:p-6 max-h-[80vh] overflow-y-auto">
+              <VolunteerSignupForm onSuccess={handleVolunteerSuccess} />
+            </div>
           </div>
         </div>
       )}
 
       {/* ==================================================================== */}
-      {/* MODAL 3: NGO SIGN-UP (Real POST /ngo/register)                       */}
+      {/* MODAL 3: NGO SIGN-UP                                                 */}
       {/* ==================================================================== */}
       {isNgoModalOpen && (
-        <div role="dialog" aria-modal="true" aria-labelledby="ngo-modal-title" className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
-          <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
-            <div className="bg-[#17324F] px-5 sm:px-6 py-4 text-white flex items-center justify-between">
-              <div className="flex items-center gap-3">
+        <div role="dialog" aria-modal="true" aria-labelledby="ngo-modal-title" className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-6">
+          <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden my-auto">
+            <div className="bg-[#17324F] px-4 sm:px-6 py-4 text-white flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 text-teal-400 flex items-center justify-center shrink-0">
                   <Building2 className="w-5 h-5" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 id="ngo-modal-title" className="text-lg font-bold leading-tight">Register Your NGO</h3>
-                  <p className="text-xs text-slate-300">Admin verification required before matching</p>
+                  <p className="text-xs text-slate-300">Accounts are awaiting verification before matching</p>
                 </div>
               </div>
-              <button type="button" onClick={() => setIsNgoModalOpen(false)} className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10" aria-label="Close modal">
+              <button type="button" onClick={() => setIsNgoModalOpen(false)} className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 shrink-0" aria-label="Close modal">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <form onSubmit={handleNgoSubmit} className="p-5 sm:p-6 space-y-3.5 max-h-[80vh] overflow-y-auto">
-              {ngoError && (
-                <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
-                  <span>{ngoError}</span>
-                </div>
-              )}
-              {ngoSuccess && (
-                <div role="status" className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
-                  <span>{ngoSuccess}</span>
-                </div>
-              )}
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Organization Name *</label>
-                <input required type="text" value={ngoForm.ngo_name} onChange={(e) => setNgoForm({ ...ngoForm, ngo_name: e.target.value })} placeholder="NGO name" className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Contact Person *</label>
-                  <input required type="text" value={ngoForm.owner_name} onChange={(e) => setNgoForm({ ...ngoForm, owner_name: e.target.value })} placeholder="Coordinator name" className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Email *</label>
-                  <input required type="email" value={ngoForm.email} onChange={(e) => setNgoForm({ ...ngoForm, email: e.target.value })} placeholder="contact@ngo.org" className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Location *</label>
-                  <input required type="text" value={ngoForm.location} onChange={(e) => setNgoForm({ ...ngoForm, location: e.target.value })} placeholder="City or district" className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Registration Number *</label>
-                  <input required type="text" value={ngoForm.reg_number} onChange={(e) => setNgoForm({ ...ngoForm, reg_number: e.target.value })} placeholder="Official registration ID" className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Description</label>
-                <textarea rows={3} value={ngoForm.description} onChange={(e) => setNgoForm({ ...ngoForm, description: e.target.value })} placeholder="Briefly describe your relief work" className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
-              </div>
-              <button type="submit" disabled={isSubmittingNgo} className="w-full min-h-[46px] px-5 py-2.5 bg-[#17324F] hover:bg-[#0E2338] disabled:opacity-60 text-white font-bold text-sm rounded-xl inline-flex items-center justify-center gap-2">
-                {isSubmittingNgo && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>{isSubmittingNgo ? 'Registering...' : 'Register NGO'}</span>
-              </button>
-              <a href={GOOGLE_FORMS.ngo} target="_blank" rel="noopener noreferrer" className="w-full py-1.5 text-xs font-semibold text-[#526277] hover:text-[#17324F] inline-flex items-center justify-center gap-1">
-                <span>Or use the Google Form instead</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </form>
+            <div className="p-4 sm:p-6 max-h-[80vh] overflow-y-auto">
+              <NgoSignupForm />
+            </div>
           </div>
         </div>
       )}

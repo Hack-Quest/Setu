@@ -21,6 +21,11 @@ import {
 import ApiService from '../services/api';
 import SetuNavbar from '../components/SetuNavbar';
 import SetuLogo from '../components/SetuLogo';
+import {
+  VOLUNTEER_SKILL_CATALOG,
+  volunteerHasSkill,
+  getCustomVolunteerSkills,
+} from '../constants/formOptions';
 
 export default function VolunteerProfilePage() {
   const navigate = useNavigate();
@@ -136,14 +141,7 @@ export default function VolunteerProfilePage() {
   const volLat = volunteer?.lat ?? volunteer?.latitude;
   const volLng = volunteer?.lng ?? volunteer?.longitude;
 
-  const knownSkills = [
-    { id: 'food', title: 'Food & Ration Distribution', description: 'Cooked meals packaging, crowd management, dry ration deliveries.' },
-    { id: 'first aid', title: 'First Aid & Triage', description: 'Emergency wound dressing, vital signs check, basic life support aid.' },
-    { id: 'medical', title: 'Clinical Medical Aid', description: 'Paramedic triage, emergency care, physician-supervised support.' },
-    { id: 'crowd', title: 'Camp & Crowd Coordination', description: 'Shelter registration, queue management, vulnerable family tracking.' },
-    { id: 'logistics', title: 'Depot Logistics & Packing', description: 'Inventory sorting, heavy relief pallet loading, inventory counting.' },
-    { id: 'transport', title: 'Emergency Transport & Evacuation', description: 'Rough terrain driving, patient transport, supply courier.' },
-  ];
+  const customSkills = getCustomVolunteerSkills(volunteer?.skills);
 
   return (
     <div className="min-h-screen bg-[#F7F9FC] text-[#17324F] antialiased flex flex-col font-sans">
@@ -230,8 +228,9 @@ export default function VolunteerProfilePage() {
                       <span>Tier 1 Verified</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-[#526277] border border-slate-300">
-                      Registered Responder
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-300">
+                      <Clock className="w-3.5 h-3.5 text-amber-700" />
+                      <span>Awaiting Verification</span>
                     </span>
                   )}
                   <span className="font-mono text-xs bg-white text-[#17324F] px-2.5 py-1 rounded-lg border border-[#D5E0EB] font-bold">
@@ -366,6 +365,14 @@ export default function VolunteerProfilePage() {
                   <strong className="text-sm font-bold text-[#17324F] mt-0.5 block">{volunteer.vehicle}</strong>
                 </div>
               )}
+              {!(volunteer?.ngo_verified || volunteer?.verified) && (
+                <div role="status" className="p-3 rounded-xl bg-amber-50 border border-amber-300 flex items-start gap-2.5 text-xs text-amber-950">
+                  <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Awaiting verification:</strong> Your responder account is pending verification by an NGO coordinator or administrator.
+                  </span>
+                </div>
+              )}
               <div className="p-3 rounded-xl bg-slate-50 border border-[#D5E0EB] flex items-start gap-2.5 text-xs text-[#526277]">
                 <Lock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                 <span>
@@ -394,34 +401,52 @@ export default function VolunteerProfilePage() {
           </div>
           <div className="p-5 bg-white">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {knownSkills.map((sk) => {
-                const isPossessed = (volunteer?.skills || []).some((vsk) =>
-                  String(vsk).toLowerCase().replace(/_/g, ' ').includes(sk.id)
-                );
+              {VOLUNTEER_SKILL_CATALOG.map((sk) => {
+                const isPossessed = volunteerHasSkill(volunteer?.skills, sk);
                 return (
                   <div
                     key={sk.id}
-                    className={`p-4 rounded-xl border transition ${
+                    className={`p-4 rounded-xl border transition min-w-0 ${
                       isPossessed
                         ? 'bg-[#E8F7F3] border-[#8DD9CA] text-[#17324F]'
-                        : 'bg-slate-50/60 border-slate-200 text-slate-500'
+                        : 'bg-slate-50/70 border-slate-200 text-slate-600'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-sm text-[#17324F]">{sk.title}</span>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-bold text-sm text-[#17324F] break-words">{sk.id}</span>
                       {isPossessed ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-teal-100 text-[#087653] shrink-0">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-teal-100 text-[#087653] shrink-0 whitespace-nowrap">
                           <CheckCircle2 className="w-3 h-3" />
-                          Active
+                          Registered
                         </span>
                       ) : (
-                        <span className="text-[11px] text-slate-400 font-medium shrink-0">Eligible</span>
+                        <span className="text-[11px] text-slate-600 bg-slate-200/70 px-2 py-0.5 rounded font-semibold shrink-0 whitespace-nowrap">
+                          Not listed
+                        </span>
                       )}
                     </div>
                     <p className="text-xs mt-1.5 leading-relaxed text-[#526277]">{sk.description}</p>
                   </div>
                 );
               })}
+
+              {customSkills.map((skill) => (
+                <div
+                  key={skill}
+                  className="p-4 rounded-xl border transition min-w-0 bg-[#E8F7F3] border-[#8DD9CA] text-[#17324F]"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-bold text-sm text-[#17324F] break-words">{skill}</span>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-teal-100 text-[#087653] shrink-0 whitespace-nowrap">
+                      <CheckCircle2 className="w-3 h-3" />
+                      Custom Skill
+                    </span>
+                  </div>
+                  <p className="text-xs mt-1.5 leading-relaxed text-[#526277]">
+                    Additional skill provided during volunteer registration.
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
         </section>

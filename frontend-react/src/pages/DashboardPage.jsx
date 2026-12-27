@@ -11,9 +11,7 @@ import {
   Radio,
   FileText,
   Building2,
-  Phone,
   Eye,
-  ExternalLink,
   AlertCircle,
   Sparkles,
   Search,
@@ -21,56 +19,23 @@ import {
   Activity,
   X
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import ApiService from '../services/api';
 import SetuLogo from '../components/SetuLogo';
 import SetuNavbar from '../components/SetuNavbar';
-
-const GOOGLE_FORM_NEED = "https://docs.google.com/forms/d/e/1FAIpQLSfpOTtIUbv4g216ME419DG_BqF_PCS1chJ0es47HRbkznNA1g/viewform";
+import { EmergencyReportForm } from '../components/SetuForms';
 
 export default function DashboardPage() {
-  const navigate = useNavigate();
   // --------------------------------------------------------------------------
   // Application State
   // --------------------------------------------------------------------------
   const [needs, setNeeds] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState(null);
-  const [systemMode, setSystemMode] = useState(ApiService.isMockMode() ? 'mock' : 'live');
+  const [systemMode] = useState(ApiService.isMockMode() ? 'mock' : 'live');
   const isMock = systemMode === 'mock';
   const [systemHealth, setSystemHealth] = useState(null);
-
-  // Form Inputs
-  const [reportText, setReportText] = useState('');
-  const [locationText, setLocationText] = useState('');
-  const [reportLat, setReportLat] = useState(null);
-  const [reportLng, setReportLng] = useState(null);
-  const [isLocating, setIsLocating] = useState(false);
-  const [reporterName, setReporterName] = useState('');
-  const [reporterPhone, setReporterPhone] = useState('');
-  const [reportError, setReportError] = useState(null);
-
-  const handleUseMyLocation = () => {
-    if (!navigator.geolocation) {
-      showToast('Location sharing is not supported in this browser.', 'error');
-      return;
-    }
-    setIsLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setReportLat(Number(pos.coords.latitude.toFixed(6)));
-        setReportLng(Number(pos.coords.longitude.toFixed(6)));
-        setIsLocating(false);
-      },
-      () => {
-        showToast('Could not access your location. Please type it in instead.', 'error');
-        setIsLocating(false);
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
-  };
 
   // UI Filters, Search, Modals
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -150,76 +115,16 @@ export default function DashboardPage() {
   };
 
   // --------------------------------------------------------------------------
-  // System Mode Controls
+  // Form Submission Handler (Report an Emergency)
   // --------------------------------------------------------------------------
-  const handleSignOut = () => {
-    ApiService.logout();
-    navigate('/login', { replace: true });
-  };
-
-  const session = ApiService.getAuthSession();
-
-  // --------------------------------------------------------------------------
-  // Form Submission (Report an Emergency)
-  // --------------------------------------------------------------------------
-  const handleSubmitReport = async (e) => {
-    e.preventDefault();
-    if (!reporterName.trim()) {
-      showToast('Please enter the reporter name.', 'error');
-      return;
-    }
-    if (!reporterPhone.trim()) {
-      showToast('Please enter a 10-digit contact phone number.', 'error');
-      return;
-    }
-    if (!locationText.trim() && (reportLat == null || reportLng == null)) {
-      showToast('Please enter a location or use your current location.', 'error');
-      return;
-    }
-    if (reportText.trim().length < 10) {
-      showToast('Please describe the emergency in at least 10 characters.', 'error');
-      return;
-    }
-
-    setIsSubmitting(true);
-    setReportError(null);
-    try {
-      const res = await ApiService.submitEmergencyReport({
-        reporter_name: reporterName.trim(),
-        description: reportText.trim(),
-        location_text: locationText.trim(),
-        lat: reportLat,
-        lng: reportLng,
-        reporter_phone: reporterPhone.trim(),
-      });
-
-      if (res.ok) {
-        setReportText('');
-        setLocationText('');
-        setReportLat(null);
-        setReportLng(null);
-        setReporterName('');
-        setReporterPhone('');
-        setReportError(null);
-        showToast(
-          systemMode === 'mock'
-            ? 'Emergency report recorded! (Processed locally with sample data)'
-            : 'Emergency report successfully submitted to dispatch!',
-          'success'
-        );
-        await loadData();
-      } else {
-        const msg = res.error || 'Could not submit emergency report.';
-        setReportError(msg);
-        showToast(msg, 'error');
-      }
-    } catch {
-      const msg = 'An unexpected network error occurred while submitting.';
-      setReportError(msg);
-      showToast(msg, 'error');
-    } finally {
-      setIsSubmitting(false);
-    }
+  const handleReportSuccess = async () => {
+    showToast(
+      systemMode === 'mock'
+        ? 'Emergency report recorded! (Processed locally with sample data)'
+        : 'Emergency report successfully submitted to dispatch!',
+      'success'
+    );
+    await loadData();
   };
 
   // --------------------------------------------------------------------------
@@ -669,18 +574,18 @@ export default function DashboardPage() {
                   </p>
 
                   {/* Key Operational Details */}
-                  <div className="grid grid-cols-2 gap-2 text-sm bg-slate-50 p-3 rounded-lg border border-slate-200">
-                    <div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm bg-slate-50 p-3 rounded-lg border border-slate-200">
+                    <div className="min-w-0">
                       <span className="text-xs font-semibold text-slate-500 uppercase block">Required Relief</span>
-                      <span className="font-bold text-slate-900">
+                      <span className="font-bold text-slate-900 break-words">
                         {need.quantity != null
                           ? `${need.quantity} ${need.unit || 'units'} (${need.item || need.need_type || need.help_needed || 'relief'})`
                           : (need.help_needed || need.category || need.disaster_type || 'Not specified')}
                       </span>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <span className="text-xs font-semibold text-slate-500 uppercase block">Location</span>
-                      <span className="font-bold text-slate-900 truncate block flex items-center gap-1">
+                      <span className="font-bold text-slate-900 flex items-center gap-1 min-w-0">
                         <MapPin className="w-3.5 h-3.5 text-teal-700 flex-shrink-0" />
                         <span className="truncate">{need.location_text || 'Location not provided'}</span>
                       </span>
@@ -723,164 +628,36 @@ export default function DashboardPage() {
           {/* ================================================================ */}
           {/* LEFT COLUMN: 4. Report Form & Active Responder Tasks              */}
           {/* ================================================================ */}
-          <div className="lg:col-span-5 space-y-6">
+          <div className="lg:col-span-5 space-y-6 min-w-0">
             
             {/* -------------------------------------------------------------- */}
             {/* 4. REPORT AN EMERGENCY FORM                                    */}
             {/* -------------------------------------------------------------- */}
             <section
               ref={reportFormRef}
-              className="bg-white rounded-2xl border-2 border-slate-300 shadow-sm overflow-hidden"
+              className="bg-white rounded-2xl border-2 border-slate-300 shadow-sm overflow-hidden min-w-0"
             >
-              <div className="bg-[#0F172A] text-white px-5 py-4 border-b border-slate-800 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <FileText className="w-5 h-5 text-teal-400" />
-                  <h3 className="text-lg font-bold tracking-tight">Report an Emergency</h3>
+              <div className="bg-[#0F172A] text-white px-4 sm:px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <FileText className="w-5 h-5 text-teal-400 shrink-0" />
+                  <h3 className="text-base sm:text-lg font-bold tracking-tight truncate">Report an Emergency</h3>
                 </div>
-                <span className="text-xs bg-teal-900 text-teal-200 px-2.5 py-0.5 rounded font-mono font-semibold border border-teal-700">
+                <span className="text-xs bg-teal-900 text-teal-200 px-2.5 py-0.5 rounded font-mono font-semibold border border-teal-700 shrink-0">
                   Intake
                 </span>
               </div>
 
-              <form onSubmit={handleSubmitReport} className="p-5 space-y-4">
-                {reportError && (
-                  <div role="alert" className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm space-y-2">
-                    <div className="flex items-start gap-2">
-                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
-                      <span>{reportError}</span>
-                    </div>
-                    <a
-                      href={GOOGLE_FORM_NEED}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 font-bold text-red-900 underline hover:text-red-700"
-                    >
-                      <span>Submit your report via the Google Form instead</span>
-                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                    </a>
-                  </div>
-                )}
-                
-                <div>
-                  <label htmlFor="report-textarea" className="block text-base font-bold text-[#0F172A] mb-1">
-                    What help is needed? <span className="text-red-600">*</span>
-                  </label>
-                  <p className="text-sm text-slate-600 mb-2 leading-relaxed">
-                    Please describe what supplies or assistance are needed, where, and for approximately how many people.
-                  </p>
-                  <textarea
-                    id="report-textarea"
-                    ref={reportInputRef}
-                    rows={4}
-                    value={reportText}
-                    onChange={(e) => setReportText(e.target.value)}
-                    placeholder="Example: 150 people at Meppadi Relief Camp urgently need drinking water and clean blankets."
-                    required
-                    minLength={10}
-                    className="w-full text-base p-3.5 bg-slate-50 border-2 border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-200 transition resize-y font-medium placeholder:text-slate-400"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="report-name" className="block text-sm font-bold text-[#0F172A] mb-1">
-                    Reporter Name <span className="text-red-600">*</span>
-                  </label>
-                  <input
-                    id="report-name"
-                    type="text"
-                    required
-                    value={reporterName}
-                    onChange={(e) => setReporterName(e.target.value)}
-                    placeholder="Your full name"
-                    className="w-full text-base px-3.5 py-2.5 bg-slate-50 border-2 border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:border-teal-600 font-medium"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <label htmlFor="report-location" className="block text-sm font-bold text-[#0F172A]">
-                        Location or Landmark {reportLat == null && <span className="text-red-600">*</span>}
-                      </label>
-                      <button
-                        type="button"
-                        disabled={isLocating}
-                        onClick={handleUseMyLocation}
-                        className="text-xs font-bold text-[#0D9488] hover:underline disabled:opacity-60"
-                      >
-                        {isLocating ? 'Locating...' : 'Use my location'}
-                      </button>
-                    </div>
-                    <div className="relative">
-                      <MapPin className="w-5 h-5 absolute left-3 top-3 text-slate-400 pointer-events-none" />
-                      <input
-                        id="report-location"
-                        type="text"
-                        required={reportLat == null}
-                        value={locationText}
-                        onChange={(e) => setLocationText(e.target.value)}
-                        placeholder="Area, landmark, and city"
-                        className="w-full text-base pl-10 pr-3 py-2.5 bg-slate-50 border-2 border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:border-teal-600 font-medium"
-                      />
-                    </div>
-                    {reportLat != null && reportLng != null && (
-                      <div className="text-xs text-emerald-700 font-semibold mt-1 flex items-center justify-between">
-                        <span>GPS attached: {reportLat}, {reportLng}</span>
-                        <button
-                          type="button"
-                          onClick={() => { setReportLat(null); setReportLng(null); }}
-                          className="text-slate-500 hover:text-slate-800 underline"
-                        >
-                          Clear
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <label htmlFor="report-phone" className="block text-sm font-bold text-[#0F172A] mb-1">
-                      Contact Phone <span className="text-red-600">*</span>
-                    </label>
-                    <div className="relative">
-                      <Phone className="w-5 h-5 absolute left-3 top-3 text-slate-400 pointer-events-none" />
-                      <input
-                        id="report-phone"
-                        type="tel"
-                        required
-                        value={reporterPhone}
-                        onChange={(e) => setReporterPhone(e.target.value)}
-                        placeholder="10-digit phone number"
-                        className="w-full text-base pl-10 pr-3 py-2.5 bg-slate-50 border-2 border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:border-teal-600 font-medium"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Tactile Submit Button (>= 48px Height) */}
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full min-h-[48px] px-6 py-3 bg-[#0D9488] hover:bg-[#0F766E] active:bg-teal-900 text-white font-bold text-base rounded-xl shadow-md transition flex items-center justify-center gap-2.5 border border-teal-800 focus:ring-4 focus:ring-teal-300 disabled:opacity-60 cursor-pointer"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <RefreshCw className="w-5 h-5 animate-spin" />
-                      <span>Recording &amp; Analyzing Report...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send className="w-5 h-5" />
-                      <span>Submit Emergency Report</span>
-                    </>
-                  )}
-                </button>
-
+              <div className="p-4 sm:p-5 space-y-3">
+                <EmergencyReportForm
+                  onSuccess={handleReportSuccess}
+                  descriptionRef={reportInputRef}
+                />
                 {systemMode === 'mock' && (
                   <p className="text-xs text-slate-500 text-center font-medium">
                     Notice: Operating in demo mode. This report will be processed locally using sample AI structuring and verification.
                   </p>
                 )}
-              </form>
+              </div>
             </section>
 
             {/* -------------------------------------------------------------- */}
@@ -1008,7 +785,7 @@ export default function DashboardPage() {
           {/* ================================================================ */}
           {/* RIGHT COLUMN: Live Coordinator Emergency Needs Feed               */}
           {/* ================================================================ */}
-          <div className="lg:col-span-7 space-y-4">
+          <div className="lg:col-span-7 space-y-4 min-w-0">
             
             {/* Filter and Search Bar */}
             <div className="bg-white p-4 sm:p-5 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3.5">
@@ -1228,8 +1005,8 @@ export default function DashboardPage() {
       {/* NEED DETAIL MODAL                                                    */}
       {/* -------------------------------------------------------------------- */}
       {selectedNeed && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl border-2 border-slate-300 max-w-2xl w-full p-6 shadow-2xl space-y-5 my-8">
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl border-2 border-slate-300 max-w-2xl w-full p-4 sm:p-6 shadow-2xl space-y-5 my-4 sm:my-8 max-h-[90vh] overflow-y-auto">
             
             {/* Modal Header */}
             <div className="flex items-start justify-between border-b border-slate-200 pb-3">
@@ -1262,7 +1039,7 @@ export default function DashboardPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                 <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
                   <span className="text-xs font-bold uppercase text-slate-500 block">Requested Supplies</span>
                   <span className="font-bold text-slate-900 text-base">{selectedNeed.item}</span>
