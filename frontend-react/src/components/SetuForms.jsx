@@ -88,11 +88,24 @@ export function EmergencyReportForm({
     setError(null);
     setIsLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
+        // Computers often guess from the network and can be many km out
+        const metres = pos.coords.accuracy;
+        if (metres > 1000) {
+          setError(
+            `Your device could only place you within ${Math.round(metres / 1000)} km. Please type the address instead.`
+          );
+          setIsLocating(false);
+          return;
+        }
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        const res = await ApiService.getPlaceName(lat, lng);
         setForm((prev) => ({
           ...prev,
-          lat: Number(pos.coords.latitude.toFixed(6)),
-          lng: Number(pos.coords.longitude.toFixed(6)),
+          lat,
+          lng,
+          location_text: (res.ok && res.data?.name) || prev.location_text,
         }));
         setIsLocating(false);
       },
@@ -310,7 +323,7 @@ export function EmergencyReportForm({
       <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs">
         <span className="text-[#526277] font-medium break-all">
           {form.lat != null && form.lng != null
-            ? `GPS coordinates attached: ${form.lat}, ${form.lng}`
+            ? `Check the address above. GPS point: ${form.lat}, ${form.lng}`
             : 'Optional: attach browser GPS coordinates (lat / lng).'}
         </span>
         <div className="flex items-center gap-3 shrink-0">
@@ -420,7 +433,7 @@ export function VolunteerSignupForm({ onSuccess }) {
       if (res.ok) {
         setForm(INITIAL_VOLUNTEER);
         setConfirmation(
-          'Volunteer registration received — your account is awaiting verification by an admin or NGO coordinator.'
+          'Volunteer registration received — you will get tasks once an admin has verified your account.'
         );
         onSuccess?.(res);
       } else {
@@ -700,7 +713,7 @@ export function NgoSignupForm({ onSuccess }) {
       const res = await ApiService.registerNGO(payload);
       if (res.ok) {
         setSuccess(
-          'NGO registered — awaiting verification. An administrator must verify your organization before you can review reports or run matching.'
+          'NGO registered. An admin must verify your organisation before your volunteers can be sent tasks.'
         );
         setForm(INITIAL_NGO);
         onSuccess?.(res);

@@ -184,6 +184,17 @@ def clean_volunteer(row: dict) -> dict:
     return row
 
 
+def set_volunteer_verified(doc_id: str, verified: bool) -> bool:
+    """Record an admin's decision. False if there is no such volunteer."""
+    with get_db_cursor(commit=True) as cur:
+        cur.execute(
+            "UPDATE volunteers SET ngo_verified = %s, updated_at = CURRENT_TIMESTAMP "
+            "WHERE id = %s RETURNING id",
+            (verified, doc_id),
+        )
+        return bool(cur.fetchone())
+
+
 def volunteer_exists(doc_id: str) -> bool:
     with get_db_cursor() as cur:
         cur.execute("SELECT 1 FROM volunteers WHERE id = %s", (doc_id,))

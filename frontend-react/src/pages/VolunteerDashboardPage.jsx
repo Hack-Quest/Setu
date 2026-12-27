@@ -40,6 +40,11 @@ export default function VolunteerDashboardPage() {
   // Telegram Connect State
   const [telegramLink, setTelegramLink] = useState(null);
   const [isConnectingTelegram, setIsConnectingTelegram] = useState(false);
+  const [hasTelegramBot, setHasTelegramBot] = useState(false);
+
+  useEffect(() => {
+    ApiService.getTelegramStatus().then((res) => setHasTelegramBot(Boolean(res.data?.enabled)));
+  }, []);
 
   // Filter Tabs: 'ALL' | 'IN_PROGRESS' | 'COMPLETED'
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -254,41 +259,6 @@ export default function VolunteerDashboardPage() {
       <SetuNavbar activePage="volunteer" />
 
       {/* ==================================================================== */}
-      {/* 2. COMPACT VOLUNTEER WORKSPACE TOOLBAR                               */}
-      {/* ==================================================================== */}
-      <div className="bg-[#17324F] text-white border-b border-slate-800 py-2 px-3 sm:px-6 text-xs">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 min-w-0">
-          <div className="flex items-center gap-2 min-w-0 flex-1">
-            <span className="px-2 py-0.5 rounded bg-teal-900/90 text-teal-200 border border-teal-700 font-bold uppercase text-[10px] tracking-wider shrink-0 whitespace-nowrap">
-              Volunteer Workspace
-            </span>
-            <span className="text-slate-300 truncate min-w-0 hidden sm:inline">
-              Assignments routed by the SETU backend matching engine for this responder.
-            </span>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Link
-              to="/volunteer-profile"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-teal-200 border border-slate-600 font-bold whitespace-nowrap"
-            >
-              <User className="w-3.5 h-3.5" />
-              <span>My Profile</span>
-            </Link>
-            <button
-              type="button"
-              onClick={loadVolunteerData}
-              disabled={isLoading}
-              className="h-7 px-2.5 bg-slate-800 hover:bg-slate-700 text-teal-300 rounded-md border border-slate-600 text-xs font-bold flex items-center gap-1.5 transition"
-              title="Refresh tasks"
-            >
-              <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>Sync</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ==================================================================== */}
       {/* 3. VOLUNTEER IDENTITY & AVAILABILITY STATUS BAR                      */}
       {/* ==================================================================== */}
       <section className="bg-white border-b border-[#D5E0EB] py-4 sm:py-5">
@@ -298,12 +268,12 @@ export default function VolunteerDashboardPage() {
             <div className="space-y-1">
               <div className="flex items-center gap-2.5 flex-wrap">
                 <h1 className="text-xl sm:text-2xl font-extrabold text-[#17324F] tracking-tight break-words">
-                  {volunteer?.name || 'Field Responder'}
+                  {volunteer?.name || 'Volunteer'}
                 </h1>
                 {(volunteer?.verified || volunteer?.ngo_verified) ? (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-[#16877F] border border-teal-200">
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Tier {volunteer.tier || 1} Responder</span>
+                    <span>Verified</span>
                   </span>
                 ) : (volunteer || justRegistered) ? (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-300">
@@ -319,17 +289,17 @@ export default function VolunteerDashboardPage() {
                   className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-bold text-teal-700 bg-teal-50 border border-teal-200 hover:bg-teal-100 transition"
                 >
                   <User className="w-3 h-3" />
-                  <span>View Full Profile &rarr;</span>
+                  <span>My Profile</span>
                 </Link>
               </div>
               <p className="text-xs sm:text-sm text-[#526277] font-medium break-words">
-                {volunteer?.role_title || 'Emergency Logistics Responder'} • Skills: {volunteer?.skills?.length ? volunteer.skills.map((s) => String(s).replace(/_/g, ' ')).join(', ') : 'None listed'}
+                {volunteer?.role_title || 'Volunteer'} • Skills: {volunteer?.skills?.length ? volunteer.skills.map((s) => String(s).replace(/_/g, ' ')).join(', ') : 'None listed'}
               </p>
             </div>
 
             {/* Availability Toggle (mock mode only — not exposed by backend) */}
             <div className="flex items-center gap-2 self-start sm:self-auto shrink-0 flex-wrap">
-              {!isMock && (
+              {!isMock && hasTelegramBot && (
                 <button
                   type="button"
                   disabled={isConnectingTelegram}
@@ -384,8 +354,7 @@ export default function VolunteerDashboardPage() {
               <div className="space-y-0.5 min-w-0">
                 <div className="font-bold text-amber-900">Account Awaiting Verification</div>
                 <p className="leading-snug">
-                  Your volunteer account is registered and awaiting verification by an admin or NGO coordinator.
-                  Priority dispatch assignments will begin once verified.
+                  An admin needs to verify your account. You will get tasks after that.
                 </p>
               </div>
             </div>
@@ -516,7 +485,7 @@ export default function VolunteerDashboardPage() {
                     <div className="flex items-center gap-2">
                       <span className="font-mono">{task.assignment_id || task.id}</span>
                       <span>•</span>
-                      <span>Need Ref: {task.need_id || task.id}</span>
+                      <span>Report: {task.need_id || task.id}</span>
                     </div>
 
                     <div>
@@ -552,7 +521,7 @@ export default function VolunteerDashboardPage() {
                     {/* Supplies & Title */}
                     <div className="space-y-1">
                       <div className="text-xs uppercase tracking-wider font-bold text-slate-500">
-                        Mission Payload
+                        Task
                       </div>
                       <h2 className="text-lg sm:text-xl font-black text-[#17324F] leading-snug">
                         {task.supplies || task.summary_en || task.description || (task.quantity != null ? `${task.quantity} ${task.unit || 'units'} of emergency relief` : 'Emergency assignment')}
@@ -564,7 +533,7 @@ export default function VolunteerDashboardPage() {
                       <div className="flex items-start justify-between gap-3 flex-wrap">
                         <div className="space-y-1">
                           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                            Drop-off Destination
+                            Where
                           </span>
                           <div className="flex items-center gap-2 text-sm font-bold text-[#17324F]">
                             <MapPin className="w-4 h-4 text-red-600 shrink-0" />
@@ -655,7 +624,7 @@ export default function VolunteerDashboardPage() {
                           className="flex-1 min-h-[48px] px-5 py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm sm:text-base rounded-xl shadow-xs transition flex items-center justify-center gap-2"
                         >
                           <CheckCircle2 className="w-5 h-5 shrink-0" />
-                          <span>Confirm Delivery &amp; Close Task</span>
+                          <span>Mark as done</span>
                         </button>
                       )}
 
@@ -666,7 +635,7 @@ export default function VolunteerDashboardPage() {
                         title="Emergency SOS Contact"
                       >
                         <AlertOctagon className="w-4 h-4 text-red-600 shrink-0" />
-                        <span>Field SOS (112)</span>
+                        <span>Call 112</span>
                       </a>
                     </div>
                   </div>
@@ -767,11 +736,9 @@ export default function VolunteerDashboardPage() {
         <div className="max-w-4xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <SetuLogo variant="light" iconSize={24} showTagline={false} />
-            <span>SETU Volunteer Field Workspace • Built with Bharat 4.0</span>
+            <span>SETU</span>
           </div>
           <div className="flex items-center gap-4 font-semibold text-[#16877F]">
-            <Link to="/ngo-dashboard" className="hover:underline">NGO Depot</Link>
-            <Link to="/dashboard" className="hover:underline">Coordinator Panel</Link>
             <Link to="/" className="hover:underline">Home</Link>
           </div>
         </div>

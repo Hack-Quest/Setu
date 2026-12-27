@@ -110,12 +110,6 @@ export default function SetuNavbar({ activePage: _activePage = '' }) {
             How It Works
           </a>
           <a
-            href={getSectionHref('participate')}
-            className="hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 rounded px-1 py-1 transition-colors whitespace-nowrap"
-          >
-            Participate
-          </a>
-          <a
             href={getSectionHref('impact')}
             className="hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 rounded px-1 py-1 transition-colors whitespace-nowrap"
           >
@@ -139,35 +133,41 @@ export default function SetuNavbar({ activePage: _activePage = '' }) {
 
         {/* Desktop Operational Action Buttons (>= 1024px) */}
         <div className="hidden lg:flex items-center gap-1.5 xl:gap-2 shrink-0">
-          <Link
-            to="/ngo-dashboard"
-            className={getButtonClass(isNgoActive)}
-            aria-current={isNgoActive ? 'page' : undefined}
-            title="NGO Depot Dashboard"
-          >
-            <Building2 className={`w-3.5 h-3.5 shrink-0 ${isNgoActive ? 'text-white' : 'text-slate-300'}`} />
-            <span>NGO Depot</span>
-          </Link>
+          {session?.role === 'ngo' && (
+            <Link
+              to="/ngo-dashboard"
+              className={getButtonClass(isNgoActive)}
+              aria-current={isNgoActive ? 'page' : undefined}
+              title="NGO Depot Dashboard"
+            >
+              <Building2 className={`w-3.5 h-3.5 shrink-0 ${isNgoActive ? 'text-white' : 'text-slate-300'}`} />
+              <span>My NGO</span>
+            </Link>
+          )}
 
-          <Link
-            to="/volunteer-dashboard"
-            className={getButtonClass(isVolunteerActive)}
-            aria-current={isVolunteerActive ? 'page' : undefined}
-            title={isVolunteerProfile ? 'Volunteer Hub (Profile View)' : 'Volunteer Hub'}
-          >
-            <Users className={`w-3.5 h-3.5 shrink-0 ${isVolunteerActive ? 'text-white' : 'text-slate-300'}`} />
-            <span>Volunteer</span>
-          </Link>
+          {session?.role === 'volunteer' && (
+            <Link
+              to="/volunteer-dashboard"
+              className={getButtonClass(isVolunteerActive)}
+              aria-current={isVolunteerActive ? 'page' : undefined}
+              title={isVolunteerProfile ? 'Volunteer Hub (Profile View)' : 'Volunteer Hub'}
+            >
+              <Users className={`w-3.5 h-3.5 shrink-0 ${isVolunteerActive ? 'text-white' : 'text-slate-300'}`} />
+              <span>My Tasks</span>
+            </Link>
+          )}
 
-          <Link
-            to="/dashboard"
-            className={getButtonClass(isCoordinatorActive)}
-            aria-current={isCoordinatorActive ? 'page' : undefined}
-            title="Coordinator Dashboard"
-          >
-            <ShieldAlert className={`w-3.5 h-3.5 shrink-0 ${isCoordinatorActive ? 'text-white' : 'text-slate-300'}`} />
-            <span>Coordinator</span>
-          </Link>
+          {session?.role === 'admin' && (
+            <Link
+              to="/dashboard"
+              className={getButtonClass(isCoordinatorActive)}
+              aria-current={isCoordinatorActive ? 'page' : undefined}
+              title="Coordinator Dashboard"
+            >
+              <ShieldAlert className={`w-3.5 h-3.5 shrink-0 ${isCoordinatorActive ? 'text-white' : 'text-slate-300'}`} />
+              <span>Coordinator</span>
+            </Link>
+          )}
 
           {session?.role === 'admin' && (
             <Link
@@ -177,7 +177,7 @@ export default function SetuNavbar({ activePage: _activePage = '' }) {
               title="Admin Verification Console"
             >
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-              <span>Admin</span>
+              <span>Verify People</span>
             </Link>
           )}
 
@@ -244,9 +244,6 @@ export default function SetuNavbar({ activePage: _activePage = '' }) {
             <a href={getSectionHref('how-it-works')} onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-white/[0.08] hover:text-white transition-colors">
               How It Works
             </a>
-            <a href={getSectionHref('participate')} onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-white/[0.08] hover:text-white transition-colors">
-              Participate
-            </a>
             <a href={getSectionHref('impact')} onClick={() => setMobileMenuOpen(false)} className="py-2 px-3 rounded-lg hover:bg-white/[0.08] hover:text-white transition-colors">
               Impact
             </a>
@@ -259,22 +256,28 @@ export default function SetuNavbar({ activePage: _activePage = '' }) {
           </nav>
 
           <div className="pt-2.5 border-t border-slate-700 grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <Link to="/ngo-dashboard" onClick={() => setMobileMenuOpen(false)} className={getMobileButtonClass(isNgoActive)}>
-              <Building2 className={`w-4 h-4 shrink-0 ${isNgoActive ? 'text-white' : 'text-slate-300'}`} />
-              <span>NGO Depot</span>
-            </Link>
-            <Link to="/volunteer-dashboard" onClick={() => setMobileMenuOpen(false)} className={getMobileButtonClass(isVolunteerActive)}>
-              <Users className={`w-4 h-4 shrink-0 ${isVolunteerActive ? 'text-white' : 'text-slate-300'}`} />
-              <span>Volunteer Hub</span>
-            </Link>
-            <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className={getMobileButtonClass(isCoordinatorActive)}>
-              <ShieldAlert className={`w-4 h-4 shrink-0 ${isCoordinatorActive ? 'text-white' : 'text-slate-300'}`} />
-              <span>Coordinator Dashboard</span>
-            </Link>
+            {session?.role === 'ngo' && (
+              <Link to="/ngo-dashboard" onClick={() => setMobileMenuOpen(false)} className={getMobileButtonClass(isNgoActive)}>
+                <Building2 className={`w-4 h-4 shrink-0 ${isNgoActive ? 'text-white' : 'text-slate-300'}`} />
+                <span>My NGO</span>
+              </Link>
+            )}
+            {session?.role === 'volunteer' && (
+              <Link to="/volunteer-dashboard" onClick={() => setMobileMenuOpen(false)} className={getMobileButtonClass(isVolunteerActive)}>
+                <Users className={`w-4 h-4 shrink-0 ${isVolunteerActive ? 'text-white' : 'text-slate-300'}`} />
+                <span>My Tasks</span>
+              </Link>
+            )}
+            {session?.role === 'admin' && (
+              <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className={getMobileButtonClass(isCoordinatorActive)}>
+                <ShieldAlert className={`w-4 h-4 shrink-0 ${isCoordinatorActive ? 'text-white' : 'text-slate-300'}`} />
+                <span>Coordinator</span>
+              </Link>
+            )}
             {session?.role === 'admin' && (
               <Link to="/admin" onClick={() => setMobileMenuOpen(false)} className={getMobileButtonClass(isAdminActive)}>
                 <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span>Admin Verification</span>
+                <span>Verify People</span>
               </Link>
             )}
             <Link to="/signup" onClick={() => setMobileMenuOpen(false)} className={getMobileButtonClass(currentPath === '/signup')}>
@@ -288,7 +291,7 @@ export default function SetuNavbar({ activePage: _activePage = '' }) {
             ) : (
               <Link to="/login" onClick={() => setMobileMenuOpen(false)} className={getMobileButtonClass(currentPath === '/login')}>
                 <LogIn className="w-4 h-4 shrink-0" />
-                <span>Sign In (Email Code)</span>
+                <span>Sign In</span>
               </Link>
             )}
           </div>

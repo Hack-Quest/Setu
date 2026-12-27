@@ -2,20 +2,18 @@
 Tests for the permission checks in backend/auth.py. The root conftest.py fakes
 the database and blocks the network.
 """
-from unittest.mock import patch
-
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
-from backend.auth import SECRET_TOKEN, generate_token, require_verified_ngo
+from backend.auth import SECRET_TOKEN, generate_token, require_admin
 
 # A tiny app with one protected route, so the check is tested as routes use it
 app = FastAPI()
 
 
 @app.get("/protected")
-def protected(token: dict = Depends(require_verified_ngo)):
+def protected(token: dict = Depends(require_admin)):
     return {"role": token["role"]}
 
 
@@ -50,16 +48,6 @@ def test_admin_removed_from_the_list_is_403(monkeypatch):
     assert call(user_token("admin")).status_code == 403
 
 
-def test_verified_ngo_is_allowed():
-    with patch("backend.auth.get_ngo", return_value={"verified": True}):
-        assert call(user_token("ngo")).status_code == 200
-
-
-@pytest.mark.parametrize("ngo", [{"verified": False}, {"verified": None}, None])
-def test_unverified_or_missing_ngo_is_403(ngo):
-    with patch("backend.auth.get_ngo", return_value=ngo):
-        assert call(user_token("ngo")).status_code == 403
-
-
-def test_volunteer_is_403():
-    assert call(user_token("volunteer")).status_code == 403
+@pytest.mark.parametrize("role", ["ngo", "volunteer"])
+def test_others_are_403(role):
+    assert call(user_token(role)).status_code == 403

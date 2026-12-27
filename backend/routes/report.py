@@ -4,13 +4,13 @@ Public emergency reporting from the website. No login.
 It runs the same process_and_save_need() as POST /need and the Google Form
 webhook, so every report is scored and dispatched the same way.
 """
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from backend.models import NeedInput
 from backend.routes.need import process_and_save_need
 from backend.shared import limiter, manager
-from database.geocoding import get_coordinates
+from database.geocoding import get_coordinates, get_place_name
 
 router = APIRouter()
 
@@ -54,6 +54,17 @@ class ReportInput(BaseModel):
     def has_coordinates(self) -> bool:
         # 0,0 is what a failed location lookup looks like, so treat it as missing
         return self.lat is not None and self.lng is not None and (self.lat, self.lng) != (0, 0)
+
+
+@router.get("/report/place")
+@limiter.limit("10/minute")
+def place_name(request: Request, lat: float = Query(ge=-90, le=90),
+               lng: float = Query(ge=-180, le=180)):
+    """The name to show for a reporter's GPS point, so they can check it."""
+    name = get_place_name(lat, lng)
+    if not name:
+        raise HTTPException(status_code=404, detail="No place name found")
+    return {"name": name[:300]}
 
 
 # A plain `def`, so FastAPI runs the slow AI and database calls in a thread

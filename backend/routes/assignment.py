@@ -23,7 +23,7 @@ def accept_need(
     - Enforces volunteer existence, capacity/availability, skill compatibility,
       and Tier 1 verification for sensitive cases.
     """
-    from backend.routes.match import is_sensitive_case, is_skill_compatible
+    from backend.routes.match import is_skill_compatible
 
     # 1. Resolve volunteer identity
     token_uid = None
@@ -111,11 +111,11 @@ def accept_need(
     if need_status != "open":
         raise HTTPException(status_code=409, detail="Report is not open")
 
-    # 5. Check eligibility: Tier 1 for sensitive cases, and skill compatibility
-    if is_sensitive_case(need) and not vol.get("ngo_verified"):
+    # 5. Check eligibility: verified volunteers only, with the right skills
+    if not vol.get("ngo_verified"):
         raise HTTPException(
             status_code=403,
-            detail="Sensitive case requires Tier 1 NGO verification.",
+            detail="Your account is awaiting verification.",
         )
 
     if not is_skill_compatible(need, vol):

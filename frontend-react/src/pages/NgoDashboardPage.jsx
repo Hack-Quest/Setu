@@ -12,7 +12,6 @@ import {
   Users,
   Phone,
   Layers,
-  Sparkles,
   X,
   FileText,
   Clock,
@@ -33,9 +32,7 @@ export default function NgoDashboardPage() {
   const [matchedNeeds, setMatchedNeeds] = useState([]);
   const [dispatches, setDispatches] = useState([]);
   const [managedVolunteers, setManagedVolunteers] = useState([]);
-  const [reviewNeeds, setReviewNeeds] = useState([]);
   const [ngoStats, setNgoStats] = useState(null);
-  const [isRunningMatch, setIsRunningMatch] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [toast, setToast] = useState(null);
@@ -102,14 +99,6 @@ export default function NgoDashboardPage() {
           setDispatches(active);
           setMatchedNeeds(active);
 
-          if (ngo.verified) {
-            const revRes = await ApiService.getReviewNeeds();
-            if (revRes.ok) {
-              setReviewNeeds(revRes.data?.reports || []);
-            }
-          } else {
-            setReviewNeeds([]);
-          }
         } else {
           showToast(dashRes.error || `Could not load NGO dashboard (${activeId})`, 'error');
         }
@@ -148,45 +137,6 @@ export default function NgoDashboardPage() {
       showToast('Error loading NGO workspace data', 'error');
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const handleRunMatching = async () => {
-    setIsRunningMatch(true);
-    try {
-      const res = await ApiService.runMatch();
-      if (res.ok) {
-        const made = res.data?.total_matches_made ?? 0;
-        const processed = res.data?.total_needs_processed ?? 0;
-        showToast(`Matching complete: ${made} matched out of ${processed} processed.`, 'success');
-        await loadDashboardData();
-      } else {
-        showToast(res.error || 'Could not run matching.', 'error');
-      }
-    } finally {
-      setIsRunningMatch(false);
-    }
-  };
-
-  const handleReviewDecision = async (needId, approve) => {
-    setActionLoadingId(needId);
-    try {
-      const res = approve
-        ? await ApiService.approveNeed(needId)
-        : await ApiService.rejectNeed(needId);
-      if (res.ok) {
-        showToast(
-          approve
-            ? (res.data?.matched ? 'Report approved and matched to a volunteer.' : 'Report approved.')
-            : 'Report rejected.',
-          'success'
-        );
-        await loadDashboardData();
-      } else {
-        showToast(res.error || 'Could not update report review status.', 'error');
-      }
-    } finally {
-      setActionLoadingId(null);
     }
   };
 
@@ -295,28 +245,6 @@ export default function NgoDashboardPage() {
       <SetuNavbar activePage="ngo" />
 
       {/* ==================================================================== */}
-      {/* 2. COMPACT NGO WORKSPACE TOOLBAR                                     */}
-      {/* ==================================================================== */}
-      <div className="bg-[#17324F] text-white border-b border-slate-800 py-2 px-4 sm:px-6 text-xs">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-2">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-2">
-            <span className="px-2 py-0.5 rounded bg-teal-900/90 text-teal-200 border border-teal-700 font-bold uppercase text-[10px] tracking-wider shrink-0 whitespace-nowrap">
-              NGO Workspace
-            </span>
-            <span className="text-slate-300">
-              The SETU backend matching engine determines needs allocation and dispatches.
-            </span>
-          </div>
-          {systemMode === 'mock' && (
-            <span className="text-amber-300 font-medium shrink-0 flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Demo sample data</span>
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* ==================================================================== */}
       {/* 3. NGO PROFILE HEADER HERO                                           */}
       {/* ==================================================================== */}
       <section className="bg-white border-b border-[#E1E8F0] py-6 sm:py-8">
@@ -325,12 +253,12 @@ export default function NgoDashboardPage() {
             <div className="space-y-1.5">
               <div className="flex items-center gap-3 flex-wrap">
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-[#17324F] tracking-tight break-words">
-                  {currentNgo?.name || 'NGO Resource Depot'}
+                  {currentNgo?.name || 'Your NGO'}
                 </h1>
                 {currentNgo?.verified ? (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-[#16877F] border border-teal-200">
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Verified Relief Partner</span>
+                    <span>Verified</span>
                   </span>
                 ) : currentNgo ? (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-300">
@@ -367,23 +295,11 @@ export default function NgoDashboardPage() {
                 onClick={loadDashboardData}
                 disabled={isLoading}
                 className="h-10 px-3.5 bg-white hover:bg-slate-50 text-[#17324F] font-bold text-xs sm:text-sm rounded-xl border border-slate-300 shadow-xs transition flex items-center gap-2"
-                title="Refresh latest backend data"
+                title="Refresh"
               >
                 <RefreshCw className={`w-4 h-4 text-[#16877F] ${isLoading ? 'animate-spin' : ''}`} />
-                <span>Sync Data</span>
+                <span>Refresh</span>
               </button>
-
-              {!isMock && currentNgo?.verified && (
-                <button
-                  type="button"
-                  onClick={handleRunMatching}
-                  disabled={isRunningMatch}
-                  className="h-10 px-4 bg-[#16877F] hover:bg-teal-800 disabled:opacity-60 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition flex items-center gap-2"
-                >
-                  <Sparkles className={`w-4 h-4 ${isRunningMatch ? 'animate-spin' : ''}`} />
-                  <span>{isRunningMatch ? 'Matching...' : 'Run Matching'}</span>
-                </button>
-              )}
 
               {isMock && (
                 <button
@@ -412,8 +328,7 @@ export default function NgoDashboardPage() {
               <div className="space-y-0.5 min-w-0">
                 <div className="font-bold text-amber-900">Account Awaiting Verification</div>
                 <p className="leading-snug">
-                  Your organization is registered and awaiting verification by an administrator.
-                  You will be able to review held reports and run automated matching once verified.
+                  An admin needs to verify your organisation. Until then your volunteers are not sent tasks.
                 </p>
               </div>
             </div>
@@ -429,7 +344,7 @@ export default function NgoDashboardPage() {
                   : 'border-transparent text-[#526277] hover:text-[#17324F]'
               }`}
             >
-              Overview &amp; Metrics
+              Overview
             </button>
             {isMock && (
               <button
@@ -456,26 +371,11 @@ export default function NgoDashboardPage() {
                   : 'border-transparent text-[#526277] hover:text-[#17324F]'
               }`}
             >
-              <span>Matched Needs</span>
+              <span>Requests</span>
               <span className="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">
                 {matchedNeeds.length}
               </span>
             </button>
-            {!isMock && currentNgo?.verified && (
-              <button
-                onClick={() => setActiveTab('review')}
-                className={`pb-3 px-3 text-sm font-bold border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
-                  activeTab === 'review'
-                    ? 'border-[#16877F] text-[#16877F]'
-                    : 'border-transparent text-[#526277] hover:text-[#17324F]'
-                }`}
-              >
-                <span>Needs Review</span>
-                <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-bold">
-                  {reviewNeeds.length}
-                </span>
-              </button>
-            )}
             <button
               onClick={() => setActiveTab('dispatches')}
               className={`pb-3 px-3 text-sm font-bold border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
@@ -484,7 +384,7 @@ export default function NgoDashboardPage() {
                   : 'border-transparent text-[#526277] hover:text-[#17324F]'
               }`}
             >
-              <span>Dispatch Management</span>
+              <span>Volunteer Tasks</span>
               <span className="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">
                 {dispatches.length}
               </span>
@@ -505,19 +405,10 @@ export default function NgoDashboardPage() {
             aria-labelledby="overview-heading"
             className="relative rounded-2xl border border-[#D5E0EB] shadow-sm overflow-hidden p-4 sm:p-5"
           >
-            <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none z-0" aria-hidden="true">
-              <img
-                src="https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?q=80&w=1600&auto=format&fit=crop"
-                alt=""
-                className="w-full h-full object-cover object-center blur-[2px] scale-105"
-                loading="lazy"
-              />
-              <div className="absolute inset-0 bg-white/[0.88] sm:bg-white/85" />
-            </div>
             <div className="relative z-10 space-y-3.5">
               <h2 id="overview-heading" className="text-lg sm:text-xl font-bold text-[#17324F] flex items-center gap-2">
                 <Layers className="w-5 h-5 text-[#16877F]" />
-                <span>Operational Depot Status</span>
+                <span>At a glance</span>
               </h2>
 
               <div className={`grid grid-cols-1 sm:grid-cols-2 ${isMock ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`}>
@@ -555,10 +446,10 @@ export default function NgoDashboardPage() {
                   </div>
                   <div className="flex items-baseline gap-2 mt-2.5">
                     <span className="text-3xl font-bold text-[#17324F]">{matchedNeeds.length}</span>
-                    <span className="text-xs text-slate-600 font-medium">routed by backend</span>
+                    <span className="text-xs text-slate-600 font-medium">for your volunteers</span>
                   </div>
                   <div className="text-xs text-slate-600 pt-2.5 mt-2.5 border-t border-[#AFCBFF]/50">
-                    Verified distress assignments
+                    Sent to your volunteers
                   </div>
                 </div>
 
@@ -567,17 +458,17 @@ export default function NgoDashboardPage() {
                   className="bg-[#FFF6E5] p-4 rounded-xl border border-[#F6D28A] border-t-4 border-t-[#D97706] shadow-sm cursor-pointer transition flex flex-col justify-between"
                 >
                   <div className="flex items-center justify-between text-slate-600">
-                    <span className="text-xs font-semibold uppercase tracking-wider">Active Dispatches</span>
+                    <span className="text-xs font-semibold uppercase tracking-wider">Active Tasks</span>
                     <div className="w-8 h-8 rounded-lg bg-[#FFE7B8] text-[#D97706] flex items-center justify-center">
                       <Truck className="w-4 h-4" />
                     </div>
                   </div>
                   <div className="flex items-baseline gap-2 mt-2.5">
                     <span className="text-3xl font-bold text-[#17324F]">{activeDispatches.length}</span>
-                    <span className="text-xs text-slate-600 font-medium">active missions</span>
+                    <span className="text-xs text-slate-600 font-medium">in progress</span>
                   </div>
                   <div className="text-xs text-slate-600 pt-2.5 mt-2.5 border-t border-[#F6D28A]/50">
-                    Assigned to field responders
+                    Not finished yet
                   </div>
                 </div>
 
@@ -586,17 +477,17 @@ export default function NgoDashboardPage() {
                   className="bg-[#EAF8F0] p-4 rounded-xl border border-[#A7DFC2] border-t-4 border-t-[#07805A] shadow-sm cursor-pointer transition flex flex-col justify-between"
                 >
                   <div className="flex items-center justify-between text-slate-600">
-                    <span className="text-xs font-semibold uppercase tracking-wider">Fulfilled Deliveries</span>
+                    <span className="text-xs font-semibold uppercase tracking-wider">Done</span>
                     <div className="w-8 h-8 rounded-lg bg-[#CEF2DE] text-[#07805A] flex items-center justify-center">
                       <CheckCircle2 className="w-4 h-4" />
                     </div>
                   </div>
                   <div className="flex items-baseline gap-2 mt-2.5">
                     <span className="text-3xl font-bold text-[#17324F]">{completedDispatches.length}</span>
-                    <span className="text-xs text-slate-600 font-medium">verified on site</span>
+                    <span className="text-xs text-slate-600 font-medium">finished</span>
                   </div>
                   <div className="text-xs text-[#07805A] font-semibold pt-2.5 mt-2.5 border-t border-[#A7DFC2]/50">
-                    Confirmed handovers
+                    Closed tasks
                   </div>
                 </div>
               </div>
@@ -774,10 +665,10 @@ export default function NgoDashboardPage() {
               <div>
                 <h2 id="needs-heading" className="text-xl font-bold text-[#17324F] flex items-center gap-2">
                   <FileText className="w-5 h-5 text-[#16877F]" />
-                  <span>Incoming Backend-Matched Emergency Requests</span>
+                  <span>Requests your volunteers are on</span>
                 </h2>
                 <p className="text-xs sm:text-sm text-[#526277] mt-0.5">
-                  Verified emergency distress reports routed to {currentNgo?.name} by the SETU matching engine.
+                  Reports matched to volunteers of {currentNgo?.name}.
                 </p>
               </div>
               <span className="text-xs font-bold text-slate-500 bg-slate-100 px-3 py-1 rounded-lg self-start sm:self-auto">
@@ -914,7 +805,7 @@ export default function NgoDashboardPage() {
               <div>
                 <h2 id="dispatch-heading" className="text-xl font-bold text-[#17324F] flex items-center gap-2">
                   <Truck className="w-5 h-5 text-[#16877F]" />
-                  <span>Relief Dispatch &amp; Delivery Management</span>
+                  <span>Volunteer Tasks</span>
                 </h2>
                 <p className="text-xs sm:text-sm text-[#526277] mt-0.5">
                   Track field dispatches assigned from {currentNgo?.name} depot to volunteer couriers.
@@ -923,7 +814,7 @@ export default function NgoDashboardPage() {
 
               <div className="flex items-center gap-2">
                 <span className="px-2.5 py-1 bg-teal-50 text-teal-800 text-xs font-bold rounded-lg border border-teal-200">
-                  {activeDispatches.length} Active Missions
+                  {activeDispatches.length} Active
                 </span>
               </div>
             </div>
@@ -1095,87 +986,6 @@ export default function NgoDashboardPage() {
           </section>
         )}
 
-        {/* Needs Review Queue (GET /need/review — verified NGOs only) */}
-        {!isMock && currentNgo?.verified && (activeTab === 'overview' || activeTab === 'review') && (
-          <section aria-labelledby="review-heading" className="bg-white rounded-2xl border border-[#E1E8F0] shadow-xs overflow-hidden">
-            <div className="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between gap-4">
-              <div>
-                <h2 id="review-heading" className="text-xl font-bold text-[#17324F] flex items-center gap-2">
-                  <AlertTriangle className="w-5 h-5 text-amber-600" />
-                  <span>Needs Review</span>
-                </h2>
-                <p className="text-xs sm:text-sm text-[#526277] mt-0.5">
-                  Reports held for human review. Approve to open and auto-match, or reject.
-                </p>
-              </div>
-              <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-xs font-bold">
-                {reviewNeeds.length} waiting
-              </span>
-            </div>
-            {reviewNeeds.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-500">
-                No reports awaiting review right now.
-              </div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {reviewNeeds.map((item) => (
-                  <div key={item.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1.5 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-xs font-bold bg-[#17324F] text-white px-2 py-0.5 rounded">
-                          {item.id}
-                        </span>
-                        {item.severity && (
-                          <span className="text-xs font-bold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-900">
-                            {item.severity}
-                          </span>
-                        )}
-                        {item.trust_score != null && (
-                          <span className="text-xs font-semibold text-slate-600">
-                            Trust: {item.trust_score}/100
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-sm font-medium text-[#17324F]">
-                        {item.description || 'No description provided'}
-                      </p>
-                      <div className="text-xs text-slate-500 flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-[#16877F]" />
-                        <span>{item.location_text || 'Location not provided'}</span>
-                      </div>
-                      {Array.isArray(item.reasons) && item.reasons.length > 0 && (
-                        <ul className="list-disc list-inside text-xs text-slate-600 pt-1">
-                          {item.reasons.map((reason, idx) => (
-                            <li key={idx}>{reason}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        disabled={actionLoadingId === item.id}
-                        onClick={() => handleReviewDecision(item.id, true)}
-                        className="px-4 py-2 rounded-lg bg-[#16877F] hover:bg-teal-800 text-white text-xs font-bold disabled:opacity-60"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        disabled={actionLoadingId === item.id}
-                        onClick={() => handleReviewDecision(item.id, false)}
-                        className="px-4 py-2 rounded-lg bg-white hover:bg-red-50 text-red-700 border border-red-300 text-xs font-bold disabled:opacity-60"
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-
         {/* Managed Volunteers from GET /ngo/{id}/dashboard (live mode) */}
         {!isMock && (
           <section className="bg-white rounded-2xl border border-[#E1E8F0] shadow-xs overflow-hidden">
@@ -1204,7 +1014,7 @@ export default function NgoDashboardPage() {
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-sm text-[#17324F] break-words">{v.name}</span>
                         <span className={`px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${v.ngo_verified ? 'bg-teal-50 text-[#16877F] border border-teal-200' : 'bg-amber-50 text-amber-900 border border-amber-200'}`}>
-                          {v.ngo_verified ? 'Tier 1 Verified' : 'Awaiting Verification'}
+                          {v.ngo_verified ? 'Verified' : 'Awaiting Verification'}
                         </span>
                       </div>
                       <div className="text-xs text-slate-600 break-words">
@@ -1237,7 +1047,7 @@ export default function NgoDashboardPage() {
                         <td className="py-3 px-5 text-slate-700">{v.status || (v.available ? 'On Call' : 'Deployed')}</td>
                         <td className="py-3 px-5">
                           <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${v.ngo_verified ? 'bg-teal-50 text-[#16877F] border border-teal-200' : 'bg-amber-50 text-amber-900 border border-amber-200'}`}>
-                            {v.ngo_verified ? 'Tier 1 Verified' : 'Awaiting Verification'}
+                            {v.ngo_verified ? 'Verified' : 'Awaiting Verification'}
                           </span>
                         </td>
                       </tr>
@@ -1348,11 +1158,9 @@ export default function NgoDashboardPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <SetuLogo variant="dark" iconSize={24} showTagline={false} />
-            <span>SETU NGO Resource &amp; Dispatch Console • Built with Bharat 4.0</span>
+            <span>SETU</span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-4 font-semibold text-teal-300">
-            <Link to="/volunteer-dashboard" className="hover:underline hover:text-white">Volunteer Hub</Link>
-            <Link to="/dashboard" className="hover:underline hover:text-white">Coordinator Panel</Link>
             <Link to="/privacy" className="hover:underline hover:text-white">Privacy Policy</Link>
             <Link to="/" className="hover:underline hover:text-white">Public Homepage</Link>
           </div>

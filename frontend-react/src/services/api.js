@@ -1062,6 +1062,29 @@ class ApiService {
     return this.request('/match', { method: 'POST' });
   }
 
+  static async getPlaceName(lat, lng) {
+    return this.request(`/report/place?lat=${lat}&lng=${lng}`);
+  }
+
+  static async getVolunteersForReview() {
+    return this.request('/volunteers/review');
+  }
+
+  static async verifyVolunteer(volunteerId, verified) {
+    return this.request(`/volunteer/${encodeURIComponent(volunteerId)}/verify`, {
+      method: 'PATCH',
+      body: JSON.stringify({ verified: Boolean(verified) }),
+    });
+  }
+
+  static async getTelegramStatus() {
+    return this.request('/assignment/telegram/status');
+  }
+
+  static async getAllReports() {
+    return this.request('/need/all');
+  }
+
   static async getReviewNeeds() {
     return this.request('/need/review');
   }

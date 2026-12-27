@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from backend.auth import require_verified_ngo
+from backend.auth import require_admin
 from database.needs_db import get_open_needs, get_need_by_id
 from database.volunteers_db import get_available_volunteers
 from database.assignments_db import AssignmentConflict, save_assignment
@@ -207,9 +207,11 @@ def find_best_volunteer(need: dict, all_volunteers: list) -> dict | None:
     or None if no suitable candidate exists.
     """
     # Step 1: Availability filter
+    # Only verified volunteers are ever sent out
     available = [
         v for v in all_volunteers
-        if v.get("available", True) and (v.get("active_assignments") or 0) < 3
+        if v.get("ngo_verified") and v.get("available", True)
+        and (v.get("active_assignments") or 0) < 3
     ]
     if not available:
         return None
@@ -219,19 +221,9 @@ def find_best_volunteer(need: dict, all_volunteers: list) -> dict | None:
     if not skilled:
         return None
 
-    # Step 3: Tier enforcement for sensitive/uncertain categories
-    sensitive = is_sensitive_case(need)
-    if sensitive:
-        tier1_pool = [v for v in skilled if v.get("ngo_verified") is True]
-        if not tier1_pool:
-            return None  # Hard block: sensitive cases require Tier 1
-        pool = tier1_pool
-    else:
-        pool = skilled
-
-    # Step 4: Distance & composite scoring
+    # Step 3: Distance & composite scoring
     scored = []
-    for v in pool:
+    for v in skilled:
         score, dist_km = _compute_score(need, v)
         if dist_km <= MAX_DISPATCH_KM:
             scored.append((score, dist_km, v))
@@ -251,8 +243,15 @@ def find_best_volunteer(need: dict, all_volunteers: list) -> dict | None:
 # Main match route — global priority ordering
 # ---------------------------------------------------------------------------
 @router.post("")
-def match_needs(token: dict = Depends(require_verified_ngo)):
+def match_needs(token: dict = Depends(require_admin)):
+    """Admin only: match every open report now."""
+    return match_open_needs()
+
+
+def match_open_needs() -> dict:
     """
+    Also runs by itself when an NGO or a volunteer is verified.
+
     Runs the global priority matching pass:
     1. Sort all open needs by severity (critical first).
     2. Enforce skill compatibility, availability, and Tier 1 verification.
@@ -277,8 +276,10 @@ def match_needs(token: dict = Depends(require_verified_ngo)):
         severity = (need.get("severity") or "low").lower()
 
         # Smart trust gating
-        if severity in ["critical", "very high"]:
-            pass  # always allow high severity
+        # A held report that is now open was approved by an admin
+        approved = need.get("dispatch_action") == "secondary_review"
+        if severity in ["critical", "very high"] or approved:
+            pass  # always allow
         elif trust < 50:
             continue
 
@@ -286,44 +287,29 @@ def match_needs(token: dict = Depends(require_verified_ngo)):
         need_category = str(need.get("category") or need.get("help_needed") or "").lower()
         sensitive = is_sensitive_case(need)
 
-        # Available pool = not already assigned in this run & available in DB
+        # Verified, free and not already sent out in this run
         available_pool = [
             v for v in all_volunteers
             if v.get("id") not in assigned_volunteer_ids
+            and v.get("ngo_verified")
             and v.get("available", True)
             and (v.get("active_assignments") or 0) < 3
         ]
 
-        # Skill filtering
-        skilled_pool = [v for v in available_pool if is_skill_compatible(need, v)]
+        candidate_pool = [v for v in available_pool if is_skill_compatible(need, v)]
 
-        if sensitive:
-            tier1_pool = [v for v in skilled_pool if v.get("ngo_verified") is True]
-            if not tier1_pool:
-                matches.append({
-                    "need_id": need_id,
-                    "severity": severity,
-                    "category": need_category or "sensitive",
-                    "status": "Manual Escalation Required",
-                    "assigned_volunteer": "Unassigned",
-                    "volunteer_tier": "None",
-                    "reason": "Sensitive category requires Tier 1 NGO verification."
-                })
-                continue
-            candidate_pool = tier1_pool
-        else:
-            if not skilled_pool:
-                matches.append({
-                    "need_id": need_id,
-                    "severity": severity,
-                    "category": need_category or "general",
-                    "status": "pending",
-                    "assigned_volunteer": "Unassigned",
-                    "volunteer_tier": "None",
-                    "reason": "No volunteers found with required skills."
-                })
-                continue
-            candidate_pool = skilled_pool
+        if not candidate_pool:
+            matches.append({
+                "need_id": need_id,
+                "severity": severity,
+                "category": need_category or ("sensitive" if sensitive else "general"),
+                "status": "Manual Escalation Required" if sensitive else "pending",
+                "assigned_volunteer": "Unassigned",
+                "volunteer_tier": "None",
+                "reason": ("Sensitive case: no verified (Tier 1) volunteer with the right skills."
+                           if sensitive else "No verified volunteers found with required skills."),
+            })
+            continue
 
         MAX_VOLUNTEERS_PER_NEED = 3
         scored = []
@@ -367,14 +353,12 @@ def match_needs(token: dict = Depends(require_verified_ngo)):
             matches.append({"need_id": need_id, "status": "pending", "reason": "Availability changed"})
             continue
         first_vol = next(v for _, _, v in selected if v["id"] == assigned_list[0]["volunteer_id"])
-        tier_label = "Tier 1 (NGO-Verified)" if first_vol.get("ngo_verified") else "Tier 2 (Community)"
-
         matches.append({
             "need_id": need_id,
             "severity": severity,
             "category": need_category,
             "assigned_volunteer": assigned_list[0]["name"] if assigned_list else "Unassigned",
-            "volunteer_tier": tier_label,
+            "volunteer_tier": "Tier 1 (NGO-Verified)",
             "assigned_volunteers": assigned_list,
             "status": "assigned",
             "count": len(assigned_list)
@@ -391,7 +375,7 @@ def match_needs(token: dict = Depends(require_verified_ngo)):
 # Debug endpoint — for demo transparency
 # ---------------------------------------------------------------------------
 @router.get("/debug/{need_id}")
-def debug_match(need_id: str, token: dict = Depends(require_verified_ngo)):
+def debug_match(need_id: str, token: dict = Depends(require_admin)):
     """
     Returns a full score breakdown for every available volunteer against a
     specific need. Use this to explain matching decisions during the demo.
@@ -412,7 +396,7 @@ def debug_match(need_id: str, token: dict = Depends(require_verified_ngo)):
         severity   = (need.get("severity") or "medium").lower()
         weight     = SEVERITY_WEIGHT.get(severity, 80)
         skilled    = is_skill_compatible(need, v)
-        tier_ok    = (not sensitive) or bool(v.get("ngo_verified"))
+        tier_ok    = bool(v.get("ngo_verified"))
 
         breakdown.append({
             "volunteer_id":         v.get("id"),

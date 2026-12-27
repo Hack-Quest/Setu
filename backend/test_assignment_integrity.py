@@ -67,8 +67,7 @@ def test_late_failure_rolls_back_both_writes(db):
 def test_unverified_match_and_foreign_assignments():
     token = generate_token("foreign", "ngo", "ngo@example.com")
     client = TestClient(app, headers={"Authorization": f"Bearer {token}"})
-    with patch("backend.auth.get_ngo", return_value={"verified": False}):
-        assert client.post("/match").status_code == 403
+    assert client.post("/match").status_code == 403
     assert client.get("/match").status_code in (404, 405)
     assert client.get("/assignment/volunteer/a").status_code == 403
     with patch.object(assignments, "get_assignment_by_id", return_value={"volunteer_id": "a", "need_id": "n"}):

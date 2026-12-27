@@ -83,3 +83,18 @@ if __name__ == "__main__":
     address_2 = "asdfghjklqwertyuiop"
     print(f"Searching: {address_2}")
     print(f"Result: {get_coordinates(address_2)}")
+
+
+def get_place_name(lat: float, lng: float) -> str | None:
+    """A readable name for a GPS point, from OpenStreetMap. None if unknown."""
+    try:
+        response = requests.get(
+            "https://nominatim.openstreetmap.org/reverse",
+            params={"lat": lat, "lon": lng, "format": "json", "zoom": 18},
+            headers={"User-Agent": "Setu"},
+            timeout=10,
+        )
+        response.raise_for_status()
+        return response.json().get("display_name")
+    except (requests.RequestException, ValueError):
+        return None

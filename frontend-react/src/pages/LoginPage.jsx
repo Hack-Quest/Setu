@@ -100,7 +100,7 @@ export default function LoginPage() {
         const role = res.data.role;
         if (role === 'ngo') navigate('/ngo-dashboard');
         else if (role === 'volunteer') navigate('/volunteer-dashboard');
-        else if (role === 'admin') navigate('/admin');
+        else if (role === 'admin') navigate('/dashboard');
         else navigate('/dashboard');
       } else {
         setError(res.error || res.data?.message || 'Invalid or expired verification code.');
@@ -181,7 +181,7 @@ export default function LoginPage() {
               </div>
               <div className="flex flex-col gap-2.5">
                 <Link
-                  to={session.role === 'ngo' ? '/ngo-dashboard' : session.role === 'volunteer' ? '/volunteer-dashboard' : session.role === 'admin' ? '/admin' : '/dashboard'}
+                  to={session.role === 'ngo' ? '/ngo-dashboard' : session.role === 'volunteer' ? '/volunteer-dashboard' : '/dashboard'}
                   className="w-full min-h-[46px] px-4 py-2.5 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition"
                 >
                   <span>Go to Workspace</span>
@@ -350,9 +350,6 @@ export default function LoginPage() {
             <span>SETU Disaster Response System • Built with Bharat 4.0</span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-4 font-semibold text-teal-300">
-            <Link to="/ngo-dashboard" className="hover:underline hover:text-white">NGO Depot</Link>
-            <Link to="/volunteer-dashboard" className="hover:underline hover:text-white">Volunteer Hub</Link>
-            <Link to="/dashboard" className="hover:underline hover:text-white">Coordinator Panel</Link>
             <Link to="/privacy" className="hover:underline hover:text-white">Privacy Policy</Link>
           </div>
         </div>

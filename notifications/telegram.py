@@ -17,13 +17,27 @@ def _digest(code):
     return hashlib.sha256(code.encode()).hexdigest()
 
 
+def _bot_username():
+    """The bot's name, or None until every Telegram setting is filled in."""
+    username = os.getenv("TELEGRAM_BOT_USERNAME", "").lstrip("@")
+    if (re.fullmatch(r"[a-zA-Z0-9_]{5,32}", username)
+            and os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_WEBHOOK_SECRET")):
+        return username
+    return None
+
+
+@router.get("/status")
+def status():
+    """Lets the website hide the Connect button when there is no bot."""
+    return {"enabled": bool(_bot_username())}
+
+
 @router.post("/connect")
 def connect(response: Response, token: dict = Depends(verify_token)):
     if token.get("role") != "volunteer" or not token.get("uid"):
         raise HTTPException(403, "Volunteer login required")
-    username = os.getenv("TELEGRAM_BOT_USERNAME", "").lstrip("@")
-    if not (re.fullmatch(r"[a-zA-Z0-9_]{5,32}", username)
-            and os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_WEBHOOK_SECRET")):
+    username = _bot_username()
+    if not username:
         raise HTTPException(503, "Telegram is not configured")
     code = secrets.token_urlsafe(32)
     with get_db_cursor(commit=True) as cur:

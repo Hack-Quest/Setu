@@ -1,13 +1,14 @@
 import traceback
 from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException
 from backend.models import NeedInput
-from backend.auth import require_verified_ngo, verify_token
+from backend.auth import require_admin, verify_token
 from ai_processing.classifier import _SAFE_DEFAULT_RESULT, process_need_text
 from database.geocoding import get_coordinates
 from database.needs_db import (
     save_need, check_corroboration, get_review_needs, review_need,
-    nearby_reports, update_held_score,
+    nearby_reports, update_held_score, get_all_needs,
 )
+from database.assignments_db import volunteers_by_need
 from database.verification import normalize_phone, run_common_validation
 from ai_processing.scoring import score_evidence, supporting_reports
 
@@ -92,12 +93,24 @@ def _record_review(need_id: str, *, approve: bool):
 
 
 @router.get("/review")
-def review_queue(token: dict = Depends(require_verified_ngo)):
+def review_queue(token: dict = Depends(require_admin)):
     return {"reports": get_review_needs()}
 
 
+@router.get("/all")
+def all_reports(token: dict = Depends(require_admin)):
+    """Admin only: every report, with why it was held and who was sent."""
+    sent = volunteers_by_need()
+    fields = ("id", "status", "severity", "category", "reported_category", "description",
+              "location_text", "lat", "lng", "timestamp", "trust_score", "reasons")
+    return {"reports": [
+        {**{k: r.get(k) for k in fields}, "volunteers": sent.get(r.get("id"), [])}
+        for r in get_all_needs()
+    ]}
+
+
 @router.post("/{id}/approve")
-def approve_need(id: str, token: dict = Depends(require_verified_ngo)):
+def approve_need(id: str, token: dict = Depends(require_admin)):
     _record_review(id, approve=True)
     if _auto_match_for_need(id):
         return {"id": id, "status": "assigned", "matched": True}
@@ -105,7 +118,7 @@ def approve_need(id: str, token: dict = Depends(require_verified_ngo)):
 
 
 @router.post("/{id}/reject")
-def reject_need(id: str, token: dict = Depends(require_verified_ngo)):
+def reject_need(id: str, token: dict = Depends(require_admin)):
     _record_review(id, approve=False)
     return {"id": id, "status": "rejected"}
 
