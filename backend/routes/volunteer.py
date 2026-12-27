@@ -1,9 +1,9 @@
 import traceback
 from fastapi import APIRouter, Depends, HTTPException
-from backend.auth import verify_token, is_admin                    # ✅ Centralised auth
+from backend.auth import verify_token, is_admin, is_admin_email
 from database.volunteers_db import save_volunteer, get_available_volunteers, get_all_volunteers, hash_password
 from backend.models import VolunteerInput
-from database.ngos_db import get_ngo
+from database.ngos_db import get_ngo, get_ngo_by_email
 
 router = APIRouter()
 
@@ -13,9 +13,15 @@ def create_volunteer(data: VolunteerInput, token: dict = Depends(verify_token)):
     try:
         volunteer_dict = data.model_dump() if hasattr(data, "model_dump") else data.dict()
 
-        # 🔒 SECURITY: Hash the password; never store plaintext
-        raw_password = volunteer_dict.pop("password")
-        volunteer_dict["password_hash"] = hash_password(raw_password)
+        raw_password = volunteer_dict.pop("password", None)
+        if raw_password is not None:
+            volunteer_dict["password_hash"] = hash_password(raw_password)
+        else:
+            if token.get("role") != "ngo" or not token.get("uid"):
+                raise HTTPException(403, "Only NGOs can register volunteers without a password")
+            # OTP login resolves admin and NGO addresses before volunteer addresses.
+            if is_admin_email(data.email) or get_ngo_by_email(data.email):
+                raise HTTPException(409, "Email already registered")
 
         # 🔒 SECURITY: Strip privileged tiered fields — only an authenticated NGO may set these.
         # A volunteer registering themselves must not be able to self-promote their tier.
@@ -29,6 +35,8 @@ def create_volunteer(data: VolunteerInput, token: dict = Depends(verify_token)):
                 volunteer_dict["source"] = "ngo"
                 # Verify if the NGO itself is verified in PostgreSQL
                 ngo = get_ngo(uid)
+                if raw_password is None and not ngo:
+                    raise HTTPException(403, "NGO account not found")
                 volunteer_dict["ngo_verified"] = bool(ngo and ngo.get("verified"))
             elif role == "system":
                 # For system/tests, preserve the submitted NGO ID if verified
@@ -50,9 +58,12 @@ def create_volunteer(data: VolunteerInput, token: dict = Depends(verify_token)):
         volunteer_dict.pop("credential_tags", None)
 
         # Geocoding and location handling is now centralized in save_volunteer()
-        print("📥 Incoming Volunteer Data:", volunteer_dict)
-
-        doc_id = save_volunteer(volunteer_dict)
+        try:
+            doc_id = save_volunteer(volunteer_dict)
+        except ValueError as exc:
+            if raw_password is None and str(exc) == "Email already registered":
+                raise HTTPException(409, str(exc)) from exc
+            raise
 
         return {
             "message": "volunteer added",
