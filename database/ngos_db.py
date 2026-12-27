@@ -91,7 +91,7 @@ def verify_ngo(ngo_id: str, verified: bool = True) -> bool:
             )
         else:
             cur.execute(
-                "UPDATE volunteers SET ngo_verified = FALSE WHERE ngo_id = %s",
+                "UPDATE volunteers SET ngo_verified = FALSE WHERE ngo_id = %s AND source = 'ngo'",
                 (ngo_id,),
             )
 

@@ -1,9 +1,10 @@
-from fastapi import APIRouter, HTTPException, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends, Request
 from backend.models import NGOInput, NGOVerifyInput
 from database.volunteers_db import clean_volunteer
 from database.ngos_db import save_ngo, get_ngo, get_all_ngos, verify_ngo
 from backend.auth import verify_token, require_admin, is_admin
 from backend.public_view import public_ngo
+from backend.routes.match import match_open_needs
 from database.geocoding import get_coordinates
 from database.needs_db import get_need_by_id
 from database.postgres_client import get_db_cursor
@@ -75,10 +76,13 @@ def get_ngo_details(ngo_id: str):
 
 
 @router.patch("/{ngo_id}/verify")
-def set_ngo_verification(ngo_id: str, data: NGOVerifyInput, token: dict = Depends(require_admin)):
+def set_ngo_verification(ngo_id: str, data: NGOVerifyInput, background_tasks: BackgroundTasks,
+                         token: dict = Depends(require_admin)):
     """Admin only: verify or unverify an NGO and its volunteers."""
     if not verify_ngo(ngo_id, data.verified):
         raise HTTPException(status_code=404, detail="NGO not found")
+    if data.verified:
+        background_tasks.add_task(match_open_needs)
     return {"id": ngo_id, "verified": data.verified}
 
 

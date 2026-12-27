@@ -835,7 +835,7 @@ class TestMatchRoutes:
             {"id": "vol-dist", "name": "Food Distributor",
              "skills": ["food", "ration", "distribution"],
              "lat": 28.61, "lng": 77.21, "available": True,
-             "ngo_verified": False, "active_assignments": 0}
+             "ngo_verified": True, "active_assignments": 0}
         ]
         with patch("backend.routes.match.get_open_needs", return_value=open_needs), \
              patch("backend.routes.match.get_available_volunteers", return_value=volunteers), \
@@ -940,7 +940,7 @@ class TestMatchRoutes:
         volunteers = [
             {"id": f"vol-{i}", "name": f"Driver {i}", "skills": ["logistics", "driving"],
              "lat": 28.6 + i * 0.001, "lng": 77.2, "available": True,
-             "ngo_verified": False, "active_assignments": 0}
+             "ngo_verified": True, "active_assignments": 0}
             for i in range(5)
         ]
         with patch("backend.routes.match.get_open_needs", return_value=open_needs), \
@@ -1086,7 +1086,7 @@ class TestAssignmentRoute:
         app.dependency_overrides[verify_token] = lambda: {"role": "volunteer"}
         mock_vol = {
             "id": "v1", "name": "Pooja", "skills": ["supplies", "food"],
-            "available": True, "active_assignments": 0, "ngo_verified": False
+            "available": True, "active_assignments": 0, "ngo_verified": True
         }
         mock_need = {
             "id": "need-10", "category": "supplies", "help_needed": "food",
@@ -1115,7 +1115,7 @@ class TestAssignmentRoute:
 
         mock_vol = {
             "id": "v-auth", "name": "Auth Vol", "skills": ["supplies"],
-            "available": True, "active_assignments": 0, "ngo_verified": False
+            "available": True, "active_assignments": 0, "ngo_verified": True
         }
         mock_need = {
             "id": "need-20", "category": "supplies", "help_needed": "supplies",
@@ -1133,6 +1133,25 @@ class TestAssignmentRoute:
             assert resp.json()["status"] == "assigned"
         finally:
             app.dependency_overrides.clear()
+
+    def test_unverified_volunteer_cannot_claim_anything(self, client):
+        from backend.main import app
+        from backend.auth import verify_token
+        app.dependency_overrides[verify_token] = lambda: {"uid": "v-new", "role": "volunteer"}
+        vol = {"id": "v-new", "skills": ["supplies"], "available": True, "ngo_verified": False}
+        need = {"id": "need-30", "category": "supplies", "status": "open"}
+        try:
+            with patch("backend.routes.assignment.get_db_cursor") as mock_db, \
+                 patch("backend.routes.assignment.save_assignment") as save:
+                cursor = MagicMock()
+                cursor.fetchone.side_effect = [vol, need]
+                cursor.fetchall.return_value = []
+                mock_db.return_value.__enter__.return_value = cursor
+                resp = client.post("/assignment/volunteer/need-30", headers=AUTH_HEADERS)
+        finally:
+            app.dependency_overrides.clear()
+        assert resp.status_code == 403
+        save.assert_not_called()
 
     def test_accept_need_impersonation_attempt_forbidden(self, client):
         """Volunteer trying to claim as a different volunteer_id must be blocked (403)."""

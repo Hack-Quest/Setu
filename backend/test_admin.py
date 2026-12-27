@@ -94,10 +94,10 @@ def test_verifying_only_upgrades_volunteers_the_ngo_added():
     assert "source = 'ngo'" in query
 
 
-def test_unverifying_removes_it_from_all_linked_volunteers():
+def test_unverifying_keeps_volunteers_the_admin_verified_one_by_one():
     query = volunteer_update(False)
     assert "ngo_verified = FALSE" in query
-    assert "source" not in query
+    assert "source = 'ngo'" in query
 
 
 def add_volunteer(token):
@@ -118,3 +118,74 @@ def test_volunteer_cannot_mark_themselves_as_added_by_an_ngo():
     saved = add_volunteer(token_for("volunteer"))
     assert "source" not in saved
     assert "ngo_id" not in saved
+
+
+def verify_volunteer(token, found=True, verified=True):
+    with patch("backend.routes.volunteer.set_volunteer_verified", return_value=found) as save, \
+         patch("backend.routes.volunteer.match_open_needs") as match:
+        response = client.patch("/volunteer/v1/verify", json={"verified": verified},
+                                headers=auth(token))
+    return response, save, match
+
+
+def test_admin_verifies_a_volunteer_and_matching_runs():
+    response, save, match = verify_volunteer(token_for("admin", ADMIN))
+    assert response.json() == {"id": "v1", "verified": True}
+    save.assert_called_once_with("v1", True)
+    match.assert_called_once()
+
+
+def test_revoking_or_unknown_volunteer_does_not_match():
+    assert not verify_volunteer(SECRET_TOKEN, verified=False)[2].called
+    response, _, match = verify_volunteer(SECRET_TOKEN, found=False)
+    assert response.status_code == 404
+    match.assert_not_called()
+
+
+@pytest.mark.parametrize("role", ["ngo", "volunteer"])
+def test_only_admins_verify_volunteers(role):
+    response, save, _ = verify_volunteer(token_for(role))
+    assert response.status_code == 403
+    save.assert_not_called()
+
+
+@pytest.mark.parametrize("verified,runs", [(True, 1), (False, 0)])
+def test_verifying_an_ngo_runs_matching(verified, runs):
+    with patch("backend.routes.ngo.verify_ngo", return_value=True), \
+         patch("backend.routes.ngo.match_open_needs") as match:
+        client.patch("/ngo/ngo-1/verify", json={"verified": verified}, headers=auth(SECRET_TOKEN))
+    assert match.call_count == runs
+
+
+@pytest.mark.parametrize("name,status", [("MG Road, Kanpur", 200), (None, 404)])
+def test_place_name_for_a_gps_point(name, status):
+    with patch("backend.routes.report.get_place_name", return_value=name):
+        response = client.get("/report/place?lat=26.45&lng=80.19")
+    assert response.status_code == status
+
+
+def test_telegram_button_hidden_without_a_bot(monkeypatch):
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    assert client.get("/assignment/telegram/status").json() == {"enabled": False}
+
+
+def test_only_the_admin_sees_who_is_waiting_for_review():
+    people = [{"id": "a", "source": "web", "phone": "9000000001", "password_hash": "x"},
+              {"id": "b", "source": "ngo"}]
+    with patch("backend.routes.volunteer.get_all_volunteers", return_value=people):
+        shown = client.get("/volunteers/review", headers=auth(SECRET_TOKEN)).json()
+        refused = client.get("/volunteers/review", headers=auth(token_for("ngo")))
+    assert [v["id"] for v in shown] == ["a"]
+    assert "password_hash" not in shown[0]
+    assert refused.status_code == 403
+
+
+def test_the_full_report_list_is_admin_only_and_names_who_was_sent():
+    report = {"id": "n1", "status": "assigned", "description": "Food", "reporter_phone": "9111111111"}
+    with patch("backend.routes.need.get_all_needs", return_value=[report]), \
+         patch("backend.routes.need.volunteers_by_need", return_value={"n1": ["Asha"]}):
+        shown = client.get("/need/all", headers=auth(SECRET_TOKEN))
+        refused = client.get("/need/all", headers=auth(token_for("ngo")))
+    assert shown.json()["reports"][0]["volunteers"] == ["Asha"]
+    assert "9111111111" not in shown.text
+    assert refused.status_code == 403

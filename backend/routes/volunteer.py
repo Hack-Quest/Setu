@@ -1,15 +1,17 @@
 import traceback
-from fastapi import APIRouter, Depends, HTTPException
-from backend.auth import verify_token, is_admin, is_admin_email
-from database.volunteers_db import save_volunteer, get_available_volunteers, get_all_volunteers, hash_password
-from backend.models import VolunteerInput
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from backend.auth import verify_token, require_admin, is_admin, is_admin_email
+from backend.routes.match import match_open_needs
+from database.volunteers_db import save_volunteer, get_available_volunteers, get_all_volunteers, hash_password, set_volunteer_verified
+from backend.models import VolunteerInput, NGOVerifyInput
 from database.ngos_db import get_ngo, get_ngo_by_email
 
 router = APIRouter()
 
 
 @router.post("/volunteer")
-def create_volunteer(data: VolunteerInput, token: dict = Depends(verify_token)):  # ✅ Auth guard
+def create_volunteer(data: VolunteerInput, background_tasks: BackgroundTasks,
+                     token: dict = Depends(verify_token)):  # ✅ Auth guard
     try:
         volunteer_dict = data.model_dump() if hasattr(data, "model_dump") else data.dict()
 
@@ -65,6 +67,10 @@ def create_volunteer(data: VolunteerInput, token: dict = Depends(verify_token)):
                 raise HTTPException(409, str(exc)) from exc
             raise
 
+        # An NGO's own volunteers are ready at once, so look for waiting reports
+        if volunteer_dict.get("ngo_verified"):
+            background_tasks.add_task(match_open_needs)
+
         return {
             "message": "volunteer added",
             "status": "registered",
@@ -108,3 +114,24 @@ def list_volunteers(token: dict = Depends(verify_token)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.get("/volunteers/review")
+def volunteers_to_review(token: dict = Depends(require_admin)):
+    """
+    Admin only: volunteers who signed up on their own, with the contact
+    details needed to check them. NGO-added volunteers follow their NGO.
+    """
+    fields = ["id", "name", "email", "phone", "skills", "location", "source", "ngo_verified"]
+    return [{k: v.get(k) for k in fields}
+            for v in get_all_volunteers() if v.get("source") != "ngo"]
+
+
+@router.patch("/volunteer/{volunteer_id}/verify")
+def set_volunteer_verification(volunteer_id: str, data: NGOVerifyInput,
+                               background_tasks: BackgroundTasks,
+                               token: dict = Depends(require_admin)):
+    """Admin only: verify or unverify one volunteer."""
+    if not set_volunteer_verified(volunteer_id, data.verified):
+        raise HTTPException(status_code=404, detail="Volunteer not found")
+    if data.verified:
+        background_tasks.add_task(match_open_needs)
+    return {"id": volunteer_id, "verified": data.verified}

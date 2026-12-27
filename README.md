@@ -19,21 +19,33 @@ These inefficiencies waste critical time—time that can cost lives.
 
 ## 💡 Solution
 
-SETU automates the entire disaster response pipeline:
-- 📥 Captures emergency reports via Google Forms / webhook  
-- 🧠 Processes them using AI (severity + trust scoring)  
-- 📍 Matches them with the nearest, most suitable volunteers  
-- ⚡ Dispatches responders automatically in seconds  
+SETU covers the path from a report to a volunteer:
+- 📥 Takes reports from the website or a Google Form  
+- 🧠 Scores them with AI (severity and trust)  
+- 🧑‍💼 Holds doubtful ones for an admin to approve  
+- 📍 Sends the nearest verified volunteer with the right skills  
 
 ---
 
 ## ⚙️ How It Works
 
-1. User submits a distress report via Google Forms  
-2. AI processes the request (severity classification + trust scoring)  
-3. Matching engine finds the best-fit volunteer  
-4. Assignment is created instantly  
-5. Dashboard updates in real-time  
+1. Someone reports a need on the website or a Google Form  
+2. The report is scored  
+3. High-trust reports are matched at once; others wait for the admin  
+4. Matching also runs when an NGO or volunteer is verified  
+5. The volunteer sees the task and marks it done  
+
+## 👥 Who Does What
+
+| Role | Can do |
+|---|---|
+| Anyone | Report a need, see the map, sign up |
+| Volunteer | See and finish their own tasks, once verified |
+| NGO | Provide volunteers and supplies; follow its volunteers' tasks |
+| Admin | Approve reports, verify NGOs and volunteers, run matching |
+
+Admins are the emails listed in `ADMIN_EMAILS`. Volunteers added by a verified NGO
+are verified automatically; people who sign up on their own wait for the admin.
 
 ---
 
@@ -44,10 +56,9 @@ SETU automates the entire disaster response pipeline:
 - Assigns severity levels  
 - Generates Trust Score to filter unreliable reports  
 
-### 🧑‍🚒 Tiered Volunteer System
-- **Tier 1** → NGO-verified responders  
-- **Tier 2** → Community volunteers  
-- Priority-based dispatch for critical cases  
+### 🧑‍🚒 Verified Volunteers Only
+- Nobody is sent out until verified  
+- Critical cases are matched first  
 
 ### 📍 Smart Matching Engine
 - Uses geospatial proximity (Haversine distance)  
@@ -57,7 +68,7 @@ SETU automates the entire disaster response pipeline:
 ### 📊 Real-Time Dashboard
 - Live updates of needs and responders  
 - Assignment tracking  
-- NGO-specific views  
+- Separate pages for admins, NGOs and volunteers  
 
 ### 📦 Bulk Volunteer Onboarding
 - Upload Excel files to onboard multiple volunteers instantly  
@@ -226,37 +237,13 @@ The backend then serves it. See [LOCAL_SETUP.md](LOCAL_SETUP.md).
 
 ---
 
-### 7. Run the CLI (Optional)
-
-The CLI provides a management interface without needing the web frontend:
+### 7. Run Tests
 
 ```bash
-python setu_cli.py
+pytest -q
 ```
 
-From the CLI you can:
-- Register NGOs
-- Create needs
-- Trigger the matching engine
-- Simulate disaster scenarios
-
----
-
-### 8. Run Tests
-
-```bash
-# Clear database state first
-python database/reset_db.py
-
-# Run unit tests
-pytest database/test_database.py backend/test_backend.py -v
-
-# Run integration tests (with live backend running)
-python tests/test_ngo.py
-python test.py
-```
-
-> **Note:** Integration tests require the backend to be running and `SETU_BASE_URL` / `SECRET_TOKEN` to be set in `config/.env`.
+The tests use a fake database and never touch your real one.
 
 ---
 
@@ -269,13 +256,4 @@ The OTP flow works as follows:
    - Returns `401` if the OTP does not match.
    - Returns `401` if the OTP has **expired** (default TTL: **10 minutes**).
    - Deletes the OTP from database on success (**single-use enforcement**).
-3. On success, the endpoint returns the user's role (`ngo` or `volunteer`) and the `SECRET_TOKEN` for subsequent API calls.
-
----
-
-## 🏗️ Production Hardening Suggestions
-
-- **JWT Authentication:** Replace the shared `SECRET_TOKEN` with individual user JWT tokens.
-- **Role-Based Access Control:** Distinguish permission actions dynamically based on JWT claims.
-- **CORS Hardening:** Restrict `allow_origins` to explicit staging/production origins.
-- **OTP Rate Limiting:** Enforce a limit of OTP requests per recipient email to prevent email flooding.
+3. On success, the endpoint returns the user's role (`admin`, `ngo` or `volunteer`) and a signed login token.

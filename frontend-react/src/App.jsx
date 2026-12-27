@@ -11,6 +11,12 @@ import AdminPage from './pages/AdminPage';
 import MapPage from './pages/MapPage';
 import SignupPage from './pages/SignupPage';
 import DemoBanner from './components/DemoBanner';
+import ApiService from './services/api';
+
+function AdminOnly({ children }) {
+  const isAdmin = ApiService.getAuthSession()?.role === 'admin';
+  return isAdmin || ApiService.isMockMode() ? children : <Navigate to="/login" replace />;
+}
 
 export default function App() {
   return (
@@ -42,8 +48,8 @@ export default function App() {
         <Route path="/volunteer-dashboard" element={<VolunteerDashboardPage />} />
         <Route path="/volunteer-profile" element={<VolunteerProfilePage />} />
 
-        {/* Operational Coordinator Operations Dashboard */}
-        <Route path="/dashboard" element={<DashboardPage />} />
+        {/* All reports, for the admin */}
+        <Route path="/dashboard" element={<AdminOnly><DashboardPage /></AdminOnly>} />
 
         {/* Catch-all redirect to public landing page */}
         <Route path="*" element={<Navigate to="/" replace />} />

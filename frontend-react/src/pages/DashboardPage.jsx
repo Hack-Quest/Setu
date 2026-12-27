@@ -1,1152 +1,218 @@
-import React, { useState, useEffect, useRef } from 'react';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ShieldCheck,
-  MapPin,
-  Users,
-  HeartHandshake,
-  RefreshCw,
-  Send,
-  Radio,
-  FileText,
-  Building2,
-  Eye,
-  AlertCircle,
-  Sparkles,
-  Search,
-  Layers,
-  Activity,
-  X
-} from 'lucide-react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { CheckCircle2, ExternalLink, MapPin, RefreshCw, Users } from 'lucide-react';
 import ApiService from '../services/api';
-import SetuLogo from '../components/SetuLogo';
 import SetuNavbar from '../components/SetuNavbar';
-import { EmergencyReportForm } from '../components/SetuForms';
+
+// The four places a report can be, in the order the coordinator works through them
+const STAGES = [
+  { key: 'review', label: 'Needs your review', help: 'Approve or reject these first.',
+    statuses: ['secondary_review', 'under_review'], accent: 'text-amber-700' },
+  { key: 'open', label: 'Waiting for a volunteer', help: 'No suitable volunteer is free yet.',
+    statuses: ['open'], accent: 'text-red-700' },
+  { key: 'assigned', label: 'Volunteer sent', help: 'Help is on the way.',
+    statuses: ['assigned', 'accepted'], accent: 'text-[#16877F]' },
+  { key: 'resolved', label: 'Done', help: 'Closed by the volunteer.',
+    statuses: ['resolved'], accent: 'text-slate-600' },
+];
+
+const SEVERITY = {
+  critical: { rank: 0, bar: 'border-l-red-700', tag: 'bg-red-100 text-red-900' },
+  'very high': { rank: 1, bar: 'border-l-red-500', tag: 'bg-red-100 text-red-900' },
+  high: { rank: 2, bar: 'border-l-orange-500', tag: 'bg-orange-100 text-orange-900' },
+  medium: { rank: 3, bar: 'border-l-amber-400', tag: 'bg-amber-100 text-amber-900' },
+  low: { rank: 4, bar: 'border-l-slate-300', tag: 'bg-slate-100 text-slate-700' },
+};
+const severityOf = (r) => SEVERITY[String(r.severity).toLowerCase()] || SEVERITY.low;
+
+function timeAgo(value) {
+  const minutes = Math.floor((Date.now() - new Date(value).getTime()) / 60000);
+  if (!value || Number.isNaN(minutes)) return '';
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} h ago`;
+  return `${Math.floor(minutes / 1440)} d ago`;
+}
 
 export default function DashboardPage() {
-  // --------------------------------------------------------------------------
-  // Application State
-  // --------------------------------------------------------------------------
-  const [needs, setNeeds] = useState([]);
-  const [assignments, setAssignments] = useState([]);
+  const [reports, setReports] = useState([]);
+  const [stage, setStage] = useState(null);
+  const [search, setSearch] = useState('');
   const [isLoading, setIsLoading] = useState(true);
-  const [actionLoadingId, setActionLoadingId] = useState(null);
-  const [systemMode] = useState(ApiService.isMockMode() ? 'mock' : 'live');
-  const isMock = systemMode === 'mock';
-  const [systemHealth, setSystemHealth] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const [notice, setNotice] = useState(null);
 
-  // UI Filters, Search, Modals
-  const [statusFilter, setStatusFilter] = useState('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedNeed, setSelectedNeed] = useState(null);
-  const [feedbackToast, setFeedbackToast] = useState(null);
-
-  // Accessible element references for guidance actions
-  const reportFormRef = useRef(null);
-  const prioritySectionRef = useRef(null);
-  const reportInputRef = useRef(null);
-
-  // --------------------------------------------------------------------------
-  // Lifecycle & Health Monitoring
-  // --------------------------------------------------------------------------
-  useEffect(() => {
-    loadData();
-    checkHealth();
-  }, [systemMode]);
-
-  const showToast = (message, type = 'success') => {
-    setFeedbackToast({ message, type });
-    setTimeout(() => {
-      setFeedbackToast(null);
-    }, 5000);
-  };
-
-  const checkHealth = async () => {
-    const health = await ApiService.getHealth();
-    setSystemHealth(health);
-  };
-
-  const loadData = async () => {
+  const load = async () => {
     setIsLoading(true);
-    try {
-      const authId = localStorage.getItem('auth_id') || '';
-      const [needsRes, assignRes] = await Promise.all([
-        ApiService.getNeeds(),
-        isMock || authId ? ApiService.getActiveAssignments(authId || undefined) : Promise.resolve({ ok: true, data: [] }),
-      ]);
-
-      if (needsRes.ok) {
-        setNeeds(needsRes.data || []);
-      } else {
-        showToast(needsRes.error || 'Failed to load emergency needs feed', 'error');
-      }
-
-      if (assignRes.ok) {
-        setAssignments(assignRes.data || []);
-      }
-    } catch {
-      showToast('Network error while fetching updates', 'error');
-    } finally {
-      setIsLoading(false);
+    const res = await ApiService.getAllReports();
+    if (res.ok) {
+      setReports((res.data?.reports || []).filter((r) => r.status !== 'rejected'));
+    } else {
+      setNotice({ error: true, text: res.error || 'Could not load reports.' });
     }
+    setIsLoading(false);
   };
 
-  // --------------------------------------------------------------------------
-  // Guidance Actions (Welcome Section CTAs)
-  // --------------------------------------------------------------------------
-  const scrollToReportForm = () => {
-    if (reportFormRef.current) {
-      reportFormRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      setTimeout(() => {
-        if (reportInputRef.current) {
-          reportInputRef.current.focus();
-        }
-      }, 500);
+  // Keep the list current without anyone pressing anything
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const act = async (id, request, success) => {
+    setBusy(id);
+    setNotice(null);
+    const res = await request();
+    if (res.ok) {
+      setNotice({ text: success(res.data) });
+      await load();
+    } else {
+      setNotice({ error: true, text: res.error || 'That did not work. Please try again.' });
     }
+    setBusy(null);
   };
 
-  const scrollToUrgentCases = () => {
-    setStatusFilter('ATTENTION');
-    if (prioritySectionRef.current) {
-      prioritySectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
+  const inStage = (s) => reports.filter((r) => s.statuses.includes(r.status));
+  // Until one is picked, show the most pressing stage that has something in it
+  const current = STAGES.find((s) => s.key === stage)
+    || STAGES.find((s) => inStage(s).length)
+    || STAGES[0];
+  const words = search.trim().toLowerCase();
+  const shown = (words ? reports : inStage(current))
+    .filter((r) => `${r.description} ${r.location_text} ${r.category}`.toLowerCase().includes(words))
+    .sort((a, b) => severityOf(a).rank - severityOf(b).rank
+      || String(b.timestamp).localeCompare(String(a.timestamp)));
 
-  // --------------------------------------------------------------------------
-  // Form Submission Handler (Report an Emergency)
-  // --------------------------------------------------------------------------
-  const handleReportSuccess = async () => {
-    showToast(
-      systemMode === 'mock'
-        ? 'Emergency report recorded! (Processed locally with sample data)'
-        : 'Emergency report successfully submitted to dispatch!',
-      'success'
-    );
-    await loadData();
-  };
-
-  // --------------------------------------------------------------------------
-  // Responder Action Handlers
-  // --------------------------------------------------------------------------
-  const handleResolveAssignment = async (assignmentId) => {
-    setActionLoadingId(assignmentId);
-    try {
-      const res = await ApiService.resolveAssignment(
-        assignmentId,
-        'Relief aid delivered and verified on site.'
-      );
-      if (res.ok) {
-        showToast('Success! Case marked as Resolved.', 'success');
-        await loadData();
-      } else {
-        showToast(res.error || 'Could not resolve assignment.', 'error');
-      }
-    } catch {
-      showToast('Network error while marking case resolved.', 'error');
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
-
-  // --------------------------------------------------------------------------
-  // Plain-Language Helper Labels (Translations for Display Only)
-  // --------------------------------------------------------------------------
-  const getSeverityInfo = (severity) => {
-    switch (severity?.toLowerCase()) {
-      case 'critical':
-        return {
-          label: 'Critical — Immediate attention',
-          badgeClass: 'bg-red-100 text-red-900 border-red-400 font-bold',
-          borderClass: 'border-l-8 border-l-red-600',
-        };
-      case 'high':
-        return {
-          label: 'High priority',
-          badgeClass: 'bg-amber-100 text-amber-900 border-amber-400 font-bold',
-          borderClass: 'border-l-8 border-l-amber-600',
-        };
-      case 'medium':
-        return {
-          label: 'Medium priority',
-          badgeClass: 'bg-teal-50 text-teal-900 border-teal-300 font-semibold',
-          borderClass: 'border-l-8 border-l-teal-600',
-        };
-      default:
-        return {
-          label: 'Standard priority',
-          badgeClass: 'bg-slate-100 text-slate-800 border-slate-300 font-semibold',
-          borderClass: 'border-l-8 border-l-slate-400',
-        };
-    }
-  };
-
-  const getStatusLabel = (status) => {
-    switch (status?.toLowerCase()) {
-      case 'open':
-        return 'Awaiting responder';
-      case 'assigned':
-        return 'Assigned to responder';
-      case 'accepted':
-        return 'Assignment in progress';
-      case 'under_review':
-        return 'Needs verification';
-      case 'secondary_review':
-        return 'Secondary AI review (held for coordinator)';
-      case 'resolved':
-        return 'Resolved';
-      default:
-        return status ? status.replace('_', ' ') : 'Under review';
-    }
-  };
-
-  const getVerificationLabel = (verification_status, trust_score) => {
-    if (verification_status === 'review' || verification_status === 'pending') {
-      return 'Needs verification';
-    }
-    if (trust_score == null) return 'Pending review';
-    return trust_score >= 80 ? 'Verified report' : 'Preliminary check';
-  };
-
-  // --------------------------------------------------------------------------
-  // Derived Data & Filtering
-  // --------------------------------------------------------------------------
-  // Attention cases: Critical, High urgency, or needing verification, and not yet resolved
-  const attentionNeeds = needs.filter(
-    (n) =>
-      n.status !== 'resolved' &&
-      (n.severity === 'critical' || n.severity === 'high' || n.status === 'under_review' || n.status === 'secondary_review' || n.status === 'open')
-  );
-
-  // Summary counts
-  const countTotal = needs.length;
-  const countAttention = attentionNeeds.length;
-  const countActiveAssignments = needs.filter(
-    (n) => n.status === 'assigned' || n.status === 'accepted'
-  ).length;
-  const countResolved = needs.filter((n) => n.status === 'resolved').length;
-  const countOpen = needs.filter((n) => n.status === 'open').length;
-  const countReview = needs.filter((n) => n.status === 'under_review' || n.status === 'secondary_review').length;
-
-  // Active responder tasks (Panel B)
-  const activeResponderList = assignments.filter((a) => a.status !== 'resolved');
-
-  // Filtered list for feed
-  const filteredNeeds = needs.filter((item) => {
-    let matchesFilter = true;
-    if (statusFilter === 'ATTENTION') {
-      matchesFilter =
-        item.status !== 'resolved' &&
-        (item.severity === 'critical' ||
-          item.severity === 'high' ||
-          item.status === 'under_review' ||
-          item.status === 'secondary_review' ||
-          item.status === 'open');
-    } else if (statusFilter === 'OPEN') {
-      matchesFilter = item.status === 'open';
-    } else if (statusFilter === 'ASSIGNED') {
-      matchesFilter = item.status === 'assigned' || item.status === 'accepted';
-    } else if (statusFilter === 'REVIEW') {
-      matchesFilter = item.status === 'under_review' || item.status === 'secondary_review';
-    } else if (statusFilter === 'RESOLVED') {
-      matchesFilter = item.status === 'resolved';
-    }
-
-    const matchesSearch =
-      searchQuery.trim() === '' ||
-      item.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.location_text?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.id?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.item?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.need_type?.toLowerCase().includes(searchQuery.toLowerCase());
-
-    return matchesFilter && matchesSearch;
-  });
+  const button = 'px-4 py-2 rounded-lg text-sm font-bold disabled:opacity-60';
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans selection:bg-teal-100 selection:text-teal-900">
-      
-      {/* -------------------------------------------------------------------- */}
-      {/* 3A. UNIFIED DARK-NAVY NAVBAR                                         */}
-      {/* -------------------------------------------------------------------- */}
-      <SetuNavbar activePage="coordinator" />
-
-      {/* Compact Coordinator Toolbar */}
-      <div className="bg-[#17324F] text-white border-b border-slate-800 py-2 px-4 sm:px-6 shadow-sm">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="px-2 py-0.5 bg-teal-900/90 text-teal-200 border border-teal-700 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider rounded whitespace-nowrap">
-              Coordinator Workspace
-            </span>
-            <span className="text-xs font-semibold text-slate-200 hidden sm:inline">
-              Active incident management &amp; dispatch operations
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {systemMode === 'mock' ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-amber-950/80 text-amber-200 border border-amber-500">
-                <Radio className="w-3.5 h-3.5 text-amber-400" />
-                <span>DEMO MODE</span>
-              </span>
-            ) : systemHealth?.ok ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-950/80 text-emerald-200 border border-emerald-500">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Live Connected</span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-red-950/80 text-red-200 border border-red-500">
-                <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
-                <span>Disconnected</span>
-              </span>
-            )}
-
-            <button
-              type="button"
-              onClick={loadData}
-              disabled={isLoading}
-              title="Refresh emergency data"
-              className="h-7 px-2.5 bg-slate-800 hover:bg-slate-700 text-teal-300 rounded-md border border-slate-600 text-xs font-bold flex items-center gap-1.5 transition"
-              aria-label="Refresh emergency data"
-            >
-              <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>Sync</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Toast Feedback */}
-      {feedbackToast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-fade-in" role="alert">
-          <div
-            className={`px-5 py-4 rounded-xl shadow-2xl border-2 text-base font-semibold flex items-center gap-3.5 max-w-md ${
-              feedbackToast.type === 'error'
-                ? 'bg-red-50 text-red-950 border-red-500'
-                : feedbackToast.type === 'info'
-                ? 'bg-teal-50 text-teal-950 border-teal-600'
-                : 'bg-emerald-50 text-emerald-950 border-emerald-600'
-            }`}
-          >
-            {feedbackToast.type === 'error' ? (
-              <AlertTriangle className="w-6 h-6 text-red-600 flex-shrink-0" />
-            ) : feedbackToast.type === 'info' ? (
-              <AlertCircle className="w-6 h-6 text-teal-700 flex-shrink-0" />
-            ) : (
-              <CheckCircle2 className="w-6 h-6 text-emerald-600 flex-shrink-0" />
-            )}
-            <span className="leading-snug">{feedbackToast.message}</span>
-          </div>
-        </div>
-      )}
-
-      {/* -------------------------------------------------------------------- */}
-      {/* 3B. WELCOME & GUIDANCE SECTION (FIRST-SCREEN HERO)                    */}
-      {/* -------------------------------------------------------------------- */}
-      <section className="bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            
-            <div className="max-w-2xl space-y-2">
-              <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-teal-800 bg-teal-50 px-3 py-1 rounded-full border border-teal-200 inline-block">
-                Coordination Center
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0F172A] tracking-tight">
-                Emergency Operations
-              </h2>
-              <p className="text-base sm:text-lg text-slate-700 leading-relaxed">
-                Review urgent needs, check reports, and coordinate relief assignments from one place.
-              </p>
-            </div>
-
-            {/* Two Visually Clear, Accessible Actions (>= 48px height) */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 flex-shrink-0">
-              
-              {/* Action 1: Submit Emergency Report */}
-              <button
-                type="button"
-                onClick={scrollToReportForm}
-                className="min-h-[48px] px-6 py-3 bg-[#0D9488] hover:bg-[#0F766E] active:bg-teal-900 text-white font-bold text-base rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2.5 border border-teal-700 focus:ring-4 focus:ring-teal-200 cursor-pointer"
-              >
-                <Send className="w-5 h-5 text-teal-100" />
-                <span>Submit an Emergency Report</span>
-              </button>
-
-              {/* Action 2: Review Urgent Cases */}
-              <button
-                type="button"
-                onClick={scrollToUrgentCases}
-                className="min-h-[48px] px-6 py-3 bg-white hover:bg-slate-50 active:bg-slate-100 text-[#0F172A] font-bold text-base rounded-xl border-2 border-slate-300 hover:border-slate-400 shadow-sm transition flex items-center justify-center gap-2.5 focus:ring-4 focus:ring-slate-200 cursor-pointer"
-              >
-                <AlertTriangle className="w-5 h-5 text-red-600" />
-                <span>Review Urgent Cases ({countAttention})</span>
-              </button>
-
-            </div>
-
-          </div>
-
-          {/* ---------------------------------------------------------------- */}
-          {/* 3C. SUMMARY METRIC CARDS (Calculated from Data, Clickable)       */}
-          {/* ---------------------------------------------------------------- */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 mt-8">
-            
-            {/* Card 1: Total Emergency Needs */}
-            <button
-              type="button"
-              onClick={() => setStatusFilter('ALL')}
-              className={`p-5 rounded-xl border-2 text-left transition shadow-sm hover:shadow-md cursor-pointer ${
-                statusFilter === 'ALL'
-                  ? 'bg-slate-50 border-slate-900 ring-2 ring-slate-900/10'
-                  : 'bg-white border-slate-200 hover:border-slate-300'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-3xl sm:text-4xl font-extrabold text-[#0F172A] leading-none">
-                  {countTotal}
-                </span>
-                <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-700">
-                  <Layers className="w-5 h-5" />
-                </div>
-              </div>
-              <h3 className="text-base font-bold text-[#0F172A] mt-2">
-                Total Emergency Needs
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                All recorded cases in system
-              </p>
-            </button>
-
-            {/* Card 2: Needs Requiring Attention */}
-            <button
-              type="button"
-              onClick={() => {
-                setStatusFilter('ATTENTION');
-                if (prioritySectionRef.current) {
-                  prioritySectionRef.current.scrollIntoView({ behavior: 'smooth' });
-                }
-              }}
-              className={`p-5 rounded-xl border-2 text-left transition shadow-sm hover:shadow-md cursor-pointer ${
-                statusFilter === 'ATTENTION'
-                  ? 'bg-red-50 border-red-600 ring-2 ring-red-500/20'
-                  : 'bg-white border-slate-200 hover:border-red-300'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-3xl sm:text-4xl font-extrabold text-red-600 leading-none">
-                  {countAttention}
-                </span>
-                <div className="w-10 h-10 rounded-lg bg-red-100 flex items-center justify-center text-red-700">
-                  <AlertTriangle className="w-5 h-5" />
-                </div>
-              </div>
-              <h3 className="text-base font-bold text-[#0F172A] mt-2">
-                Needs Requiring Attention
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                Critical, unassigned, or unverified
-              </p>
-            </button>
-
-            {/* Card 3: Active Assignments */}
-            <button
-              type="button"
-              onClick={() => setStatusFilter('ASSIGNED')}
-              className={`p-5 rounded-xl border-2 text-left transition shadow-sm hover:shadow-md cursor-pointer ${
-                statusFilter === 'ASSIGNED'
-                  ? 'bg-teal-50 border-teal-600 ring-2 ring-teal-500/20'
-                  : 'bg-white border-slate-200 hover:border-teal-300'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-3xl sm:text-4xl font-extrabold text-[#0D9488] leading-none">
-                  {countActiveAssignments}
-                </span>
-                <div className="w-10 h-10 rounded-lg bg-teal-100 flex items-center justify-center text-teal-800">
-                  <Activity className="w-5 h-5" />
-                </div>
-              </div>
-              <h3 className="text-base font-bold text-[#0F172A] mt-2">
-                Active Assignments
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                Responders currently dispatched
-              </p>
-            </button>
-
-            {/* Card 4: Resolved Cases */}
-            <button
-              type="button"
-              onClick={() => setStatusFilter('RESOLVED')}
-              className={`p-5 rounded-xl border-2 text-left transition shadow-sm hover:shadow-md cursor-pointer ${
-                statusFilter === 'RESOLVED'
-                  ? 'bg-emerald-50 border-emerald-600 ring-2 ring-emerald-500/20'
-                  : 'bg-white border-slate-200 hover:border-emerald-300'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-3xl sm:text-4xl font-extrabold text-[#15803D] leading-none">
-                  {countResolved}
-                </span>
-                <div className="w-10 h-10 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-800">
-                  <CheckCircle2 className="w-5 h-5" />
-                </div>
-              </div>
-              <h3 className="text-base font-bold text-[#0F172A] mt-2">
-                Resolved Cases
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                Relief completed successfully
-              </p>
-            </button>
-
-          </div>
-
-        </div>
-      </section>
-
-      {/* -------------------------------------------------------------------- */}
-      {/* 3D. PRIORITY SECTION ("Needs Your Attention")                         */}
-      {/* -------------------------------------------------------------------- */}
-      <section ref={prioritySectionRef} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-4 w-full">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+    <div className="min-h-screen bg-[#F7F9FC] text-[#17324F]">
+      <SetuNavbar activePage="dashboard" />
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-extrabold text-[#0F172A] flex items-center gap-2.5">
-              <AlertTriangle className="w-6 h-6 text-red-600" />
-              <span>Needs Your Attention</span>
-            </h2>
-            <p className="text-sm sm:text-base text-slate-600 mt-0.5">
-              High-urgency distress calls and unverified reports that require coordinator action.
-            </p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold">Coordinator</h1>
+            <p className="text-sm text-[#526277]">The list updates every 30 seconds.</p>
           </div>
-          <span className="text-xs sm:text-sm font-bold text-slate-700 bg-slate-100 px-3 py-1 rounded-full border border-slate-300 self-start sm:self-auto">
-            {attentionNeeds.length} {attentionNeeds.length === 1 ? 'case needs action' : 'cases need action'}
-          </span>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={load} disabled={isLoading}
+              className={`${button} bg-white border border-slate-300 inline-flex items-center gap-2`}>
+              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+            <Link to="/admin" className={`${button} bg-white border border-slate-300 inline-flex items-center gap-2`}>
+              <Users className="w-4 h-4" />
+              Verify people
+            </Link>
+            <button type="button" disabled={busy === 'match'}
+              className={`${button} bg-[#16877F] hover:bg-teal-800 text-white`}
+              onClick={() => act('match', () => ApiService.runMatch(),
+                (data) => `Sent volunteers to ${data?.total_matches_made ?? 0} of ${data?.total_needs_processed ?? 0} waiting reports.`)}>
+              Find volunteers
+            </button>
+          </div>
         </div>
 
-        {attentionNeeds.length === 0 ? (
-          /* Reassuring Empty State */
-          <div className="bg-white rounded-2xl border-2 border-emerald-200 p-8 text-center space-y-2 shadow-sm">
-            <CheckCircle2 className="w-12 h-12 text-[#15803D] mx-auto" />
-            <h3 className="text-lg font-bold text-slate-900">
-              No Urgent Cases Pending
-            </h3>
-            <p className="text-base text-slate-600 max-w-md mx-auto">
-              All high-urgency distress reports are currently assigned to responders or resolved.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {attentionNeeds.slice(0, 4).map((need) => {
-              const sev = getSeverityInfo(need.severity);
-              const statusText = getStatusLabel(need.status);
-              const trustScore = need.trust_score ?? need.trust_result?.trust_score ?? null;
-              const verificationText = getVerificationLabel(
-                need.verification_status,
-                trustScore
-              );
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {STAGES.map((s) => (
+            <button key={s.key} type="button" aria-pressed={!words && current.key === s.key}
+              onClick={() => { setStage(s.key); setSearch(''); }}
+              className={`text-left bg-white rounded-xl p-4 border-2 transition ${
+                !words && current.key === s.key ? 'border-[#16877F] shadow-md' : 'border-[#E1E8F0] hover:border-slate-400'
+              }`}>
+              <span className={`block text-3xl font-extrabold ${s.accent}`}>{inStage(s).length}</span>
+              <span className="block text-sm font-bold">{s.label}</span>
+            </button>
+          ))}
+        </div>
 
-              return (
-                <div
-                  key={need.id}
-                  className={`bg-white rounded-xl border-2 border-slate-200 p-5 shadow-sm hover:shadow-md transition space-y-3.5 ${sev.borderClass}`}
-                >
-                  {/* Top Badges */}
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold bg-[#0F172A] text-white px-2.5 py-0.5 rounded">
-                        #{need.id}
-                      </span>
-                      <span className={`text-xs px-2.5 py-1 rounded border ${sev.badgeClass}`}>
-                        {sev.label}
-                      </span>
-                    </div>
+        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search all reports by place or words" aria-label="Search all reports"
+          className="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-lg text-sm" />
 
-                    <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 border border-slate-300">
-                      {statusText}
-                    </span>
-                  </div>
-
-                  {/* Description */}
-                  <p className="text-base font-bold text-[#0F172A] leading-snug">
-                    {need.description}
-                  </p>
-
-                  {/* Key Operational Details */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm bg-slate-50 p-3 rounded-lg border border-slate-200">
-                    <div className="min-w-0">
-                      <span className="text-xs font-semibold text-slate-500 uppercase block">Required Relief</span>
-                      <span className="font-bold text-slate-900 break-words">
-                        {need.quantity != null
-                          ? `${need.quantity} ${need.unit || 'units'} (${need.item || need.need_type || need.help_needed || 'relief'})`
-                          : (need.help_needed || need.category || need.disaster_type || 'Not specified')}
-                      </span>
-                    </div>
-                    <div className="min-w-0">
-                      <span className="text-xs font-semibold text-slate-500 uppercase block">Location</span>
-                      <span className="font-bold text-slate-900 flex items-center gap-1 min-w-0">
-                        <MapPin className="w-3.5 h-3.5 text-teal-700 flex-shrink-0" />
-                        <span className="truncate">{need.location_text || 'Location not provided'}</span>
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Verification & Action */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-200">
-                    <div className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-700">
-                      <ShieldCheck className="w-4 h-4 text-emerald-700 flex-shrink-0" />
-                      <span>{verificationText}</span>
-                      {trustScore != null && <span className="text-slate-400">({trustScore}%)</span>}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedNeed(need)}
-                      className="min-h-[40px] px-4 py-2 bg-[#0F172A] hover:bg-slate-800 active:bg-black text-white font-bold text-xs sm:text-sm rounded-lg flex items-center gap-1.5 transition shadow-sm cursor-pointer"
-                    >
-                      <Eye className="w-4 h-4 text-teal-400" />
-                      <span>View Details</span>
-                    </button>
-                  </div>
-
-                </div>
-              );
-            })}
-          </div>
+        {notice && (
+          <p role="status" className={`p-3 rounded-lg border text-sm font-semibold ${
+            notice.error ? 'bg-red-50 border-red-300 text-red-900' : 'bg-emerald-50 border-emerald-300 text-emerald-900'
+          }`}>
+            {notice.text}
+          </p>
         )}
-      </section>
 
-      {/* -------------------------------------------------------------------- */}
-      {/* MAIN TWO-COLUMN DASHBOARD WORKSPACE                                  */}
-      {/* Left: Report Form + Active Responder Tasks                           */}
-      {/* Right: Live Emergency Needs Feed                                     */}
-      {/* -------------------------------------------------------------------- */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex-1">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          
-          {/* ================================================================ */}
-          {/* LEFT COLUMN: 4. Report Form & Active Responder Tasks              */}
-          {/* ================================================================ */}
-          <div className="lg:col-span-5 space-y-6 min-w-0">
-            
-            {/* -------------------------------------------------------------- */}
-            {/* 4. REPORT AN EMERGENCY FORM                                    */}
-            {/* -------------------------------------------------------------- */}
-            <section
-              ref={reportFormRef}
-              className="bg-white rounded-2xl border-2 border-slate-300 shadow-sm overflow-hidden min-w-0"
-            >
-              <div className="bg-[#0F172A] text-white px-4 sm:px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <FileText className="w-5 h-5 text-teal-400 shrink-0" />
-                  <h3 className="text-base sm:text-lg font-bold tracking-tight truncate">Report an Emergency</h3>
+        <div>
+          <h2 className="text-lg font-bold">{words ? 'Search results' : current.label}</h2>
+          {!words && <p className="text-sm text-[#526277]">{current.help} Most urgent first.</p>}
+        </div>
+
+        <ul className="space-y-3">
+          {shown.map((r) => {
+            const stageOfReport = STAGES.find((s) => s.statuses.includes(r.status));
+            const map = r.lat != null && r.lng != null
+              ? `https://www.openstreetmap.org/?mlat=${r.lat}&mlon=${r.lng}#map=16/${r.lat}/${r.lng}` : null;
+            return (
+              <li key={r.id} className={`bg-white rounded-xl border border-[#E1E8F0] border-l-4 ${severityOf(r).bar} p-4 sm:p-5 space-y-3`}>
+                <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                  <span className={`px-2 py-0.5 rounded uppercase ${severityOf(r).tag}`}>{r.severity || 'unknown'}</span>
+                  <span className="capitalize text-[#526277]">{r.category}</span>
+                  {words && <span className="text-[#526277]">· {stageOfReport?.label}</span>}
+                  <span className="ml-auto font-medium text-slate-500">{timeAgo(r.timestamp)}</span>
                 </div>
-                <span className="text-xs bg-teal-900 text-teal-200 px-2.5 py-0.5 rounded font-mono font-semibold border border-teal-700 shrink-0">
-                  Intake
-                </span>
-              </div>
 
-              <div className="p-4 sm:p-5 space-y-3">
-                <EmergencyReportForm
-                  onSuccess={handleReportSuccess}
-                  descriptionRef={reportInputRef}
-                />
-                {systemMode === 'mock' && (
-                  <p className="text-xs text-slate-500 text-center font-medium">
-                    Notice: Operating in demo mode. This report will be processed locally using sample AI structuring and verification.
+                <p className="text-base font-semibold break-words">{r.description || 'No description'}</p>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#526277]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4 text-[#16877F] shrink-0" />
+                    {r.location_text || 'Location not given'}
+                  </span>
+                  {map && (
+                    <a href={map} target="_blank" rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold text-[#16877F] hover:underline">
+                      Map <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                </div>
+
+                {r.volunteers?.length > 0 && (
+                  <p className="text-sm inline-flex items-center gap-1.5 text-[#16877F] font-semibold">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    Sent: {r.volunteers.join(', ')}
                   </p>
                 )}
-              </div>
-            </section>
 
-            {/* -------------------------------------------------------------- */}
-            {/* ACTIVE RESPONDER TASKS (Panel B)                               */}
-            {/* -------------------------------------------------------------- */}
-            <section className="bg-white rounded-2xl border-2 border-slate-300 shadow-sm overflow-hidden">
-              <div className="bg-[#0F172A] text-white px-5 py-4 border-b border-slate-800 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <HeartHandshake className="w-5 h-5 text-emerald-400" />
-                  <h3 className="text-lg font-bold tracking-tight">Active Responder Tasks</h3>
-                </div>
-                <span className="text-xs bg-emerald-900 text-emerald-200 px-2.5 py-0.5 rounded font-mono font-bold border border-emerald-700">
-                  {activeResponderList.length} Active
-                </span>
-              </div>
-
-              <div className="p-5 space-y-4">
-                {activeResponderList.length === 0 ? (
-                  <div className="text-center py-6 px-4 bg-slate-50 rounded-xl border border-dashed border-slate-300">
-                    <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto mb-2" />
-                    <p className="text-base font-bold text-slate-800">No Pending Tasks</p>
-                    <p className="text-sm text-slate-600 mt-1">
-                      All active assignments have been completed or resolved.
+                {stageOfReport?.key === 'review' && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                    <p className="text-sm text-amber-800">
+                      {r.trust_score != null && <strong>Trust {r.trust_score}/100. </strong>}
+                      {Array.isArray(r.reasons) && r.reasons.join(', ')}
                     </p>
+                    <div className="flex gap-2 shrink-0">
+                      <button type="button" disabled={busy === r.id}
+                        className={`${button} bg-[#16877F] hover:bg-teal-800 text-white`}
+                        onClick={() => act(r.id, () => ApiService.approveNeed(r.id),
+                          (data) => (data?.matched ? 'Approved, and a volunteer was sent.' : 'Approved. It is waiting for a free volunteer.'))}>
+                        Approve
+                      </button>
+                      <button type="button" disabled={busy === r.id}
+                        className={`${button} bg-white border border-red-300 text-red-700 hover:bg-red-50`}
+                        onClick={() => window.confirm('Reject this report? It cannot be undone here.')
+                          && act(r.id, () => ApiService.rejectNeed(r.id), () => 'Report rejected.')}>
+                        Reject
+                      </button>
+                    </div>
                   </div>
-                ) : (
-                  activeResponderList.map((assignment) => {
-                    const need = assignment.need;
-                    const volunteer = assignment.volunteer;
-                    const ngo = assignment.ngo;
-                    const isAccepted = assignment.status === 'accepted';
-                    const isProcessing = actionLoadingId === assignment.id;
-
-                    return (
-                      <div
-                        key={assignment.id}
-                        className="bg-slate-50 rounded-xl border-2 border-slate-300 p-4 space-y-3 hover:border-slate-400 transition"
-                      >
-                        {/* Task Header */}
-                        <div className="flex items-start justify-between gap-2 border-b border-slate-200 pb-2.5">
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono text-xs font-bold bg-[#0F172A] text-white px-2 py-0.5 rounded">
-                                TASK #{assignment.id}
-                              </span>
-                              <span className="font-mono text-xs font-bold bg-teal-100 text-teal-900 px-2 py-0.5 rounded">
-                                NEED #{assignment.need_id}
-                              </span>
-                            </div>
-                            <h4 className="text-base font-bold text-slate-900 mt-1">
-                              {need?.item || assignment.summary_en || assignment.help_needed || 'Relief Supply Distribution'}
-                            </h4>
-                          </div>
-
-                          <span
-                            className={`text-xs px-2.5 py-1 rounded-full font-bold uppercase tracking-wider border ${
-                              isAccepted
-                                ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
-                                : 'bg-amber-100 text-amber-900 border-amber-300'
-                            }`}
-                          >
-                            {isAccepted ? 'Assignment in progress' : 'Assigned'}
-                          </span>
-                        </div>
-
-                        {/* Description & Location */}
-                        <p className="text-sm font-medium text-slate-800 leading-relaxed">
-                          {need?.description || assignment.description || 'Distress report'}
-                        </p>
-
-                        <div className="text-sm text-slate-700 flex items-center gap-2">
-                          <MapPin className="w-4 h-4 text-teal-700 flex-shrink-0" />
-                          <span className="font-bold text-slate-900">Location:</span>{' '}
-                          <span>{need?.location_text || assignment.location_text || 'Assigned Sector'}</span>
-                        </div>
-
-                        {/* Matched Entities */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-white p-2.5 rounded-lg border border-slate-200">
-                          <div>
-                            <span className="text-slate-500 font-bold block uppercase">Assigned Responder</span>
-                            <span className="font-bold text-slate-900 text-sm">
-                              {volunteer ? volunteer.name : 'Assigned Volunteer'}
-                            </span>
-                            <span className="text-slate-600 block">
-                              Tier {volunteer ? volunteer.tier : 1} Verified Responder
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-slate-500 font-bold block uppercase">Coordinating NGO</span>
-                            <span className="font-bold text-slate-900 text-sm">
-                              {ngo ? ngo.name : 'Relief Agency'}
-                            </span>
-                            <span className="text-slate-600 block">
-                              {ngo ? ngo.location_text : 'Hub Depot'}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Large, Tactile Buttons (>= 48px Height) */}
-                        <div className="pt-1">
-                          <button
-                            type="button"
-                            disabled={isProcessing}
-                            onClick={() => handleResolveAssignment(assignment.assignment_id || assignment.id)}
-                            className="w-full min-h-[48px] px-4 py-2.5 bg-[#15803D] hover:bg-emerald-800 active:bg-emerald-900 text-white font-bold text-sm sm:text-base rounded-xl transition shadow flex items-center justify-center gap-2 border border-emerald-800 focus:ring-4 focus:ring-emerald-200 disabled:opacity-50 cursor-pointer"
-                          >
-                            {isProcessing ? (
-                              <RefreshCw className="w-4 h-4 animate-spin" />
-                            ) : (
-                              <CheckCircle2 className="w-5 h-5 text-emerald-200" />
-                            )}
-                            <span>Mark Task as Resolved</span>
-                          </button>
-                        </div>
-
-                      </div>
-                    );
-                  })
                 )}
-              </div>
-            </section>
+              </li>
+            );
+          })}
+        </ul>
 
-          </div>
-
-          {/* ================================================================ */}
-          {/* RIGHT COLUMN: Live Coordinator Emergency Needs Feed               */}
-          {/* ================================================================ */}
-          <div className="lg:col-span-7 space-y-4 min-w-0">
-            
-            {/* Filter and Search Bar */}
-            <div className="bg-white p-4 sm:p-5 rounded-2xl border-2 border-slate-300 shadow-sm space-y-3.5">
-              
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <Activity className="w-5 h-5 text-teal-700" />
-                  <h3 className="text-xl font-bold text-[#0F172A]">
-                    Emergency Needs Feed
-                  </h3>
-                </div>
-
-                {/* Search */}
-                <div className="relative w-full sm:w-72">
-                  <Search className="w-4 h-4 absolute left-3.5 top-3.5 text-slate-400 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search by need, place, or ID..."
-                    className="w-full text-base pl-10 pr-3 py-2 bg-slate-50 border-2 border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:border-teal-600 font-medium"
-                  />
-                </div>
-              </div>
-
-              {/* Accessible Filter Tabs */}
-              <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-200">
-                {[
-                  { key: 'ALL', label: `All Needs (${countTotal})` },
-                  { key: 'ATTENTION', label: `Needs Attention (${countAttention})` },
-                  { key: 'OPEN', label: `Awaiting Responder (${countOpen})` },
-                  { key: 'ASSIGNED', label: `In Progress (${countActiveAssignments})` },
-                  { key: 'REVIEW', label: `Needs Verification (${countReview})` },
-                  { key: 'RESOLVED', label: `Resolved (${countResolved})` },
-                ].map((tab) => (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setStatusFilter(tab.key)}
-                    className={`px-3.5 py-1.5 rounded-lg text-sm font-bold transition min-h-[38px] cursor-pointer ${
-                      statusFilter === tab.key
-                        ? 'bg-[#0F172A] text-white shadow'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-            </div>
-
-            {/* List of Emergency Cards */}
-            {isLoading ? (
-              <div className="bg-white rounded-2xl border-2 border-slate-300 p-12 text-center">
-                <RefreshCw className="w-8 h-8 text-teal-600 animate-spin mx-auto mb-3" />
-                <p className="text-base font-bold text-slate-800">Updating emergency incidents...</p>
-              </div>
-            ) : filteredNeeds.length === 0 ? (
-              <div className="bg-white rounded-2xl border-2 border-slate-300 p-12 text-center">
-                <AlertCircle className="w-10 h-10 text-slate-400 mx-auto mb-2" />
-                <p className="text-base font-bold text-slate-800">No emergency records match this view</p>
-                <p className="text-sm text-slate-500 mt-1">
-                  Try clearing your search query or selecting a different filter tab above.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {filteredNeeds.map((need) => {
-                  const sev = getSeverityInfo(need.severity);
-                  const isResolved = need.status === 'resolved';
-                  const statusText = getStatusLabel(need.status);
-                  const trustScore = need.trust_score ?? need.trust_result?.trust_score ?? null;
-                  const verificationText = getVerificationLabel(
-                    need.verification_status,
-                    trustScore
-                  );
-
-                  return (
-                    <article
-                      key={need.id}
-                      className={`bg-white rounded-xl border-2 border-slate-300 shadow-sm hover:shadow-md transition p-5 ${
-                        isResolved ? 'border-l-8 border-l-emerald-600' : sev.borderClass
-                      }`}
-                    >
-                      {/* Card Header: Badges & ID */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-sm font-bold bg-[#0F172A] text-white px-2.5 py-0.5 rounded">
-                            #{need.id}
-                          </span>
-
-                          <span className={`text-xs px-2.5 py-1 rounded border ${sev.badgeClass}`}>
-                            {sev.label}
-                          </span>
-
-                          <span className="text-xs px-2.5 py-1 rounded bg-slate-100 text-slate-800 font-bold uppercase border border-slate-300">
-                            {need.need_type || 'General'}
-                          </span>
-                        </div>
-
-                        {/* Status Label */}
-                        <span
-                          className={`text-xs px-3 py-1 rounded-full font-bold uppercase tracking-wider border ${
-                            isResolved
-                              ? 'bg-emerald-100 text-emerald-900 border-emerald-400'
-                              : need.status === 'assigned' || need.status === 'accepted'
-                              ? 'bg-teal-100 text-teal-900 border-teal-400'
-                              : need.status === 'under_review'
-                              ? 'bg-amber-100 text-amber-900 border-amber-400'
-                              : 'bg-red-50 text-red-900 border-red-300'
-                          }`}
-                        >
-                          Status: {statusText}
-                        </span>
-                      </div>
-
-                      {/* Main Emergency Description */}
-                      <p className="text-base sm:text-lg font-bold text-[#0F172A] leading-snug mb-3">
-                        {need.description}
-                      </p>
-
-                      {/* Structured Details Matrix */}
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 py-2.5 px-3 bg-slate-50 rounded-lg border border-slate-200 text-sm mb-3.5">
-                        <div>
-                          <span className="text-slate-500 font-bold text-xs block uppercase">Required Relief</span>
-                          <span className="font-bold text-slate-900">
-                            {need.quantity != null
-                              ? `${need.quantity} ${need.unit || 'units'} (${need.item || need.need_type || need.help_needed || 'relief'})`
-                              : (need.help_needed || need.category || need.disaster_type || 'Not specified')}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-slate-500 font-bold text-xs block uppercase">Location</span>
-                          <span className="font-bold text-slate-900 flex items-center gap-1 truncate">
-                            <MapPin className="w-3.5 h-3.5 text-teal-700 flex-shrink-0" />
-                            <span className="truncate">{need.location_text || 'Location not provided'}</span>
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-slate-500 font-bold text-xs block uppercase">
-                            Report Verification
-                          </span>
-                          <span className="font-bold text-slate-900 flex items-center gap-1">
-                            <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                            <span>{verificationText}{trustScore != null ? ` (${trustScore}%)` : ''}</span>
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Plain-Language Verification Reasons */}
-                      {need.trust_result && need.trust_result.reasons && (
-                        <div className="bg-teal-50/70 border border-teal-200 rounded-lg p-3 text-xs sm:text-sm text-teal-950 mb-3.5">
-                          <div className="flex items-center gap-1.5 font-bold mb-1 text-teal-900">
-                            <Sparkles className="w-4 h-4 text-teal-700" />
-                            <span>Verification Explanation:</span>
-                            {need.trust_result.duplicate_suspected && (
-                              <span className="bg-amber-200 text-amber-900 text-xs px-2 py-0.5 rounded font-bold ml-auto">
-                                Duplicate Suspected
-                              </span>
-                            )}
-                          </div>
-                          <ul className="list-disc list-inside space-y-0.5 font-medium text-slate-800">
-                            {need.trust_result.reasons.map((reason, idx) => (
-                              <li key={idx}>{reason}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-
-                      {/* Matched NGO & Volunteer Details */}
-                      {need.assignment && (
-                        <div className="bg-slate-100 border border-slate-300 rounded-lg p-3 text-xs sm:text-sm text-slate-800 flex flex-wrap items-center justify-between gap-2 mb-3">
-                          <div className="flex items-center gap-2">
-                            <Building2 className="w-4 h-4 text-slate-700" />
-                            <span>
-                              <strong>Coordinating NGO:</strong> {need.ngo?.name || need.ngo?.ngo_name || 'Not assigned'}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <Users className="w-4 h-4 text-teal-700" />
-                            <span>
-                              <strong>Assigned Responder:</strong> {need.volunteer?.name || 'Assigned Volunteer'}
-                            </span>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Card Action Row */}
-                      <div className="flex items-center justify-between pt-2 border-t border-slate-200">
-                        <span className="text-xs text-slate-500 font-medium">
-                          Reported: {need.created_at ? new Date(need.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recently'}
-                        </span>
-
-                        <button
-                          type="button"
-                          onClick={() => setSelectedNeed(need)}
-                          className="min-h-[40px] px-4 py-2 bg-[#0F172A] hover:bg-slate-800 text-white font-bold text-xs sm:text-sm rounded-lg flex items-center gap-1.5 transition cursor-pointer"
-                        >
-                          <Eye className="w-4 h-4 text-teal-400" />
-                          <span>View Full Details</span>
-                        </button>
-                      </div>
-
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-
-          </div>
-
-        </div>
+        {!shown.length && (
+          <p className="py-10 text-center text-sm text-[#526277]">
+            {isLoading ? 'Loading...' : words ? 'No reports match your search.' : 'Nothing here right now.'}
+          </p>
+        )}
       </main>
-
-      {/* -------------------------------------------------------------------- */}
-      {/* NEED DETAIL MODAL                                                    */}
-      {/* -------------------------------------------------------------------- */}
-      {selectedNeed && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl border-2 border-slate-300 max-w-2xl w-full p-4 sm:p-6 shadow-2xl space-y-5 my-4 sm:my-8 max-h-[90vh] overflow-y-auto">
-            
-            {/* Modal Header */}
-            <div className="flex items-start justify-between border-b border-slate-200 pb-3">
-              <div>
-                <span className="font-mono text-xs font-bold bg-[#0F172A] text-white px-2.5 py-1 rounded">
-                  CASE FILE #{selectedNeed.id}
-                </span>
-                <h3 className="text-xl font-bold text-[#0F172A] mt-2">
-                  Emergency Need Details
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedNeed(null)}
-                className="text-slate-500 hover:text-slate-900 p-2 rounded-lg text-lg font-bold"
-                aria-label="Close details dialog"
-              >
-                <X className="w-6 h-6" />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="space-y-4 text-base">
-              <div>
-                <span className="text-xs font-bold uppercase text-slate-500 block mb-1">
-                  Report Description
-                </span>
-                <p className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-slate-900 font-medium">
-                  {selectedNeed.description}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-                  <span className="text-xs font-bold uppercase text-slate-500 block">Requested Supplies</span>
-                  <span className="font-bold text-slate-900 text-base">{selectedNeed.item}</span>
-                  <span className="text-xs text-slate-600 block">Category: {selectedNeed.need_type}</span>
-                </div>
-                <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-                  <span className="text-xs font-bold uppercase text-slate-500 block">Estimated Amount</span>
-                  <span className="font-bold text-slate-900 text-base">
-                    {selectedNeed.quantity} {selectedNeed.unit}
-                  </span>
-                </div>
-                <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-                  <span className="text-xs font-bold uppercase text-slate-500 block">Location</span>
-                  <span className="font-bold text-slate-900 text-base">{selectedNeed.location_text}</span>
-                  <span className="text-xs text-slate-600 block">
-                    {((selectedNeed.lat ?? selectedNeed.latitude) != null && (selectedNeed.lng ?? selectedNeed.longitude) != null)
-                      ? `Lat: ${selectedNeed.lat ?? selectedNeed.latitude}, Lng: ${selectedNeed.lng ?? selectedNeed.longitude}`
-                      : 'Coordinates not available'}
-                  </span>
-                </div>
-                <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
-                  <span className="text-xs font-bold uppercase text-slate-500 block">Current Status</span>
-                  <span className="font-bold text-teal-800 text-base">
-                    {getStatusLabel(selectedNeed.status)}
-                  </span>
-                </div>
-              </div>
-
-              {/* Verification Assessment */}
-              {selectedNeed.trust_result && (
-                <div className="p-4 bg-teal-50 border border-teal-200 rounded-xl space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-teal-900 text-sm flex items-center gap-1.5">
-                      <ShieldCheck className="w-5 h-5 text-teal-700" />
-                      Report Verification Assessment (Confidence: {selectedNeed.trust_result.trust_score}%)
-                    </span>
-                    <span className="text-xs font-bold uppercase bg-teal-200 text-teal-900 px-2 py-0.5 rounded">
-                      {selectedNeed.trust_result.decision}
-                    </span>
-                  </div>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-slate-800 font-medium">
-                    {selectedNeed.trust_result.reasons.map((r, i) => (
-                      <li key={i}>{r}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Matched Entities */}
-              {selectedNeed.assignment ? (
-                <div className="p-4 bg-slate-100 border border-slate-300 rounded-xl space-y-2">
-                  <h4 className="font-bold text-slate-900 text-sm uppercase tracking-wider">
-                    Assigned Dispatch Details
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
-                    <div>
-                      <span className="text-xs text-slate-500 font-bold block uppercase">NGO Partner</span>
-                      <span className="font-bold text-slate-900">{selectedNeed.ngo?.name || selectedNeed.ngo?.ngo_name || 'Not assigned'}</span>
-                      <span className="text-xs text-slate-600 block">{selectedNeed.ngo?.location_text || selectedNeed.ngo?.location || '—'}</span>
-                    </div>
-                    <div>
-                      <span className="text-xs text-slate-500 font-bold block uppercase">Dispatched Responder</span>
-                      <span className="font-bold text-slate-900">{selectedNeed.volunteer?.name || 'Not assigned'}</span>
-                      <span className="text-xs text-slate-600 block">Contact: {selectedNeed.volunteer?.phone || 'Not provided'}</span>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-900">
-                  <strong>Assignment Progress:</strong> No responder currently attached. Case is awaiting assignment.
-                </div>
-              )}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="border-t border-slate-200 pt-3 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelectedNeed(null)}
-                className="min-h-[48px] px-6 py-2.5 bg-[#0F172A] hover:bg-slate-800 text-white font-bold text-base rounded-xl transition cursor-pointer"
-              >
-                Close Case Details
-              </button>
-            </div>
-
-          </div>
-        </div>
-      )}
-
-      {/* -------------------------------------------------------------------- */}
-      {/* FOOTER                                                               */}
-      {/* -------------------------------------------------------------------- */}
-      <footer className="bg-[#17324F] text-slate-300 border-t border-slate-800 py-6 text-xs mt-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <SetuLogo variant="dark" iconSize={24} showTagline={false} />
-            <span>SETU Coordinator Operations Console • Built with Bharat 4.0</span>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-4 font-semibold text-teal-300">
-            <Link to="/ngo-dashboard" className="hover:underline hover:text-white">NGO Depot</Link>
-            <Link to="/volunteer-dashboard" className="hover:underline hover:text-white">Volunteer Hub</Link>
-            <Link to="/privacy" className="hover:underline hover:text-white">Privacy Policy</Link>
-            <Link to="/" className="hover:underline hover:text-white">Public Homepage</Link>
-          </div>
-        </div>
-      </footer>
-
     </div>
   );
 }

@@ -118,7 +118,7 @@ export default function VolunteerProfilePage() {
           'info'
         );
       } else {
-        showToast(res.error || 'Could not update availability on backend', 'error');
+        showToast(res.error || 'Could not update availability', 'error');
       }
     } catch {
       showToast('Network error updating availability', 'error');
@@ -178,7 +178,7 @@ export default function VolunteerProfilePage() {
             className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-teal-300 hover:text-white transition whitespace-nowrap"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
-            <span>Back to Volunteer Hub</span>
+            <span>Back to My Tasks</span>
           </Link>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -220,12 +220,12 @@ export default function VolunteerProfilePage() {
               <div className="space-y-1.5 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h1 className="text-2xl sm:text-3xl font-bold text-[#17324F] tracking-tight break-words">
-                    {volunteer?.name || 'Field Responder'}
+                    {volunteer?.name || 'Volunteer'}
                   </h1>
                   {(volunteer?.ngo_verified || volunteer?.verified) ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-[#087653] border border-teal-200">
                       <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>Tier 1 Verified</span>
+                      <span>Verified</span>
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-300">
@@ -238,7 +238,7 @@ export default function VolunteerProfilePage() {
                   </span>
                 </div>
                 <p className="text-sm font-medium text-[#526277]">
-                  {volunteer?.role_title || 'Emergency Field Responder'}
+                  {volunteer?.role_title || 'Volunteer'}
                   {volunteer?.location ? ` • Base: ${volunteer.location}` : ''}
                 </p>
                 <div className="pt-1 flex items-center gap-3 max-w-sm">
@@ -279,7 +279,7 @@ export default function VolunteerProfilePage() {
             <div className="p-5 border-b border-[#D5E0EB] flex items-center justify-between gap-2">
               <h2 className="text-lg font-bold text-[#17324F] flex items-center gap-2">
                 <Users className="w-5 h-5 text-teal-700" />
-                <span>Responder Details</span>
+                <span>Your details</span>
               </h2>
               <span className="text-xs font-semibold px-2 py-0.5 rounded bg-white text-[#526277] border border-[#D5E0EB]">
                 Backend Record
@@ -536,12 +536,9 @@ export default function VolunteerProfilePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <SetuLogo variant="dark" iconSize={24} showTagline={false} />
-            <span>SETU Volunteer Responder Profile • Built with Bharat 4.0</span>
+            <span>SETU</span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-4 font-semibold text-teal-300">
-            <Link to="/volunteer-dashboard" className="hover:underline hover:text-white">Volunteer Hub</Link>
-            <Link to="/ngo-dashboard" className="hover:underline hover:text-white">NGO Depot</Link>
-            <Link to="/dashboard" className="hover:underline hover:text-white">Coordinator Panel</Link>
             <Link to="/privacy" className="hover:underline hover:text-white">Privacy Policy</Link>
           </div>
         </div>

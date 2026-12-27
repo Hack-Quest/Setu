@@ -103,12 +103,10 @@ def test_auth_required(method, path):
     assert TestClient(app).request(method, path).status_code == 401
 
 
-@pytest.mark.parametrize("role,verified,expected", [
-    ("ngo", False, 403), ("volunteer", False, 403),
-    ("ngo", True, 200), ("admin", False, 200),
+@pytest.mark.parametrize("role,expected", [
+    ("ngo", 403), ("volunteer", 403), ("admin", 200),
 ])
-def test_review_permissions(client, queue, monkeypatch, role, verified, expected):
-    monkeypatch.setattr("backend.auth.get_ngo", lambda uid: {"verified": verified})
+def test_review_permissions(client, queue, role, expected):
     token = generate_token("user", role, "user@example.com")
     client.headers["Authorization"] = f"Bearer {token}"
     assert client.get("/need/review").status_code == expected

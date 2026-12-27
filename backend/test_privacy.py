@@ -115,9 +115,8 @@ def test_ngo_dashboard_is_only_for_that_ngo(role, uid):
     assert client.get("/ngo/ngo-1/dashboard", headers=auth(role, uid)).status_code == 403
 
 
-def test_match_breakdown_needs_a_verified_ngo():
-    with patch("backend.auth.get_ngo", return_value={"verified": False}):
-        response = client.get("/match/debug/n1", headers=auth("ngo", "ngo-1"))
+def test_match_breakdown_is_admin_only():
+    response = client.get("/match/debug/n1", headers=auth("ngo", "ngo-1"))
     assert response.status_code == 403
 
 

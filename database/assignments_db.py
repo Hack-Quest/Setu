@@ -99,6 +99,16 @@ def resolve_assignment(doc_id: str, need_id: str, volunteer_id: str, *, ngo_id=N
         return bool(cur.fetchone())
 
 
+def volunteers_by_need() -> dict:
+    """{report id: names of the volunteers sent to it}"""
+    with get_db_cursor(commit=False) as cur:
+        cur.execute("SELECT need_id, volunteer_name FROM assignments ORDER BY assigned_at")
+        sent = {}
+        for row in cur.fetchall():
+            sent.setdefault(row["need_id"], []).append(row["volunteer_name"] or "Volunteer")
+        return sent
+
+
 def get_assignments_by_volunteer_id(volunteer_id: str):
     """Fetch assignments associated with a volunteer"""
     with get_db_cursor(commit=False) as cur:

@@ -72,6 +72,9 @@ On the sign-in page, **Developer Quick Login** enters as a sample volunteer or N
 It appears only with `DEV_AUTH_BYPASS=true`, and it lets anyone who can reach the
 app sign in as **any** volunteer or NGO in the database. Use it with sample data only.
 
+To sign in as the admin, set `ADMIN_EMAILS=your-email` and fill in `GMAIL_SENDER`,
+`GMAIL_APP_PASSWORD` and `OTP_EMAIL_PROVIDER=smtp`, then use the email code.
+
 ## From a phone on the same Wi-Fi
 
 Start the server with `--host 0.0.0.0` added, then open `http://<your-computer-IP>:8080`.

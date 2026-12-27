@@ -86,7 +86,7 @@ export default function LandingPage() {
                 When Help Is Needed, Every Connection Matters.
               </h1>
               <p className="text-base sm:text-xl text-[#526277] leading-relaxed max-w-2xl font-normal">
-                SETU brings emergency needs, relief organizations, and volunteers together through structured reporting, AI-assisted assessment, and coordinated disaster response.
+                SETU connects people in trouble with NGOs and volunteers who can reach them.
               </p>
 
               <div className="flex flex-col sm:flex-row flex-wrap gap-3">
@@ -96,7 +96,7 @@ export default function LandingPage() {
                   className="min-h-[48px] px-5 sm:px-6 py-3 bg-red-700 hover:bg-red-800 text-white font-bold text-sm sm:text-base rounded-xl shadow-sm hover:shadow-md transition flex items-center justify-center gap-2 focus:ring-4 focus:ring-red-200 cursor-pointer"
                 >
                   <Send className="w-5 h-5 shrink-0" />
-                  <span>Report an Emergency (In-App)</span>
+                  <span>Report an Emergency</span>
                 </button>
 
                 <a
@@ -128,38 +128,6 @@ export default function LandingPage() {
                 </button>
               </div>
 
-              <div className="bg-[#F7F9FC] border border-[#E1E8F0] p-3.5 sm:p-4 rounded-2xl space-y-2.5">
-                <div className="flex items-center justify-between text-xs gap-2">
-                  <span className="font-bold uppercase tracking-wider text-[#16877F] flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                    <span>Role-Specific Operational Portals</span>
-                  </span>
-                  <span className="text-slate-500 font-medium hidden sm:inline">Backend-Assigned Workflows</span>
-                </div>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                  <Link
-                    to="/ngo-dashboard"
-                    className="flex-1 min-h-[44px] px-4 py-2 bg-[#17324F] hover:bg-[#0E2338] text-white font-bold text-sm rounded-xl shadow-sm transition flex items-center justify-center gap-2"
-                  >
-                    <Building2 className="w-4 h-4 text-teal-400 shrink-0" />
-                    <span>NGO Dashboard</span>
-                  </Link>
-                  <Link
-                    to="/volunteer-dashboard"
-                    className="flex-1 min-h-[44px] px-4 py-2 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-sm rounded-xl shadow-sm transition flex items-center justify-center gap-2"
-                  >
-                    <Users className="w-4 h-4 shrink-0" />
-                    <span>Volunteer Dashboard</span>
-                  </Link>
-                </div>
-                <div className="text-xs text-[#526277] flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/60">
-                  <span>Coordinator triage and emergency intake:</span>
-                  <Link to="/dashboard" className="text-[#16877F] hover:text-teal-900 underline font-bold flex items-center gap-1">
-                    <span>Coordinator Dashboard</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </div>
             </div>
 
             <div className="lg:col-span-5 lg:-translate-y-4">
@@ -273,7 +241,7 @@ export default function LandingPage() {
             {[
               { n: '1', bg: 'bg-[#17324F]', title: 'Report an Emergency Need', desc: 'A citizen, family, or camp coordinator submits what supplies or assistance are needed via Google Forms or our web intake form.' },
               { n: '2', bg: 'bg-[#16877F]', title: 'Assess & Verify Information', desc: 'SETU structures the report with need type, volume, and urgency. It evaluates contact validity, checks for nearby duplicates, and calculates confidence.' },
-              { n: '3', bg: 'bg-blue-700', title: 'Match Help with Suitable Capacity', desc: 'Coordinators match verified needs with available NGO relief inventories and dispatch nearby volunteers with matching skills.' },
+              { n: '3', bg: 'bg-blue-700', title: 'Match Help with Suitable Capacity', desc: 'A verified volunteer nearby with the right skills is sent. An admin checks doubtful reports first.' },
               { n: '4', bg: 'bg-[#047857]', title: 'Track Response to Resolution', desc: 'Responders receive assignments, confirm delivery on location, and mark tasks as resolved, keeping the entire team accountable.' },
             ].map((s) => (
               <div key={s.n} className="bg-[#F7F9FC] rounded-2xl border border-[#E1E8F0] p-5 space-y-2.5">
@@ -363,118 +331,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 6. PARTICIPATE */}
-      <section id="participate" className="py-10 sm:py-12 lg:py-14 bg-[#F7F9FC] border-b border-[#E1E8F0] scroll-mt-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-10 xl:px-12 space-y-6 sm:space-y-8">
-          <div className="text-center max-w-2xl mx-auto space-y-2">
-            <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#16877F] bg-teal-50 px-3 py-1 rounded-full border border-teal-200 inline-block">
-              Get Involved
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-[#17324F] tracking-tight">
-              How You Can Participate
-            </h2>
-            <p className="text-base sm:text-lg text-[#526277] leading-relaxed">
-              Choose your path to submit an emergency report, offer volunteer assistance, or onboard your humanitarian organization.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-            <div className="bg-white rounded-2xl border border-red-200 hover:border-red-300 p-5 sm:p-6 shadow-sm space-y-4 flex flex-col justify-between">
-              <div className="space-y-2.5">
-                <div className="w-12 h-12 rounded-xl bg-red-50 text-red-700 flex items-center justify-center border border-red-200">
-                  <AlertTriangle className="w-6 h-6" />
-                </div>
-                <h3 className="text-2xl font-bold text-[#17324F]">Someone Needs Help?</h3>
-                <p className="text-base text-[#526277] leading-relaxed">
-                  Tell us what support is needed, where it is needed, and how urgently help is required.
-                </p>
-              </div>
-              <div className="space-y-2.5">
-                <button
-                  type="button"
-                  onClick={() => { resetReportModal(); setIsReportModalOpen(true); }}
-                  className="w-full min-h-[48px] px-5 py-3 bg-red-700 hover:bg-red-800 text-white font-bold text-sm sm:text-base rounded-xl transition shadow-sm flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Send className="w-4 h-4 shrink-0" />
-                  <span>Submit Distress Call (In-App)</span>
-                </button>
-                <a
-                  href={GOOGLE_FORMS.need}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full min-h-[38px] px-4 py-2 bg-slate-100 hover:bg-slate-200 text-[#17324F] font-semibold text-xs sm:text-sm rounded-xl border border-slate-200 transition flex items-center justify-center gap-1.5"
-                >
-                  <span>Use Google Form</span>
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                </a>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-teal-200 hover:border-teal-300 p-5 sm:p-6 shadow-sm space-y-4 flex flex-col justify-between">
-              <div className="space-y-2.5">
-                <div className="w-12 h-12 rounded-xl bg-teal-50 text-[#16877F] flex items-center justify-center border border-teal-200">
-                  <Users className="w-6 h-6" />
-                </div>
-                <h3 className="text-2xl font-bold text-[#17324F]">Be the Help Someone Needs</h3>
-                <p className="text-base text-[#526277] leading-relaxed">
-                  Register your skills and availability to help coordinate relief efforts in your district.
-                </p>
-              </div>
-              <div className="space-y-2.5">
-                <button
-                  type="button"
-                  onClick={() => { resetVolunteerModal(); setIsVolunteerModalOpen(true); }}
-                  className="w-full min-h-[48px] px-5 py-3 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-sm sm:text-base rounded-xl transition shadow-sm flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Users className="w-4 h-4 shrink-0" />
-                  <span>Register as a Volunteer</span>
-                </button>
-                <a
-                  href={GOOGLE_FORMS.volunteer}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full min-h-[38px] px-4 py-2 bg-slate-100 hover:bg-slate-200 text-[#17324F] font-semibold text-xs sm:text-sm rounded-xl border border-slate-200 transition flex items-center justify-center gap-1.5"
-                >
-                  <span>Use Google Form</span>
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                </a>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-[#E1E8F0] hover:border-slate-300 p-5 sm:p-6 shadow-sm space-y-4 flex flex-col justify-between">
-              <div className="space-y-2.5">
-                <div className="w-12 h-12 rounded-xl bg-slate-100 text-[#17324F] flex items-center justify-center border border-[#E1E8F0]">
-                  <Building2 className="w-6 h-6" />
-                </div>
-                <h3 className="text-2xl font-bold text-[#17324F]">Bring Your Organization</h3>
-                <p className="text-base text-[#526277] leading-relaxed">
-                  Register your organization and share the relief resources and capacity you can provide.
-                </p>
-              </div>
-              <div className="space-y-2.5">
-                <button
-                  type="button"
-                  onClick={() => { resetNgoModal(); setIsNgoModalOpen(true); }}
-                  className="w-full min-h-[48px] px-5 py-3 bg-[#17324F] hover:bg-[#0E2338] text-white font-bold text-sm sm:text-base rounded-xl transition shadow-sm flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Building2 className="w-4 h-4 text-teal-400 shrink-0" />
-                  <span>Register Your NGO</span>
-                </button>
-                <a
-                  href={GOOGLE_FORMS.ngo}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full min-h-[38px] px-4 py-2 bg-slate-100 hover:bg-slate-200 text-[#17324F] font-semibold text-xs sm:text-sm rounded-xl border border-slate-200 transition flex items-center justify-center gap-1.5"
-                >
-                  <span>Use Google Form</span>
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* 7. COMMUNITY IMPACT */}
       <section id="impact" className="py-10 sm:py-12 lg:py-14 bg-white border-b border-[#E1E8F0] scroll-mt-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-10 xl:px-12">
@@ -538,25 +394,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 8. COORDINATOR CTA BANNER */}
-      <section className="bg-[#17324F] text-white py-8 sm:py-10 border-b border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-10 xl:px-12 flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-6">
-          <div className="space-y-1 text-center sm:text-left">
-            <h3 className="text-xl sm:text-2xl font-bold text-white">Ready to coordinate active operations?</h3>
-            <p className="text-slate-300 text-sm sm:text-base">
-              Access the live emergency feed, review active needs, and track resolved cases.
-            </p>
-          </div>
-          <Link
-            to="/dashboard"
-            className="min-h-[48px] px-6 py-2.5 bg-[#16877F] hover:bg-teal-700 text-white font-bold text-sm sm:text-base rounded-xl shadow-lg transition flex items-center gap-2 shrink-0"
-          >
-            <span>Open Coordinator Dashboard</span>
-            <ArrowRight className="w-5 h-5 shrink-0" />
-          </Link>
-        </div>
-      </section>
-
       {/* 9. UNIFIED FOOTER */}
       <footer id="contact" className="bg-[#17324F] text-slate-300 py-8 sm:py-10 text-sm border-t-4 border-[#16877F] scroll-mt-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-10 xl:px-12 space-y-6">
@@ -579,13 +416,9 @@ export default function LandingPage() {
               <ul className="space-y-1.5 text-sm">
                 <li><a href="#about" className="hover:text-white transition">About</a></li>
                 <li><a href="#how-it-works" className="hover:text-white transition">How It Works</a></li>
-                <li><a href="#participate" className="hover:text-white transition">Participate</a></li>
                 <li><Link to="/map" className="hover:text-white transition">Reports Map</Link></li>
                 <li><Link to="/signup" className="hover:text-white transition">Sign Up</Link></li>
                 <li><Link to="/privacy" className="hover:text-white transition">Privacy Policy</Link></li>
-                <li><Link to="/ngo-dashboard" className="text-teal-300 hover:text-white font-bold">NGO Dashboard</Link></li>
-                <li><Link to="/volunteer-dashboard" className="text-teal-300 hover:text-white font-bold">Volunteer Dashboard</Link></li>
-                <li><Link to="/dashboard" className="text-slate-300 hover:text-white font-semibold">Coordinator Dashboard</Link></li>
               </ul>
             </div>
 
@@ -639,7 +472,7 @@ export default function LandingPage() {
                 </div>
                 <div className="min-w-0">
                   <h3 id="emergency-modal-title" className="text-base sm:text-xl font-bold leading-tight">Report Emergency / Local Need</h3>
-                  <p className="text-xs text-slate-300">Direct intake into SETU triage &amp; dispatch</p>
+                  <p className="text-xs text-slate-300">Tell us what happened and where</p>
                 </div>
               </div>
               <button
@@ -677,8 +510,8 @@ export default function LandingPage() {
                     </div>
                   </div>
                   <div className="flex flex-col sm:flex-row gap-3">
-                    <Link to="/dashboard" className="flex-1 min-h-[44px] px-5 py-2.5 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2">
-                      <span>View in Coordinator Feed</span>
+                    <Link to="/map" className="flex-1 min-h-[44px] px-5 py-2.5 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2">
+                      <span>See the reports map</span>
                       <ArrowRight className="w-4 h-4" />
                     </Link>
                     <button type="button" onClick={resetReportModal} className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-[#17324F] font-bold text-sm rounded-xl">
@@ -737,7 +570,7 @@ export default function LandingPage() {
                 </div>
                 <div className="min-w-0">
                   <h3 id="ngo-modal-title" className="text-lg font-bold leading-tight">Register Your NGO</h3>
-                  <p className="text-xs text-slate-300">Accounts are awaiting verification before matching</p>
+                  <p className="text-xs text-slate-300">An admin verifies your organisation</p>
                 </div>
               </div>
               <button type="button" onClick={() => setIsNgoModalOpen(false)} className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 shrink-0" aria-label="Close modal">

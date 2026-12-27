@@ -5,7 +5,6 @@ import jwt
 from fastapi import HTTPException, Depends, Header
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
-from database.ngos_db import get_ngo
 
 # Load from shared config folder
 load_dotenv(dotenv_path="config/.env")
@@ -86,7 +85,7 @@ def is_admin(token: dict) -> bool:
 
 def require_admin(token: dict = Depends(verify_token)) -> dict:
     """
-    FastAPI dependency for admin actions, such as verifying NGOs.
+    FastAPI dependency for admin actions: reviewing reports, matching and verifying.
     Raises 401 without a valid token and 403 for everyone else.
     """
     if is_admin(token):
@@ -104,25 +103,3 @@ def require_forms_secret(x_forms_secret: str = Header(default="")) -> None:
         raise HTTPException(status_code=503, detail="Form intake is not set up.")
     if not hmac.compare_digest(x_forms_secret.encode(), expected.encode()):
         raise HTTPException(status_code=401, detail="Wrong or missing form secret.")
-
-
-def require_verified_ngo(token: dict = Depends(verify_token)) -> dict:
-    """
-    FastAPI dependency for coordinator actions, such as reviewing reports.
-    Allows verified NGOs, admins and the system token.
-    Raises 401 without a valid token and 403 for everyone else.
-
-    Use it in a route like this:
-        token: dict = Depends(require_verified_ngo)
-    """
-    if is_admin(token):
-        return token
-
-    if token.get("role") == "ngo":
-        # Read the database each time, so removing verification takes effect
-        # at once and not only when the login token expires.
-        ngo = get_ngo(token.get("uid"))
-        if ngo and ngo.get("verified"):
-            return token
-
-    raise HTTPException(status_code=403, detail="Only verified NGOs can do this.")
