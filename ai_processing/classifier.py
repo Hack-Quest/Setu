@@ -4,50 +4,10 @@ import re
 from typing import Any, Dict
 import requests
 from dotenv import load_dotenv
-from google import genai
-from google.genai import types
 from ai_processing.prompts import build_prompt, VALID_CATEGORIES, VALID_SEVERITIES
 
 # Load from shared config folder
 load_dotenv(dotenv_path="config/.env")
-
-DEFAULT_MODEL = "gemini-3.1-flash-lite"
-
-
-def _make_client():
-    key = os.getenv("GEMINI_API_KEY")
-    if not key:
-        return None
-    try:
-        timeout = int(os.getenv("GEMINI_TIMEOUT_MS", "10000"))
-    except ValueError:
-        timeout = 10000
-    if not 1 <= timeout <= 60000:
-        timeout = 10000
-    return genai.Client(
-        api_key=key,
-        http_options=types.HttpOptions(
-            timeout=timeout,
-            retry_options=types.HttpRetryOptions(attempts=1),
-        ),
-    )
-
-
-client = _make_client()
-
-# Create a mockable _gemini_model helper that the test suite patches.
-# In production, this delegates to client.models.
-class GeminiModelWrapper:
-    def generate_content(self, contents, **kwargs):
-        if client is None:
-            raise RuntimeError("Gemini is not configured")
-        return client.models.generate_content(
-            model=os.getenv("GEMINI_MODEL", "").strip() or DEFAULT_MODEL,
-            contents=contents,
-            **kwargs
-        )
-
-_gemini_model = GeminiModelWrapper() if client is not None else None
 
 _GROQ_MODEL = os.getenv("GROQ_MODEL", "").strip() or "openai/gpt-oss-20b"
 _GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
@@ -123,25 +83,8 @@ def _parse_and_validate(raw_response: Any) -> Dict[str, Any]:
 
     return _normalize_classification(parsed)
 
-def _extract_gemini_text(response: Any) -> str:
-    """Extract text from Gemini SDK response object safely."""
-    direct_text = (getattr(response, "text", "") or "").strip()
-    if direct_text:
-        return direct_text
-
-    candidates = getattr(response, "candidates", None) or []
-    for candidate in candidates:
-        content = getattr(candidate, "content", None)
-        parts = getattr(content, "parts", None) or []
-        for part in parts:
-            part_text = (getattr(part, "text", "") or "").strip()
-            if part_text:
-                return part_text
-
-    return ""
-
 def _call_groq(prompt: str) -> Dict[str, Any]:
-    """Groq API fallback caller."""
+    """Ask Groq to classify the report."""
     groq_api_key = os.getenv("GROQ_API_KEY")
     if not groq_api_key:
         raise ValueError("GROQ_API_KEY is not set in config/.env")
@@ -178,14 +121,6 @@ def process_need_text(description: str) -> Dict[str, Any]:
         return {**_SAFE_DEFAULT_RESULT, "error": "empty input"}
 
     prompt = build_prompt(description)
-
-    if _gemini_model is not None:
-        try:
-            response = _gemini_model.generate_content(prompt)
-            raw_text = _extract_gemini_text(response)
-            return _parse_and_validate(raw_text)
-        except Exception as gemini_error:
-            print(f"[Gemini] {type(gemini_error).__name__}. Switching to Groq fallback.")
 
     try:
         return _call_groq(prompt)

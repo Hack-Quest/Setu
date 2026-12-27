@@ -25,7 +25,6 @@ if not LIVE:
         "FORMS_WEBHOOK_SECRET": "test-forms-secret",
         "JWT_SECRET": "test-jwt-secret-that-is-long-enough-for-hs256",
         "SUPABASE_DB_URL": "postgresql://test:test@127.0.0.1:1/test",
-        "GEMINI_API_KEY": "test-key",
         "GROQ_API_KEY": "",
         "GOOGLE_MAPS_KEY": "",
         "GOOGLE_MAPS_API_KEY": "",

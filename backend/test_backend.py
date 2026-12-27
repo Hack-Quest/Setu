@@ -19,7 +19,7 @@ Tests for:
                                    duplicate/conflict detection, resolve)
   - backend/routes/ngo.py       (register, get, role-gated dashboard)
 
-All database, Gemini, geocoding, and external I/O are mocked.
+All database, Groq, geocoding, and external I/O are mocked.
 
 Run from project root:
     pytest backend/test_backend.py -v
@@ -54,15 +54,9 @@ AUTH_HEADERS = {"Authorization": f"Bearer {VALID_TOKEN}"}
 
 @pytest.fixture(scope="module")
 def client():
-    """FastAPI TestClient with Gemini mocked. The root conftest.py fakes the database."""
-    with patch("ai_processing.gemini_processor.client") as mock_gemini:
-
-        mock_resp = MagicMock()
-        mock_resp.text = json.dumps({
-            "category": "food", "severity": "medium", "consistency": 7,
-            "summary_en": "Food emergency", "summary_local": "Khana chahiye"
-        })
-        mock_gemini.models.generate_content.return_value = mock_resp
+    """FastAPI TestClient with Groq mocked. The root conftest.py fakes the database."""
+    result = {"category": "other", "severity": "medium", "consistency": 7}
+    with patch("ai_processing.classifier._call_groq", return_value=result):
 
         from fastapi.testclient import TestClient
         from backend.main import app

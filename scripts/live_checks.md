@@ -1,12 +1,10 @@
 # SETU provider checks
 
-Run one check at a time from the project root, after the Brevo OTP and Gemini
-configuration changes have been merged. Use the ignored `config/.env` or shell
+Run one check at a time from the project root. Use the ignored `config/.env` or shell
 environment. Never commit these values. The checks do not contact Supabase.
 
 | Command | Required configuration |
 | --- | --- |
-| `python -m scripts.check_live gemini` | GEMINI_API_KEY and optionally GEMINI_MODEL |
 | `python -m scripts.check_live groq` | GROQ_API_KEY and optionally TEST_GROQ_MODEL |
 | `python -m scripts.check_live otp --send` | BREVO_API_KEY, BREVO_SENDER_EMAIL, TEST_EMAIL |
 | `python -m scripts.check_live email --send` | BREVO_API_KEY, BREVO_SENDER_EMAIL, TEST_EMAIL |

@@ -2,7 +2,7 @@ import traceback
 from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException
 from backend.models import NeedInput
 from backend.auth import require_verified_ngo, verify_token
-from ai_processing.gemini_processor import _SAFE_DEFAULT_RESULT, process_need_text
+from ai_processing.classifier import _SAFE_DEFAULT_RESULT, process_need_text
 from database.geocoding import get_coordinates
 from database.needs_db import (
     save_need, check_corroboration, get_review_needs, review_need,

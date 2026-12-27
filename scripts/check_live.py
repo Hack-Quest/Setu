@@ -20,8 +20,8 @@ def required(name):
     return value
 
 
-def score(provider):
-    from ai_processing import gemini_processor as ai
+def score():
+    from ai_processing import classifier as ai
     from database import verification
     from backend.routes.need import _classification_text, _score, _consistency
 
@@ -36,20 +36,16 @@ def score(provider):
         report = {"description": description, "lat": 28.6, "lng": 77.2,
                   "reporter_phone": "+91 00000 00101", "disaster_type": expected}
         prompt = ai.build_prompt(_classification_text(report))
-        if provider == "groq":
-            model = os.getenv("TEST_GROQ_MODEL") or ai._GROQ_MODEL
-            with patch.object(ai, "_GROQ_MODEL", model):
-                classification = ai._call_groq(prompt)
-        else:
-            response = ai._gemini_model.generate_content(prompt)
-            classification = ai._parse_and_validate(ai._extract_gemini_text(response))
+        model = os.getenv("TEST_GROQ_MODEL") or ai._GROQ_MODEL
+        with patch.object(ai, "_GROQ_MODEL", model):
+            classification = ai._call_groq(prompt)
         category = report["category"] = classification["category"]
         validation = verification.run_common_validation(report)
         for count, action in cases:
             nearby = [dict(report, reporter_phone=str(9000000000 + j), status="secondary_review",
                            ai_consistency=8, lat=28.601 + .001 * j) for j in range(count)]
             result = _score(report, _consistency(classification), validation, nearby)
-            print(provider, expected, category, count, result["score"], result["dispatch_action"])
+            print("groq", expected, category, count, result["score"], result["dispatch_action"])
             passed &= category == expected and result["dispatch_action"] == action
     return passed
 
@@ -91,11 +87,9 @@ def alert(channel):
 
 
 def check(name):
-    if name in ("gemini", "groq"):
-        required(name.upper() + "_API_KEY")
-        if name == "groq":
-            os.environ["GEMINI_API_KEY"] = "disabled-for-groq-check"
-        return score(name)
+    if name == "groq":
+        required("GROQ_API_KEY")
+        return score()
     if name == "otp":
         from backend.email_utils import send_otp_email
         required("BREVO_API_KEY")
@@ -108,7 +102,7 @@ def check(name):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("provider", choices=["groq", "gemini", "otp", "email", "telegram"])
+    parser.add_argument("provider", choices=["groq", "otp", "email", "telegram"])
     parser.add_argument("--send", action="store_true", help="Allow a real test delivery")
     args = parser.parse_args()
     if args.provider in ("otp", "email", "telegram") and not args.send:
