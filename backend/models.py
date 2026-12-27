@@ -1,4 +1,6 @@
-from pydantic import BaseModel, Field, AliasChoices
+import re
+
+from pydantic import BaseModel, Field, AliasChoices, field_validator, model_validator
 from typing import List, Optional
 
 
@@ -13,6 +15,17 @@ class NeedInput(BaseModel):
     disaster_type: str = Field(default="Not Specified")
     help_needed: str = Field(default="Not Specified")
     description: str = Field(default="")
+    reported_category: str = Field(default="", validation_alias=AliasChoices("reported_category", "category"))
+    pincode: str = ""
+
+    @model_validator(mode="after")
+    def one_category_under_every_name(self):
+        """Forms send one category; scoring and matching still read two older names."""
+        older = [v for v in (self.help_needed, self.disaster_type) if v and v != "Not Specified"]
+        self.reported_category = self.reported_category or (older[0] if older else "")
+        if self.reported_category and not older:
+            self.help_needed = self.disaster_type = self.reported_category
+        return self
 
 
 class VolunteerInput(BaseModel):
@@ -27,6 +40,7 @@ class VolunteerInput(BaseModel):
     # --- Tiered volunteer fields (set only by authenticated NGOs) ---
     ngo_id: Optional[str] = None
     credential_tags: List[str] = []
+    availability: str = "yes"
 
 
 class VolunteerRegisterInput(BaseModel):
@@ -36,6 +50,8 @@ class VolunteerRegisterInput(BaseModel):
     phone: str
     location: str
     skills: List[str]
+    availability: str = "yes"
+    ngo_id: Optional[str] = None
 
 
 class VolunteerLoginInput(BaseModel):
@@ -45,17 +61,31 @@ class VolunteerLoginInput(BaseModel):
 
 class NGOInput(BaseModel):
     ngo_name: str = Field(default="Unknown NGO", validation_alias=AliasChoices("ngo_name", "organization_name", "name", "organization"))
-    owner_name: str = Field(default="Unknown Admin", validation_alias=AliasChoices("owner_name", "contact_name", "admin", "owner"))
     reg_number: str = Field(default="PENDING", validation_alias=AliasChoices("reg_number", "registration_number", "reg_no"))
+    legal_structure: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    focus_areas: List[str] = []
+    operation_level: Optional[str] = None
+    volunteer_count: Optional[int] = None
     location: str = Field(default="", validation_alias=AliasChoices("location", "coverage_area"))
     lat: float = 0.0
     lng: float = 0.0
-    radius: float = 50.0   # operational radius in kilometres
     verified: bool = False
-    coverage_area: Optional[str] = None
-    email: Optional[str] = None
-    password: Optional[str] = None
-    description: Optional[str] = None
+
+    @field_validator("focus_areas", mode="before")
+    @classmethod
+    def split_ticked_boxes(cls, value):
+        """The form sends ticked boxes as one comma-separated answer."""
+        parts = value.split(",") if isinstance(value, str) else value or []
+        return [p.strip() for p in parts if str(p).strip()]
+
+    @field_validator("volunteer_count", mode="before")
+    @classmethod
+    def first_number(cls, value):
+        """The form's answer is free text, such as "about 20"."""
+        found = re.search(r"\d+", str(value or ""))
+        return min(int(found[0]), 1_000_000) if found else None
 
 
 class NGOVerifyInput(BaseModel):

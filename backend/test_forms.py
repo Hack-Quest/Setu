@@ -9,6 +9,8 @@ from fastapi.testclient import TestClient
 
 from backend.auth import SECRET_TOKEN
 from backend.main import app
+from backend.models import NeedInput, NGOInput
+from database.volunteers_db import normalize_availability
 
 client = TestClient(app)
 HEADERS = {"X-Forms-Secret": "test-forms-secret"}
@@ -119,3 +121,24 @@ def test_ngo_form_saves_unverified_and_once():
         second = client.post("/ngo_webhook", json=body, headers=HEADERS).json()
     assert second == {"message": "Already received", "id": first["id"]}
     assert len(stored) == 1 and "verified" not in stored[first["id"]]
+
+
+@pytest.mark.parametrize("answer, expected", [
+    ("Yes", "yes"),
+    ("No", "no"),
+    ("Will be available in a few hours", "few_hours"),
+    ("", "yes"),
+])
+def test_form_availability_answers(answer, expected):
+    assert normalize_availability(answer) == expected
+
+
+def test_one_category_fills_the_older_names():
+    need = NeedInput(category="Animal Rescue / Local Hazard")
+    assert need.help_needed == need.disaster_type == need.reported_category == "Animal Rescue / Local Hazard"
+
+
+def test_ticked_boxes_and_free_text_count():
+    ngo = NGOInput(focus_areas="Disaster Relief, Food Security", volunteer_count="about 25")
+    assert ngo.focus_areas == ["Disaster Relief", "Food Security"]
+    assert ngo.volunteer_count == 25

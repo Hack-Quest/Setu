@@ -25,6 +25,8 @@ class ReportInput(BaseModel):
     location_text: str = Field(default="", max_length=300)
     lat: float | None = Field(default=None, ge=-90, le=90)
     lng: float | None = Field(default=None, ge=-180, le=180)
+    category: str = Field(default="", max_length=100)
+    pincode: str = Field(default="", max_length=10)
     disaster_type: str = Field(default="Not Specified", max_length=100)
     help_needed: str = Field(default="Not Specified", max_length=100)
 

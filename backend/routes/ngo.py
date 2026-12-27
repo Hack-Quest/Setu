@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, Depends, Request
 from backend.models import NGOInput, NGOVerifyInput
+from database.volunteers_db import clean_volunteer
 from database.ngos_db import save_ngo, get_ngo, get_all_ngos, verify_ngo
 from backend.auth import verify_token, require_admin, is_admin
 from backend.public_view import public_ngo
@@ -97,11 +98,7 @@ def get_ngo_dashboard(ngo_id: str, token: dict = Depends(verify_token)):
 
     managed_volunteers = []
     for v_row in volunteer_rows:
-        volunteer = dict(v_row)
-        if volunteer.get("registered_at"):
-            volunteer["registered_at"] = volunteer["registered_at"].isoformat()
-        if volunteer.get("updated_at"):
-            volunteer["updated_at"] = volunteer["updated_at"].isoformat()
+        volunteer = clean_volunteer(dict(v_row))
 
         volunteer.setdefault(
             "role", "+".join(volunteer.get("skills", [])) or "Volunteer"

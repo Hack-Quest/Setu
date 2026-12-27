@@ -29,6 +29,11 @@ reports are saved and held for review.
 
 ## 3. Database (pick one)
 
+Tables made before the form-based schema must be replaced once. This **deletes
+all data** in the database named by `SUPABASE_DB_URL`:
+
+    python -m database.rebuild --delete-all-data
+
 **A. The team's demo database.** Ask a teammate for its connection string and put
 it in `SUPABASE_DB_URL`. It already has sample data.
 

@@ -22,7 +22,8 @@ def register_volunteer(data: VolunteerRegisterInput):
             name=data.name,
             phone=data.phone,
             location=data.location,
-            skills=data.skills
+            skills=data.skills,
+            availability=data.availability,
         )
         
         if "error" in result:
@@ -121,7 +122,7 @@ def verify_otp_endpoint(request: Request, data: VerifyOTPInput):
         ngo = get_ngo_by_email(email)
         if ngo:
             ngo_name = ngo.get("ngo_name") or ngo.get("organization_name") or ngo.get("organization") or "Unnamed NGO"
-            owner_name = ngo.get("owner_name") or ngo.get("name") or "Owner"
+            owner_name = ngo_name  # no contact person is collected; the frontend still reads this
             jwt_token = generate_token(ngo["id"], "ngo", email)
             return {
                 "token": jwt_token,
@@ -130,33 +131,14 @@ def verify_otp_endpoint(request: Request, data: VerifyOTPInput):
                 "ngo_name": ngo_name,
                 "owner_name": owner_name,
                 "email": ngo.get("email", email),
-                "verified": ngo.get("verified", False),
-                "description": ngo.get("description", "")
+                "verified": ngo.get("verified", False)
             }
             
         # Check if Volunteer
-        # 🔍 Fetch volunteer from volunteers_auth table
         with get_db_cursor(commit=False) as cur:
-            cur.execute("SELECT id FROM volunteers_auth WHERE email = %s", (email,))
-            auth_vol = cur.fetchone()
-
-        volunteer_id = None
-        if auth_vol:
-            volunteer_id = auth_vol.get("id")
-            print("VOLUNTEERS_AUTH QUERY RESULT: 1")
-        else:
-            print("VOLUNTEERS_AUTH QUERY RESULT: 0")
-            # 🔁 Fallback: check volunteers table
-            with get_db_cursor(commit=False) as cur:
-                cur.execute("SELECT id FROM volunteers WHERE email = %s", (email,))
-                form_vol = cur.fetchone()
-            if form_vol:
-                volunteer_id = form_vol.get("id")
-                print("VOLUNTEERS (FORM) QUERY RESULT: 1")
-            else:
-                print("VOLUNTEERS (FORM) QUERY RESULT: 0")
-
-        print("VOLUNTEER ID:", volunteer_id)
+            cur.execute("SELECT id FROM volunteers WHERE LOWER(email) = %s", (email,))
+            volunteer = cur.fetchone()
+        volunteer_id = volunteer["id"] if volunteer else None
 
         if not volunteer_id:
             return {

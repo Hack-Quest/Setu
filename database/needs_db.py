@@ -4,6 +4,24 @@ import uuid
 
 from database.verification import normalize_phone
 
+def _reported_category(data: dict):
+    """What the reporter picked. Older callers send help_needed or disaster_type."""
+    for key in ("reported_category", "help_needed", "disaster_type"):
+        if data.get(key) and data[key] != "Not Specified":
+            return data[key]
+    return None
+
+
+def _read(row: dict) -> dict:
+    """Matching, scoring and the frontend still read the two older names."""
+    if "reported_category" in row:
+        row["help_needed"] = row["disaster_type"] = row["reported_category"] or "Not Specified"
+    for key in ("timestamp", "updated_at"):
+        if isinstance(row.get(key), datetime):
+            row[key] = row[key].isoformat()
+    return row
+
+
 def save_need(data: dict) -> str:
     """Stores need into Supabase PostgreSQL"""
     doc_id = data.get("id") or uuid.uuid4().hex
@@ -30,7 +48,7 @@ def save_need(data: dict) -> str:
             INSERT INTO needs_reports (
                 id, reporter_name, reporter_phone, location_text, description, lat, lng,
                 severity, category, status, timestamp, updated_at, trust_score,
-                summary_en, summary_local, disaster_type, help_needed,
+                summary_en, summary_local, reported_category, pincode,
                 reasons, priority, dispatch_action, source, submission_id, possible_duplicate, ai_consistency
             ) VALUES (
                 %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
@@ -42,7 +60,7 @@ def save_need(data: dict) -> str:
                 data.get("description"), data.get("lat"), data.get("lng"), data.get("severity"),
                 data.get("category"), data["status"], data["timestamp"], data.get("updated_at"),
                 data.get("trust_score"), data.get("summary_en"), data.get("summary_local"),
-                data.get("disaster_type"), data.get("help_needed"),
+                _reported_category(data), data.get("pincode") or None,
                 data.get("reasons") or [], data.get("priority"), data.get("dispatch_action"),
                 data.get("source"), data.get("submission_id") or None, data.get("possible_duplicate", False),
                 data.get("ai_consistency"),
@@ -84,7 +102,7 @@ def get_review_needs() -> list:
         cur.execute(
             """
             SELECT id, status, severity, priority, trust_score, reasons,
-                   possible_duplicate, source, category, description, location_text,
+                   possible_duplicate, source, category, reported_category, description, location_text,
                    lat, lng, timestamp
             FROM needs_reports
             WHERE status = 'secondary_review'
@@ -125,13 +143,7 @@ def get_open_needs() -> list:
     """
     with get_db_cursor(commit=False) as cur:
         cur.execute("SELECT * FROM needs_reports WHERE status = 'open'")
-        rows = cur.fetchall()
-        for row in rows:
-            if row.get("timestamp"):
-                row["timestamp"] = row["timestamp"].isoformat()
-            if row.get("updated_at"):
-                row["updated_at"] = row["updated_at"].isoformat()
-        return rows
+        return [_read(row) for row in cur.fetchall()]
 
 
 def get_all_needs() -> list:
@@ -144,13 +156,7 @@ def get_all_needs() -> list:
         
     print("\n[DB DEBUG] fetching from 'needs_reports' table...")
     
-    for r in rows:
-        if r.get("timestamp"):
-            r["timestamp"] = r["timestamp"].isoformat()
-        if r.get("updated_at"):
-            r["updated_at"] = r["updated_at"].isoformat()
-        
-    return rows
+    return [_read(row) for row in rows]
 
 
 def get_need_by_id(doc_id: str) -> dict | None:
@@ -159,13 +165,7 @@ def get_need_by_id(doc_id: str) -> dict | None:
         cur.execute("SELECT * FROM needs_reports WHERE id = %s", (str(doc_id),))
         row = cur.fetchone()
         
-    if row:
-        if row.get("timestamp"):
-            row["timestamp"] = row["timestamp"].isoformat()
-        if row.get("updated_at"):
-            row["updated_at"] = row["updated_at"].isoformat()
-        return row
-    return None
+    return _read(row) if row else None
 
 
 def nearby_reports(lat: float, lng: float, category: str | None) -> list:
@@ -173,7 +173,7 @@ def nearby_reports(lat: float, lng: float, category: str | None) -> list:
     with get_db_cursor() as cur:
         cur.execute(
             """
-            SELECT id, reporter_phone, category, disaster_type, description, status,
+            SELECT id, reporter_phone, category, reported_category, description, status,
                    lat, lng, ai_consistency, trust_score, updated_at
             FROM needs_reports
             WHERE (CAST(%s AS TEXT) IS NULL OR category = %s) AND timestamp >= %s
@@ -184,7 +184,10 @@ def nearby_reports(lat: float, lng: float, category: str | None) -> list:
             (category, category, datetime.now(timezone.utc) - timedelta(hours=2),
              lat - 0.05, lat + 0.05, lng - 0.05, lng + 0.05),
         )
-        return cur.fetchall()
+        rows = cur.fetchall()
+    for row in rows:
+        row["help_needed"] = row["disaster_type"] = row.get("reported_category") or "Not Specified"
+    return rows
 
 
 def check_corroboration(lat: float, lng: float, category: str, phone=None, *, reports=None) -> int:

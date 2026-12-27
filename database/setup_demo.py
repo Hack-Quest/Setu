@@ -47,10 +47,6 @@ def setup(config):
                 raise SystemExit("Expected a fresh project. Use database.seed_demo for existing demo data.")
             cur.execute("SET LOCAL search_path TO public")
             cur.execute((ROOT / "database/schema.sql").read_text(encoding="utf-8"))
-            # The backend uses Postgres directly. No public Data API access is needed.
-            for table in ("otps", "ngos", "volunteers_auth", "volunteers", "needs_reports",
-                          "assignments", "telegram_links"):
-                cur.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
             seed_demo.seed(cur)
             cur.execute("""SELECT (SELECT count(*) FROM ngos),
                                   (SELECT count(*) FROM volunteers WHERE source = 'demo'),
