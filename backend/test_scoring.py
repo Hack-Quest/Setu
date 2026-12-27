@@ -71,12 +71,12 @@ def test_independent_report_rescores_first_collapse(intake):
     assert duplicate["trust_score"] == first["trust_score"]
     match.assert_not_called()
     second = submit("9876543211", lat=28.61)
-    assert second["trust_score"] == 77
+    assert second["trust_score"] == 79
     assert second["dispatch_action"] == "auto_dispatch"
     assert classify.call_count == 3
     assert [c.args[0] for c in match.call_args_list] == [second["id"], first["id"]]
     row = db.execute("SELECT status, trust_score FROM needs_reports WHERE id=?", (first["id"],)).fetchone()
-    assert row == {"status": "open", "trust_score": 77}
+    assert row == {"status": "open", "trust_score": 79}
     assert [r["id"] for r in needs_db.get_review_needs()] == [duplicate["id"]]
 
 
@@ -85,7 +85,7 @@ def test_medical_uses_multiple_supporting_reports(intake):
     classify.return_value = {"category": "medical", "severity": "critical", "consistency": 7}
     for phone in ("9000000001", "9000000002", "9000000003"):
         result = submit(phone, description="Suspected heart attack")
-    assert result["trust_score"] == 81
+    assert result["trust_score"] == 76
     assert result["dispatch_action"] == "auto_dispatch"
     assert match.call_count == 3
 
@@ -116,6 +116,34 @@ def test_duplicate_with_changed_category_and_distance(intake):
     classify.return_value = {"category": "medical", "severity": "critical", "consistency": 9}
     repeat = submit("+919876543210", lat=28.61)
     assert repeat["possible_duplicate"] and repeat["status"] == "secondary_review"
-    assert not submit("09876543210", lat=29.6)["possible_duplicate"]
-    assert submit("9876543211")["trust_score"] == 52
+    distant = submit("09876543210", lat=29.6)
+    assert not distant["possible_duplicate"]
+    assert submit("9876543211")["trust_score"] == distant["trust_score"]
     match.assert_not_called()
+
+
+def test_meals_do_not_confirm_blankets_and_padding_does_not_raise_trust(intake):
+    submit, classify, match, _ = intake
+    classify.return_value = {"category": "supplies", "severity": "medium", "consistency": 8}
+    submit("9000000001", description="We need meals at the school.")
+    first = submit("9000000002", description="Blankets needed.")
+    repeat = submit("9000000002", description="Blankets needed. " + "please " * 40)
+    assert first["trust_score"] == repeat["trust_score"] == 43
+    assert repeat["possible_duplicate"]
+    match.assert_not_called()
+
+
+def test_only_independent_valid_reports_earn_proximity_points():
+    report = dict(reporter_phone="9000000001", description="Building collapse",
+                  lat=28.6, lng=77.2, category="rescue", status="secondary_review", ai_consistency=8)
+    valid = dict(report, reporter_phone="9000000002", lat=28.64)
+    invalid = [dict(report, reporter_phone="+919000000001"),
+               dict(report, reporter_phone="invalid"),
+               dict(report, reporter_phone="9000000003", possible_duplicate=True),
+               dict(report, reporter_phone="9000000004", ai_consistency=0),
+               dict(report, reporter_phone="9000000005", status="rejected")]
+    validation = verification.run_common_validation(report)
+    remote = need._score(report, 8, validation, [valid, valid, *invalid])
+    close = need._score(report, 8, validation, [dict(valid, lat=28.601)])
+    assert remote["score"] == 68
+    assert close["score"] == 73

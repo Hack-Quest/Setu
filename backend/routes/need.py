@@ -8,13 +8,8 @@ from database.needs_db import (
     save_need, check_corroboration, get_review_needs, review_need,
     nearby_reports, update_held_score,
 )
-from database.verification import (
-    build_common_only_trust_result,
-    calculate_trust_score,
-    finalize_score,
-    normalize_phone,
-    run_common_validation,
-)
+from database.verification import normalize_phone, run_common_validation
+from ai_processing.scoring import score_evidence, supporting_reports
 
 router = APIRouter(prefix="/need")
 
@@ -28,17 +23,22 @@ def _consistency(classification: dict) -> int:
     return classification["consistency"]
 
 
+def _classification_text(report):
+    fields = [report.get("description") or ""]
+    for key in ("disaster_type", "help_needed"):
+        value = (report.get(key) or "").strip()
+        if value and value.lower() != "not specified":
+            fields.append(f"{key}: {value}")
+    return "\n".join(fields)
+
+
 def _score(report, consistency, validation, nearby):
-    if not validation["passed"] or not consistency:
-        base = build_common_only_trust_result(validation)
-        return finalize_score(base, report["description"], consistency, force_review=not consistency)
+    supporting = supporting_reports(report, nearby)
     count = check_corroboration(
         report["lat"], report["lng"], report["category"], report["reporter_phone"],
-        reports=nearby,
+        reports=supporting,
     )
-    return calculate_trust_score(
-        report, consistency, count, report["category"], validation["base_score"],
-    )
+    return score_evidence(report, consistency, validation, count, supporting)
 
 
 def _rescore_held_reports(new_report: dict):
@@ -54,7 +54,7 @@ def _rescore_held_reports(new_report: dict):
         consistency = held["ai_consistency"]
         if consistency is None:
             # Older rows predate persistence of the original classification score.
-            consistency = _consistency(process_need_text(held["description"] or ""))
+            consistency = _consistency(process_need_text(_classification_text(held)))
         nearby = nearby_reports(held["lat"], held["lng"], held["category"])
         result = _score(held, consistency, validation, nearby)
         if update_held_score(held, result, consistency) and result["dispatch_action"] == "auto_dispatch":
@@ -123,7 +123,8 @@ def process_and_save_need(
             return {"error": "Description too short"}
 
         # 2️⃣ AI CLASSIFICATION
-        ai_result = process_need_text(data.description)
+        payload = data.model_dump() if hasattr(data, "model_dump") else data.dict()
+        ai_result = process_need_text(_classification_text(payload))
 
         category = ai_result["category"]
         CATEGORY_NORMALIZATION = {
@@ -168,8 +169,6 @@ def process_and_save_need(
         if lat != 0.0 and lng != 0.0 and (not data.location_text.strip() or data.location_text == "Unknown Location"):
             data.location_text = f"{lat}, {lng}"
 
-        payload = data.model_dump() if hasattr(data, "model_dump") else data.dict()
-
         verification_payload = payload | {
             "lat": lat,
             "lng": lng,
@@ -181,8 +180,7 @@ def process_and_save_need(
         validation = run_common_validation(verification_payload)
         nearby = nearby_reports(lat, lng, None) if validation["passed"] else []
         duplicate = any(normalize_phone(row["reporter_phone"]) == phone for row in nearby)
-        supporting = [row for row in nearby if row["category"] == category]
-        trust_result = _score(verification_payload, consistency, validation, supporting)
+        trust_result = _score(verification_payload, consistency, validation, nearby)
         trust_score = trust_result["score"]
         dispatch_action = trust_result["dispatch_action"]
         if duplicate:
