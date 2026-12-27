@@ -9,6 +9,7 @@ import React from 'react';
 export default function SetuLogo({
   variant = 'light', // 'light' | 'dark' | 'minimal'
   showTagline = true,
+  taglineClassName = 'hidden sm:block',
   iconSize = 42,
   className = '',
 }) {
@@ -109,7 +110,7 @@ export default function SetuLogo({
         </span>
         {showTagline && (
           <span
-            className={`hidden sm:block text-xs font-semibold leading-tight tracking-normal truncate mt-0.5 ${
+            className={`${taglineClassName} text-xs font-semibold leading-tight tracking-normal truncate mt-0.5 ${
               isDark ? 'text-slate-300' : 'text-[#526277]'
             }`}
           >

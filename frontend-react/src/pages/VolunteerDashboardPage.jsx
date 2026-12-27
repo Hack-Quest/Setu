@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Users,
   User,
   CheckCircle2,
   AlertTriangle,
@@ -24,17 +23,18 @@ import SetuNavbar from '../components/SetuNavbar';
 
 export default function VolunteerDashboardPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const justRegistered = Boolean(location.state?.justRegistered);
   // --------------------------------------------------------------------------
   // State
   // --------------------------------------------------------------------------
-  const [volunteers, setVolunteers] = useState([]);
   const [selectedVolunteerId, setSelectedVolunteerId] = useState(() => localStorage.getItem('auth_id') || '');
   const [volunteer, setVolunteer] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [toast, setToast] = useState(null);
-  const [systemMode, setSystemMode] = useState(ApiService.isMockMode() ? 'mock' : 'live');
+  const [systemMode] = useState(ApiService.isMockMode() ? 'mock' : 'live');
   const isMock = systemMode === 'mock';
 
   // Telegram Connect State
@@ -80,7 +80,6 @@ export default function VolunteerDashboardPage() {
       const volsRes = await ApiService.getVolunteers();
       let activeId = selectedVolunteerId || localStorage.getItem('auth_id') || '';
       if (volsRes.ok && Array.isArray(volsRes.data)) {
-        setVolunteers(volsRes.data);
         if (isMock && !activeId && volsRes.data[0]?.id) {
           activeId = volsRes.data[0].id;
           setSelectedVolunteerId(activeId);
@@ -154,11 +153,6 @@ export default function VolunteerDashboardPage() {
     } finally {
       setIsConnectingTelegram(false);
     }
-  };
-
-  const handleSignOut = () => {
-    ApiService.logout();
-    navigate('/login', { replace: true });
   };
 
   // --------------------------------------------------------------------------
@@ -262,20 +256,20 @@ export default function VolunteerDashboardPage() {
       {/* ==================================================================== */}
       {/* 2. COMPACT VOLUNTEER WORKSPACE TOOLBAR                               */}
       {/* ==================================================================== */}
-      <div className="bg-[#17324F] text-white border-b border-slate-800 py-2 px-4 sm:px-6 text-xs">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 min-w-0">
+      <div className="bg-[#17324F] text-white border-b border-slate-800 py-2 px-3 sm:px-6 text-xs">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <span className="px-2 py-0.5 rounded bg-teal-900/90 text-teal-200 border border-teal-700 font-bold uppercase text-[10px] tracking-wider shrink-0 whitespace-nowrap">
               Volunteer Workspace
             </span>
-            <span className="text-slate-300 truncate min-w-0">
+            <span className="text-slate-300 truncate min-w-0 hidden sm:inline">
               Assignments routed by the SETU backend matching engine for this responder.
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Link
               to="/volunteer-profile"
-              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-teal-200 border border-slate-600 font-bold whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-teal-200 border border-slate-600 font-bold whitespace-nowrap"
             >
               <User className="w-3.5 h-3.5" />
               <span>My Profile</span>
@@ -303,15 +297,20 @@ export default function VolunteerDashboardPage() {
             {/* Profile Info */}
             <div className="space-y-1">
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="text-xl sm:text-2xl font-extrabold text-[#17324F] tracking-tight">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[#17324F] tracking-tight break-words">
                   {volunteer?.name || 'Field Responder'}
                 </h1>
-                {volunteer?.verified && (
+                {(volunteer?.verified || volunteer?.ngo_verified) ? (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-[#16877F] border border-teal-200">
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Tier {volunteer.tier} Responder</span>
+                    <span>Tier {volunteer.tier || 1} Responder</span>
                   </span>
-                )}
+                ) : (volunteer || justRegistered) ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-300">
+                    <Clock className="w-3.5 h-3.5 text-amber-700" />
+                    <span>Awaiting Verification</span>
+                  </span>
+                ) : null}
                 <span className="text-xs font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
                   {selectedVolunteerId}
                 </span>
@@ -323,8 +322,8 @@ export default function VolunteerDashboardPage() {
                   <span>View Full Profile &rarr;</span>
                 </Link>
               </div>
-              <p className="text-xs sm:text-sm text-[#526277] font-medium">
-                {volunteer?.role_title || 'Emergency Logistics Responder'} • Skills: {volunteer?.skills?.join(', ').replace(/_/g, ' ') || 'field aid'}
+              <p className="text-xs sm:text-sm text-[#526277] font-medium break-words">
+                {volunteer?.role_title || 'Emergency Logistics Responder'} • Skills: {volunteer?.skills?.length ? volunteer.skills.map((s) => String(s).replace(/_/g, ' ')).join(', ') : 'None listed'}
               </p>
             </div>
 
@@ -375,6 +374,23 @@ export default function VolunteerDashboardPage() {
             </div>
           </div>
 
+          {/* Awaiting Verification Notice */}
+          {((volunteer && !volunteer.verified && !volunteer.ngo_verified) || (justRegistered && !volunteer?.verified && !volunteer?.ngo_verified)) && (
+            <div
+              role="status"
+              className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs sm:text-sm flex items-start gap-2.5"
+            >
+              <Clock className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+              <div className="space-y-0.5 min-w-0">
+                <div className="font-bold text-amber-900">Account Awaiting Verification</div>
+                <p className="leading-snug">
+                  Your volunteer account is registered and awaiting verification by an admin or NGO coordinator.
+                  Priority dispatch assignments will begin once verified.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Quick Metrics Bar */}
           {telegramLink && (
             <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-900 flex flex-wrap items-center justify-between gap-2">
@@ -406,7 +422,7 @@ export default function VolunteerDashboardPage() {
       {/* ==================================================================== */}
       {/* 4. MAIN TASK FEED & FILTER TABS                                      */}
       {/* ==================================================================== */}
-      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 w-full space-y-5">
+      <main className="flex-1 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 w-full min-w-0 space-y-5">
         {/* Status Filter Tabs (Large Touch Friendly for Mobile) */}
         <div className="flex flex-wrap items-center gap-2 pb-1">
           <button
@@ -669,9 +685,9 @@ export default function VolunteerDashboardPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="resolve-modal-title"
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4"
         >
-          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-[#E1E8F0] overflow-hidden animate-scale-up">
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-[#E1E8F0] overflow-hidden animate-scale-up my-auto max-h-[90vh] overflow-y-auto">
             <div className="p-5 bg-emerald-800 text-white flex items-center justify-between">
               <div>
                 <h3 id="resolve-modal-title" className="text-lg font-bold">

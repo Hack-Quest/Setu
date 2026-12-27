@@ -60,11 +60,6 @@ export default function AdminPage() {
     }
   };
 
-  const handleSignOut = () => {
-    ApiService.logout();
-    navigate('/login', { replace: true });
-  };
-
   return (
     <div className="min-h-screen bg-[#F7F9FC] text-[#17324F] flex flex-col">
       {toast && (
@@ -147,7 +142,7 @@ export default function AdminPage() {
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200 shrink-0">
                           <ShieldOff className="w-3.5 h-3.5" />
-                          <span>Unverified</span>
+                          <span>Awaiting verification</span>
                         </span>
                       )}
                     </div>
@@ -204,7 +199,7 @@ export default function AdminPage() {
                           ) : (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200">
                               <ShieldOff className="w-3.5 h-3.5" />
-                              <span>Unverified</span>
+                              <span>Awaiting verification</span>
                             </span>
                           )}
                         </td>

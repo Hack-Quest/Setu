@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Building2,
   Package,
   Truck,
   CheckCircle2,
@@ -29,7 +28,6 @@ export default function NgoDashboardPage() {
   // --------------------------------------------------------------------------
   // State
   // --------------------------------------------------------------------------
-  const [ngos, setNgos] = useState([]);
   const [selectedNgoId, setSelectedNgoId] = useState(() => localStorage.getItem('auth_id') || '');
   const [currentNgo, setCurrentNgo] = useState(null);
   const [matchedNeeds, setMatchedNeeds] = useState([]);
@@ -41,7 +39,7 @@ export default function NgoDashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [toast, setToast] = useState(null);
-  const [systemMode, setSystemMode] = useState(ApiService.isMockMode() ? 'mock' : 'live');
+  const [systemMode] = useState(ApiService.isMockMode() ? 'mock' : 'live');
   const isMock = systemMode === 'mock';
 
   // Stock Update Modal State
@@ -121,7 +119,6 @@ export default function NgoDashboardPage() {
       // Mock mode fallback
       const ngosRes = await ApiService.getNGOs();
       if (ngosRes.ok && Array.isArray(ngosRes.data)) {
-        setNgos(ngosRes.data);
         if (!activeId && ngosRes.data[0]?.id) {
           activeId = ngosRes.data[0].id;
           setSelectedNgoId(activeId);
@@ -191,14 +188,6 @@ export default function NgoDashboardPage() {
     } finally {
       setActionLoadingId(null);
     }
-  };
-
-  // --------------------------------------------------------------------------
-  // Mode Controls
-  // --------------------------------------------------------------------------
-  const handleSignOut = () => {
-    ApiService.logout();
-    navigate('/login', { replace: true });
   };
 
   // --------------------------------------------------------------------------
@@ -335,16 +324,21 @@ export default function NgoDashboardPage() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-1.5">
               <div className="flex items-center gap-3 flex-wrap">
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-[#17324F] tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-[#17324F] tracking-tight break-words">
                   {currentNgo?.name || 'NGO Resource Depot'}
                 </h1>
-                {currentNgo?.verified && (
+                {currentNgo?.verified ? (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-[#16877F] border border-teal-200">
                     <ShieldCheck className="w-3.5 h-3.5" />
                     <span>Verified Relief Partner</span>
                   </span>
-                )}
-                <span className="text-xs font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
+                ) : currentNgo ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-300">
+                    <Clock className="w-3.5 h-3.5 text-amber-700" />
+                    <span>Awaiting Verification</span>
+                  </span>
+                ) : null}
+                <span className="text-xs font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded break-all">
                   ID: {selectedNgoId}
                 </span>
               </div>
@@ -367,7 +361,7 @@ export default function NgoDashboardPage() {
             </div>
 
             {/* Actions: Refresh & Manual Stock Adjustment */}
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={loadDashboardData}
@@ -408,8 +402,25 @@ export default function NgoDashboardPage() {
             </div>
           </div>
 
+          {/* Awaiting Verification Notice for unverified NGO accounts */}
+          {currentNgo && !currentNgo.verified && (
+            <div
+              role="status"
+              className="mt-5 p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs sm:text-sm flex items-start gap-3"
+            >
+              <Clock className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+              <div className="space-y-0.5 min-w-0">
+                <div className="font-bold text-amber-900">Account Awaiting Verification</div>
+                <p className="leading-snug">
+                  Your organization is registered and awaiting verification by an administrator.
+                  You will be able to review held reports and run automated matching once verified.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Navigation Sub-Tabs */}
-          <div className="flex items-center gap-2 mt-6 border-b border-slate-200 overflow-x-auto">
+          <div className="flex items-center gap-1 sm:gap-2 mt-6 border-b border-slate-200 overflow-x-auto max-w-full">
             <button
               onClick={() => setActiveTab('overview')}
               className={`pb-3 px-3 text-sm font-bold border-b-2 transition whitespace-nowrap ${
@@ -485,7 +496,7 @@ export default function NgoDashboardPage() {
       {/* ==================================================================== */}
       {/* 4. MAIN CONTENT AREA                                                 */}
       {/* ==================================================================== */}
-      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-8">
+      <main className="flex-1 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 w-full min-w-0 space-y-6 sm:space-y-8">
         {/* ================================================================== */}
         {/* SECTION A: OPERATIONAL OVERVIEW METRIC CARDS                       */}
         {/* ================================================================== */}
@@ -617,8 +628,64 @@ export default function NgoDashboardPage() {
               )}
             </div>
 
-            {/* Inventory Table */}
-            <div className="overflow-x-auto">
+            {/* Inventory Mobile Cards */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {currentNgo?.capacity?.map((item) => {
+                const isLow = item.quantity <= (item.threshold || 20);
+                const isDepleted = item.quantity === 0;
+                return (
+                  <div key={item.need_type} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-bold text-[#17324F] break-words">
+                          {item.item_name || `${item.need_type.toUpperCase()} Supplies`}
+                        </div>
+                        <span className="capitalize text-[11px] font-semibold text-teal-800 bg-teal-50 px-2 py-0.5 rounded border border-teal-100 inline-block mt-1">
+                          {item.need_type}
+                        </span>
+                      </div>
+                      {isDepleted ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-red-50 text-red-800 border border-red-200 shrink-0">
+                          Depleted
+                        </span>
+                      ) : isLow ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200 shrink-0">
+                          Low Stock
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">
+                          Sufficient
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-xs bg-[#F7F9FC] p-2.5 rounded-lg border border-slate-200/70">
+                      <div>
+                        <span className="text-slate-500 block">Available</span>
+                        <strong className="text-[#17324F]">{item.quantity} {item.unit}</strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">Reserved</span>
+                        <strong className="text-slate-700">{item.reserved || 0} {item.unit}</strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">Total</span>
+                        <strong className="text-slate-900">{(item.quantity || 0) + (item.reserved || 0)} {item.unit}</strong>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openStockModal(item)}
+                      className="w-full min-h-[40px] px-3 py-1.5 bg-slate-100 hover:bg-teal-50 text-[#17324F] hover:text-[#16877F] font-bold text-xs rounded-lg border border-slate-200 transition"
+                    >
+                      Update Stock
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Inventory Table (Desktop) */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr className="bg-[#F7F9FC] text-[#526277] text-xs font-bold uppercase tracking-wider border-b border-slate-200">
@@ -867,7 +934,65 @@ export default function NgoDashboardPage() {
                 <p className="font-semibold">No dispatches logged for this organization yet.</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+                {/* Dispatch Mobile Cards */}
+                <div className="md:hidden divide-y divide-slate-100">
+                  {dispatches.map((dispatch) => {
+                    const isDelivered = dispatch.status === 'resolved' || dispatch.dispatch_status === 'delivered';
+                    const isInTransit = dispatch.dispatch_status === 'in_transit' || dispatch.status === 'in_progress';
+                    return (
+                      <div key={dispatch.id} className="p-4 space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="font-mono font-bold text-xs bg-[#17324F] text-white px-2 py-0.5 rounded">
+                              {dispatch.id}
+                            </span>
+                            {dispatch.need_id && (
+                              <span className="ml-2 text-xs text-slate-500 font-mono">Need: {dispatch.need_id}</span>
+                            )}
+                          </div>
+                          {isDelivered ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">
+                              Delivered
+                            </span>
+                          ) : isInTransit ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 shrink-0">
+                              In Transit
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200 shrink-0">
+                              Ready
+                            </span>
+                          )}
+                        </div>
+                        <div className="font-bold text-sm text-[#17324F] break-words">
+                          {dispatch.title || dispatch.supplies || (dispatch.quantity != null ? `${dispatch.quantity} ${dispatch.unit || 'units'}` : 'Assignment')}
+                        </div>
+                        <div className="text-xs text-slate-600 flex items-start gap-1.5 break-words">
+                          <MapPin className="w-3.5 h-3.5 text-[#16877F] shrink-0 mt-0.5" />
+                          <span className="min-w-0">{dispatch.location || dispatch.destination || dispatch.need?.location_text || '—'}</span>
+                        </div>
+                        <div className="text-xs text-slate-700">
+                          <span className="text-slate-500">Volunteer: </span>
+                          <strong>{dispatch.lead || dispatch.volunteer?.name || (dispatch.volunteer_id ? `Volunteer ${dispatch.volunteer_id}` : 'Unassigned')}</strong>
+                        </div>
+                        {isMock && !isDelivered && dispatch.dispatch_status !== 'dispatched' && (
+                          <button
+                            type="button"
+                            onClick={() => handleConfirmDispatch(dispatch.id)}
+                            disabled={actionLoadingId === dispatch.id}
+                            className="w-full min-h-[40px] px-3 py-1.5 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-xs rounded-lg transition"
+                          >
+                            {actionLoadingId === dispatch.id ? 'Saving...' : 'Confirm Dispatch'}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Dispatch Table (Desktop) */}
+                <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
                     <tr className="bg-[#F7F9FC] text-[#526277] text-xs font-bold uppercase tracking-wider border-b border-slate-200">
@@ -964,7 +1089,8 @@ export default function NgoDashboardPage() {
                     })}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              </>
             )}
           </section>
         )}
@@ -1071,7 +1197,27 @@ export default function NgoDashboardPage() {
                 No volunteers linked to this NGO yet.
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+                <div className="md:hidden divide-y divide-slate-100">
+                  {managedVolunteers.map((v) => (
+                    <div key={v.id} className="p-4 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-sm text-[#17324F] break-words">{v.name}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${v.ngo_verified ? 'bg-teal-50 text-[#16877F] border border-teal-200' : 'bg-amber-50 text-amber-900 border border-amber-200'}`}>
+                          {v.ngo_verified ? 'Tier 1 Verified' : 'Awaiting Verification'}
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-600 break-words">
+                        {v.role || (v.skills || []).join(', ') || 'Volunteer'}
+                      </div>
+                      <div className="text-xs text-slate-500 flex items-center justify-between gap-2">
+                        <span>{v.zone || v.location || '—'}</span>
+                        <span className="font-semibold text-slate-700">{v.status || (v.available ? 'On Call' : 'Deployed')}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
                     <tr className="bg-[#F7F9FC] text-[#526277] text-xs font-bold uppercase tracking-wider border-b border-slate-200">
@@ -1090,15 +1236,16 @@ export default function NgoDashboardPage() {
                         <td className="py-3 px-5 text-slate-600">{v.zone || v.location || '—'}</td>
                         <td className="py-3 px-5 text-slate-700">{v.status || (v.available ? 'On Call' : 'Deployed')}</td>
                         <td className="py-3 px-5">
-                          <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${v.ngo_verified ? 'bg-teal-50 text-[#16877F] border border-teal-200' : 'bg-slate-100 text-slate-600'}`}>
-                            {v.ngo_verified ? 'Tier 1 Verified' : 'Tier 2'}
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${v.ngo_verified ? 'bg-teal-50 text-[#16877F] border border-teal-200' : 'bg-amber-50 text-amber-900 border border-amber-200'}`}>
+                            {v.ngo_verified ? 'Tier 1 Verified' : 'Awaiting Verification'}
                           </span>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              </>
             )}
           </section>
         )}
@@ -1112,9 +1259,9 @@ export default function NgoDashboardPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="stock-modal-title"
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4"
         >
-          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-[#E1E8F0] overflow-hidden animate-scale-up">
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-[#E1E8F0] overflow-hidden animate-scale-up my-auto max-h-[90vh] overflow-y-auto">
             <div className="p-5 bg-[#17324F] text-white flex items-center justify-between">
               <div>
                 <h3 id="stock-modal-title" className="text-lg font-bold">

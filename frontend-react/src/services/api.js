@@ -598,23 +598,125 @@ class ApiService {
   }
 
   static async registerVolunteer(payload) {
+    const volPayload = {
+      name: (payload.name || '').trim(),
+      email: (payload.email || '').trim().toLowerCase(),
+      password: payload.password || '',
+      phone: (payload.phone || '').trim(),
+      skills: Array.isArray(payload.skills)
+        ? payload.skills.map((s) => String(s).trim()).filter(Boolean)
+        : [],
+      location: (payload.location || '').trim(),
+      availability: payload.availability || 'yes',
+      ngo_id: (payload.ngo_id || '').trim() || null,
+    };
+
+    if (this.isMockMode()) {
+      const db = loadMockDatabase();
+      const newId = `V00${(db.volunteers?.length || 0) + 1}`;
+      const newVolunteer = {
+        id: newId,
+        name: volPayload.name,
+        email: volPayload.email,
+        phone: volPayload.phone,
+        skills: volPayload.skills,
+        location: volPayload.location,
+        availability: volPayload.availability,
+        available: volPayload.availability === 'yes',
+        ngo_id: volPayload.ngo_id,
+        verified: false,
+        tier: 2,
+        role_title: 'Volunteer Responder',
+      };
+      db.volunteers.push(newVolunteer);
+      saveMockDatabase(db);
+
+      const mockToken = `mock-vol-${newId}`;
+      localStorage.setItem('auth_token', mockToken);
+      localStorage.setItem('auth_role', 'volunteer');
+      localStorage.setItem('auth_id', newId);
+      if (volPayload.email) localStorage.setItem('auth_email', volPayload.email);
+
+      return {
+        ok: true,
+        mode: 'mock',
+        data: {
+          token: mockToken,
+          volunteer_id: newId,
+          verified: false,
+          volunteer: newVolunteer,
+          message: 'Volunteer registered — awaiting verification.',
+        },
+      };
+    }
+
     const res = await this.request('/auth/register', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify(volPayload),
     });
     if (res.ok && res.data?.token) {
       localStorage.setItem('auth_token', res.data.token);
       localStorage.setItem('auth_role', 'volunteer');
       if (res.data.volunteer_id) localStorage.setItem('auth_id', res.data.volunteer_id);
-      if (payload.email) localStorage.setItem('auth_email', payload.email);
+      if (volPayload.email) localStorage.setItem('auth_email', volPayload.email);
     }
     return res;
   }
 
   static async registerNGO(payload) {
+    const ngoPayload = {
+      ngo_name: (payload.ngo_name || '').trim(),
+      reg_number: (payload.reg_number || '').trim(),
+      legal_structure: (payload.legal_structure || '').trim(),
+      email: (payload.email || '').trim().toLowerCase(),
+      phone: (payload.phone || '').trim(),
+      focus_areas: Array.isArray(payload.focus_areas)
+        ? payload.focus_areas.map((a) => String(a).trim()).filter(Boolean)
+        : [],
+      operation_level: (payload.operation_level || '').trim(),
+      volunteer_count: Number.isFinite(Number(payload.volunteer_count))
+        ? Math.max(0, Math.floor(Number(payload.volunteer_count)))
+        : 0,
+      location: (payload.location || '').trim(),
+    };
+
+    if (this.isMockMode()) {
+      const db = loadMockDatabase();
+      const newId = `NGO00${(db.ngos?.length || 0) + 1}`;
+      const newNgo = {
+        id: newId,
+        name: ngoPayload.ngo_name,
+        ngo_name: ngoPayload.ngo_name,
+        reg_number: ngoPayload.reg_number,
+        legal_structure: ngoPayload.legal_structure,
+        email: ngoPayload.email,
+        phone: ngoPayload.phone,
+        focus_areas: ngoPayload.focus_areas,
+        operation_level: ngoPayload.operation_level,
+        volunteer_count: ngoPayload.volunteer_count,
+        location: ngoPayload.location,
+        location_text: ngoPayload.location,
+        verified: false,
+        capacity: [],
+      };
+      db.ngos.push(newNgo);
+      saveMockDatabase(db);
+
+      return {
+        ok: true,
+        mode: 'mock',
+        data: {
+          ngo_id: newId,
+          verified: false,
+          ngo: newNgo,
+          message: 'NGO registered — awaiting verification.',
+        },
+      };
+    }
+
     const res = await this.request('/ngo/register', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify(ngoPayload),
     });
     if (res.ok && res.data?.error) {
       return { ok: false, status: 400, error: res.data.error, data: res.data };
@@ -820,24 +922,54 @@ class ApiService {
   // 5. Submit Emergency Distress Report
   // --------------------------------------------------------------------------
   static async submitEmergencyReport(payload) {
-    const rawText = payload.description || payload.text || payload.help_needed || '';
+    const rawText = payload.description || payload.text || '';
     const locationText = payload.location_text || payload.location || payload.address || '';
+    const rawLat = payload.lat ?? payload.latitude;
+    const rawLng = payload.lng ?? payload.longitude;
+    const parsedLat =
+      rawLat !== null && rawLat !== undefined && rawLat !== '' && Number.isFinite(Number(rawLat))
+        ? Number(rawLat)
+        : null;
+    const parsedLng =
+      rawLng !== null && rawLng !== undefined && rawLng !== '' && Number.isFinite(Number(rawLng))
+        ? Number(rawLng)
+        : null;
+
+    const reportPayload = {
+      reporter_name: (payload.reporter_name || payload.name || '').trim(),
+      reporter_phone: (payload.reporter_phone || payload.phone || '').trim(),
+      category: (payload.category || '').trim(),
+      description: rawText.trim(),
+      pincode: (payload.pincode || '').trim(),
+      location_text: locationText.trim(),
+      lat: parsedLat,
+      lng: parsedLng,
+    };
 
     if (this.isMockMode()) {
       const db = loadMockDatabase();
-      const structured = simulateStructuredNeedExtraction(rawText, locationText);
+      const structured = simulateStructuredNeedExtraction(
+        `${reportPayload.category} ${reportPayload.description}`,
+        reportPayload.location_text
+      );
 
       const newId = `N00${db.needs.length + 1}`;
       const newNeed = {
         id: newId,
-        description: rawText,
+        reporter_name: reportPayload.reporter_name,
+        reporter_phone: reportPayload.reporter_phone,
+        category: reportPayload.category,
+        description: reportPayload.description,
+        pincode: reportPayload.pincode,
         need_type: structured.need_type,
         item: structured.item,
         quantity: structured.quantity,
         unit: structured.unit,
-        location_text: structured.location_text,
-        latitude: payload.latitude || payload.lat || 11.6854,
-        longitude: payload.longitude || payload.lng || 76.1320,
+        location_text: reportPayload.location_text || structured.location_text,
+        lat: reportPayload.lat,
+        lng: reportPayload.lng,
+        latitude: reportPayload.lat ?? 11.6854,
+        longitude: reportPayload.lng ?? 76.1320,
         severity: structured.severity,
         trust_score: structured.trust_score,
         verification_status: structured.verification_status,
@@ -853,7 +985,7 @@ class ApiService {
 
       if (newNeed.verification_status === "verified" && newNeed.severity !== "critical") {
         matchedNGO = db.ngos.find((ngo) =>
-          ngo.capacity.some((c) => c.need_type === newNeed.need_type)
+          (ngo.capacity || []).some((c) => c.need_type === newNeed.need_type)
         ) || db.ngos[0];
 
         matchedVolunteer = db.volunteers.find((v) => v.available) || db.volunteers[0];
@@ -898,24 +1030,6 @@ class ApiService {
           message: "Emergency report successfully recorded in SETU dispatch system.",
         },
       };
-    }
-
-    const reportPayload = {
-      reporter_name: (payload.reporter_name || payload.name || '').trim(),
-      reporter_phone: (payload.reporter_phone || payload.phone || '').trim(),
-      location_text: locationText.trim(),
-      description: rawText.trim(),
-      disaster_type: payload.disaster_type || 'Not Specified',
-      help_needed: payload.help_needed || payload.resource_type || 'Not Specified',
-    };
-
-    if (payload.latitude != null || payload.lat != null) {
-      const lat = Number(payload.latitude ?? payload.lat);
-      if (Number.isFinite(lat)) reportPayload.lat = lat;
-    }
-    if (payload.longitude != null || payload.lng != null) {
-      const lng = Number(payload.longitude ?? payload.lng);
-      if (Number.isFinite(lng)) reportPayload.lng = lng;
     }
 
     return this.request('/report', {
