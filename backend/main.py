@@ -125,7 +125,9 @@ async def webhook(request: Request, payload: Dict, background_tasks: BackgroundT
         description = _text(payload, "description")
         if len(description) < 10:
             # Too short to classify: add what they ticked, so the report isn't lost
-            ticked = (_text(payload, "disaster_type"), _text(payload, "help_needed"), description)
+            picked = _text(payload, "category")
+            older = (_text(payload, "disaster_type"), _text(payload, "help_needed"))
+            ticked = (picked, description) if picked else (*older, description)
             description = ". ".join(t for t in ticked if t)
 
         need_input = NeedInput(
@@ -137,6 +139,8 @@ async def webhook(request: Request, payload: Dict, background_tasks: BackgroundT
             lng=_safe_float(payload.get("lng") or payload.get("Longitude") or payload.get("longitude")),
             disaster_type=_text(payload, "disaster_type") or "Not Specified",
             help_needed=_text(payload, "help_needed") or "Not Specified",
+            category=_text(payload, "category"),
+            pincode=_text(payload, "pincode"),
         )
         result = process_and_save_need(
             need_input, background_tasks, source="google_form", submission_id=submission_id
@@ -169,7 +173,7 @@ async def volunteer_webhook(request: Request, payload: Dict):
             "skills": [s.strip().lower() for s in _text(payload, "skills").split(",") if s.strip()],
             "location": _text(payload, "location"),
             "ngo_id": _text(payload, "ngo_id") or None,
-            "available": True,
+            "availability": _text(payload, "availability"),
             "active_assignments": 0,
             "source": "google_form",
             # 🔒 SECURITY: a form sign-up is never auto-verified, even with a valid ngo_id

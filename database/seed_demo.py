@@ -83,9 +83,9 @@ def seed(cur, *, reset=False):
     for ngo_id, name, email, verified in NGOS:
         cur.execute(
             """INSERT INTO ngos (id, ngo_name, email, verified, location, registered_at,
-                                  verified_at, lat, lng, radius)
+                                  verified_at, lat, lng)
                VALUES (%s, %s, %s, %s, 'Demo District', NOW(),
-                       CASE WHEN %s THEN NOW() END, 28.61, 77.21, 20)""" + conflict,
+                       CASE WHEN %s THEN NOW() END, 28.61, 77.21)""" + conflict,
             (ngo_id, name, email, verified, verified),
         )
     for i, (uid, name, skills, ngo_id, verified) in enumerate(VOLUNTEERS):

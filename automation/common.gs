@@ -42,7 +42,7 @@ function sendRow(sheet, row, path, buildData) {
     var fingerprint = [];
     headers.forEach(function (header, i) {
       if (header === STATUS_HEADER) return;
-      answers[header] = [values[i]];
+      answers[header.trim()] = [values[i]];
       fingerprint.push(values[i]);
     });
 

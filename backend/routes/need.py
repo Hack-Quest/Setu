@@ -152,7 +152,7 @@ def process_and_save_need(
             if not coords or coords.get("lat") == 0 or coords.get("lng") == 0:
                 raise HTTPException(
                     status_code=400,
-                    detail=f"Invalid or unresolvable location: {data.location_text}"
+                    detail="We couldn't find that location. Add a landmark, area and city."
                 )
 
             lat = coords["lat"]
@@ -207,6 +207,8 @@ def process_and_save_need(
             "location_text": data.location_text,
             "disaster_type": data.disaster_type,
             "help_needed": data.help_needed,
+            "reported_category": data.reported_category,
+            "pincode": data.pincode,
             "description": data.description,
             "category": category,
             "severity": severity,

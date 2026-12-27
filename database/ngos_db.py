@@ -24,44 +24,24 @@ def save_ngo(data: dict) -> str:
     else:
         data["registered_at"] = datetime.now(timezone.utc)
 
+    columns = (
+        "ngo_name", "reg_number", "legal_structure", "email", "phone", "focus_areas",
+        "operation_level", "volunteer_count", "location", "lat", "lng", "verified",
+        "verified_at", "registered_at",
+    )
+    values = [data.get(c) for c in columns]
+    values[columns.index("focus_areas")] = data.get("focus_areas") or []
+
     with get_db_cursor(commit=True) as cur:
-        # Check if already exists
         cur.execute("SELECT 1 FROM ngos WHERE id = %s", (doc_id,))
-        exists = cur.fetchone()
-        
-        if exists:
-            cur.execute(
-                """
-                UPDATE ngos SET 
-                    ngo_name = %s, owner_name = %s, description = %s, type = %s, 
-                    location = %s, email = %s, phone = %s, verified = %s, 
-                    registered_at = %s, verified_at = %s, region = %s, 
-                    reg_number = %s, lat = %s, lng = %s, radius = %s
-                WHERE id = %s
-                """,
-                (
-                    data.get("ngo_name") or data.get("name"), data.get("owner_name") or data.get("name"),
-                    data.get("description"), data.get("type"), data.get("location"), data.get("email"),
-                    data.get("phone"), data.get("verified"), data["registered_at"], data.get("verified_at"),
-                    data.get("region"), data.get("reg_number"), data.get("lat"), data.get("lng"),
-                    data.get("radius"), doc_id
-                )
-            )
+        if cur.fetchone():
+            sets = ", ".join(f"{c} = %s" for c in columns)
+            cur.execute(f"UPDATE ngos SET {sets} WHERE id = %s", (*values, doc_id))
         else:
             cur.execute(
-                """
-                INSERT INTO ngos (
-                    id, ngo_name, owner_name, description, type, location, email, phone, 
-                    verified, registered_at, verified_at, region, reg_number, lat, lng, radius
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """,
-                (
-                    doc_id, data.get("ngo_name") or data.get("name"), data.get("owner_name") or data.get("name"),
-                    data.get("description"), data.get("type"), data.get("location"), data.get("email"),
-                    data.get("phone"), data.get("verified"), data["registered_at"], data.get("verified_at"),
-                    data.get("region"), data.get("reg_number"), data.get("lat"), data.get("lng"),
-                    data.get("radius")
-                )
+                f"INSERT INTO ngos (id, {', '.join(columns)}) "
+                f"VALUES ({', '.join(['%s'] * (len(columns) + 1))})",
+                (doc_id, *values),
             )
 
     print(f"[OK] NGO registered with ID: {doc_id}")

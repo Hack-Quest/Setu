@@ -20,6 +20,7 @@ def intake(monkeypatch):
     db.row_factory = lambda cur, row: dict(zip((col[0] for col in cur.description), row))
     db.execute("""
         CREATE TABLE needs_reports (
+            reported_category TEXT, pincode TEXT,
             id TEXT PRIMARY KEY, reporter_name, reporter_phone, location_text,
             description, lat, lng, severity, category, status, timestamp, updated_at,
             trust_score, summary_en, summary_local, disaster_type, help_needed,

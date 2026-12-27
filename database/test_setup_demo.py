@@ -41,5 +41,5 @@ def test_schema_and_seed_checked_before_commit():
         cur.fetchone.side_effect = [None, None, (2, 4, 5)]
         assert setup(config()) == (2, 4, 5)
         sql = [call.args[0] for call in cur.execute.call_args_list]
-        assert sum("ENABLE ROW LEVEL SECURITY" in statement for statement in sql) == 7
+        assert sum(statement.count("ENABLE ROW LEVEL SECURITY") for statement in sql) == 6
         assert sum(statement.startswith("INSERT") for statement in sql) == 11

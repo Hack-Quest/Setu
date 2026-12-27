@@ -14,6 +14,7 @@ function buildVolunteer(answers) {
     skills: answer(answers, ["Your Skills (e.g., Medical, Driving, Rescue)"]),
     location: answer(answers, ["Your City/Area"]),
     ngo_id: answer(answers, ["NGO Code (Optional)"]),
+    availability: answer(answers, ["Are you available immediately?"]),
   };
 }
 
@@ -58,7 +59,7 @@ function sendRow(sheet, row, path, buildData) {
     var fingerprint = [];
     headers.forEach(function (header, i) {
       if (header === STATUS_HEADER) return;
-      answers[header] = [values[i]];
+      answers[header.trim()] = [values[i]];
       fingerprint.push(values[i]);
     });
 
