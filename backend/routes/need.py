@@ -12,6 +12,7 @@ from database.verification import (
     build_common_only_trust_result,
     calculate_trust_score,
     finalize_score,
+    is_high_stakes_disaster,
     normalize_phone,
     run_common_validation,
 )
@@ -28,10 +29,35 @@ def _consistency(classification: dict) -> int:
     return classification["consistency"]
 
 
+def _classification_text(report):
+    fields = [report.get("description") or ""]
+    for key in ("disaster_type", "help_needed"):
+        value = (report.get(key) or "").strip()
+        if value and value.lower() != "not specified":
+            fields.append(f"{key}: {value}")
+    return "\n".join(fields)
+
+
 def _score(report, consistency, validation, nearby):
     if not validation["passed"] or not consistency:
         base = build_common_only_trust_result(validation)
         return finalize_score(base, report["description"], consistency, force_review=not consistency)
+    # Basic reports lack disaster-specific evidence. Give consistency the same
+    # weight as for rescue, without treating a valid phone as proof of the story.
+    if not is_high_stakes_disaster(report["category"], report.get("disaster_type")):
+        points = 3 * consistency
+        base = {
+            "score": validation["base_score"] + points,
+            "reasons": [*validation["reasons"], f"+{points}: AI consistency ({consistency}/10)"],
+        }
+        # Length alone must not rescue an implausible report.
+        description = report["description"] if consistency > 2 else ""
+        result = finalize_score(base, description, consistency, ceiling=75)
+        if consistency > 2 and result["score"] <= 30:
+            # Limited detail alone should not discard a plausible request.
+            result.update(score=31, dispatch_action="secondary_review")
+            result["reasons"].append("Limited detail: retain for manual review")
+        return result
     count = check_corroboration(
         report["lat"], report["lng"], report["category"], report["reporter_phone"],
         reports=nearby,
@@ -54,7 +80,7 @@ def _rescore_held_reports(new_report: dict):
         consistency = held["ai_consistency"]
         if consistency is None:
             # Older rows predate persistence of the original classification score.
-            consistency = _consistency(process_need_text(held["description"] or ""))
+            consistency = _consistency(process_need_text(_classification_text(held)))
         nearby = nearby_reports(held["lat"], held["lng"], held["category"])
         result = _score(held, consistency, validation, nearby)
         if update_held_score(held, result, consistency) and result["dispatch_action"] == "auto_dispatch":
@@ -123,7 +149,8 @@ def process_and_save_need(
             return {"error": "Description too short"}
 
         # 2️⃣ AI CLASSIFICATION
-        ai_result = process_need_text(data.description)
+        payload = data.model_dump() if hasattr(data, "model_dump") else data.dict()
+        ai_result = process_need_text(_classification_text(payload))
 
         category = ai_result["category"]
         CATEGORY_NORMALIZATION = {
@@ -167,8 +194,6 @@ def process_and_save_need(
         # Fallback string representation if none provided
         if lat != 0.0 and lng != 0.0 and (not data.location_text.strip() or data.location_text == "Unknown Location"):
             data.location_text = f"{lat}, {lng}"
-
-        payload = data.model_dump() if hasattr(data, "model_dump") else data.dict()
 
         verification_payload = payload | {
             "lat": lat,
