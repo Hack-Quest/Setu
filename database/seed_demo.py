@@ -20,18 +20,23 @@ VOLUNTEERS = [
     ("demo-v3", "Leela Das", ["supplies", "food"], "demo-grove", False),
     ("demo-v4", "Kavi Roy", ["logistics"], None, False),
 ]
+# What a reporter can pick on the form
+DISASTER = "Disaster / Natural Calamity (like flood , earthquake , collapse)"
+MEDICAL = "Emergency Medical / Blood Requirement"
+FOOD = "Urgent Food Rescue (Banquet/Event Leftovers)"
+
 REPORTS = [
-    # id, phone, description, category, severity, state, trust, duplicate
+    # id, phone, description, category, severity, state, trust, duplicate, picked
     ("demo-n1", "0000000101", "Demo collapse at the old mill", "rescue", "critical",
-     "secondary_review", 52, False),
+     "secondary_review", 52, False, DISASTER),
     ("demo-n2", "0000000101", "Demo repeat report from the old mill", "rescue", "critical",
-     "secondary_review", 52, True),
+     "secondary_review", 52, True, DISASTER),
     ("demo-n3", "0000000102", "Demo first aid at the community hall", "medical", "high",
-     "open", 89, False),
+     "open", 89, False, MEDICAL),
     ("demo-n4", "0000000103", "Demo food parcels needed at the shelter", "supplies", "medium",
-     "open", 82, False),
+     "open", 82, False, FOOD),
     ("demo-n5", "0000000104", "Demo transport to the relief camp", "logistics", "low",
-     "secondary_review", 60, False),
+     "secondary_review", 60, False, "Other"),
 ]
 
 
@@ -95,19 +100,19 @@ def seed(cur, *, reset=False):
                VALUES (%s, %s, %s, %s, %s, %s, 'Demo District', 'demo', NOW(), %s, 77.21)""" + conflict,
             (uid, name, f"{uid}@example.invalid", skills, ngo_id, verified, 28.61 + i * .002),
         )
-    for i, (nid, phone, description, category, severity, status, score, duplicate) in enumerate(REPORTS):
+    for i, (nid, phone, description, category, severity, status, score, duplicate, picked) in enumerate(REPORTS):
         action = "auto_dispatch" if score > 75 else "secondary_review"
         reason = "Possible duplicate from the same reporter" if duplicate else "Demo scenario"
         cur.execute(
             """INSERT INTO needs_reports
                (id, reporter_name, reporter_phone, description, category, severity, status,
                 trust_score, possible_duplicate, reasons, dispatch_action, priority,
-                location_text, lat, lng, source, timestamp, ai_consistency)
+                location_text, lat, lng, source, timestamp, ai_consistency, reported_category)
                VALUES (%s, 'Demo resident', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                       'Demo District', %s, 77.21, 'demo', NOW() - %s * INTERVAL '1 minute', 9)""" + conflict,
+                       'Demo District', %s, 77.21, 'demo', NOW() - %s * INTERVAL '1 minute', 9, %s)""" + conflict,
             (nid, phone, description, category, severity, status, score, duplicate, [reason],
              action, "HIGH" if severity == "critical" else "LOW" if severity == "low" else "MEDIUM",
-             28.61 + i * .001, len(REPORTS) - i),
+             28.61 + i * .001, len(REPORTS) - i, picked),
         )
 
 
