@@ -8,14 +8,8 @@ from database.needs_db import (
     save_need, check_corroboration, get_review_needs, review_need,
     nearby_reports, update_held_score,
 )
-from database.verification import (
-    build_common_only_trust_result,
-    calculate_trust_score,
-    finalize_score,
-    is_high_stakes_disaster,
-    normalize_phone,
-    run_common_validation,
-)
+from database.verification import normalize_phone, run_common_validation
+from ai_processing.scoring import score_evidence, supporting_reports
 
 router = APIRouter(prefix="/need")
 
@@ -39,32 +33,12 @@ def _classification_text(report):
 
 
 def _score(report, consistency, validation, nearby):
-    if not validation["passed"] or not consistency:
-        base = build_common_only_trust_result(validation)
-        return finalize_score(base, report["description"], consistency, force_review=not consistency)
-    # Basic reports lack disaster-specific evidence. Give consistency the same
-    # weight as for rescue, without treating a valid phone as proof of the story.
-    if not is_high_stakes_disaster(report["category"], report.get("disaster_type")):
-        points = 3 * consistency
-        base = {
-            "score": validation["base_score"] + points,
-            "reasons": [*validation["reasons"], f"+{points}: AI consistency ({consistency}/10)"],
-        }
-        # Length alone must not rescue an implausible report.
-        description = report["description"] if consistency > 2 else ""
-        result = finalize_score(base, description, consistency, ceiling=75)
-        if consistency > 2 and result["score"] <= 30:
-            # Limited detail alone should not discard a plausible request.
-            result.update(score=31, dispatch_action="secondary_review")
-            result["reasons"].append("Limited detail: retain for manual review")
-        return result
+    supporting = supporting_reports(report, nearby)
     count = check_corroboration(
         report["lat"], report["lng"], report["category"], report["reporter_phone"],
-        reports=nearby,
+        reports=supporting,
     )
-    return calculate_trust_score(
-        report, consistency, count, report["category"], validation["base_score"],
-    )
+    return score_evidence(report, consistency, validation, count, supporting)
 
 
 def _rescore_held_reports(new_report: dict):
@@ -206,8 +180,7 @@ def process_and_save_need(
         validation = run_common_validation(verification_payload)
         nearby = nearby_reports(lat, lng, None) if validation["passed"] else []
         duplicate = any(normalize_phone(row["reporter_phone"]) == phone for row in nearby)
-        supporting = [row for row in nearby if row["category"] == category]
-        trust_result = _score(verification_payload, consistency, validation, supporting)
+        trust_result = _score(verification_payload, consistency, validation, nearby)
         trust_score = trust_result["score"]
         dispatch_action = trust_result["dispatch_action"]
         if duplicate:

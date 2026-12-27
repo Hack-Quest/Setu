@@ -23,6 +23,7 @@ def required(name):
 def score(provider):
     from ai_processing import gemini_processor as ai
     from database import verification
+    from backend.routes.need import _classification_text, _score, _consistency
 
     scenarios = [
         ("A building collapsed at the demo market and three people are trapped under rubble.",
@@ -32,7 +33,9 @@ def score(provider):
     ]
     passed = True
     for description, expected, cases in scenarios:
-        prompt = ai.build_prompt(description)
+        report = {"description": description, "lat": 28.6, "lng": 77.2,
+                  "reporter_phone": "+91 00000 00101", "disaster_type": expected}
+        prompt = ai.build_prompt(_classification_text(report))
         if provider == "groq":
             model = os.getenv("TEST_GROQ_MODEL") or ai._GROQ_MODEL
             with patch.object(ai, "_GROQ_MODEL", model):
@@ -40,17 +43,12 @@ def score(provider):
         else:
             response = ai._gemini_model.generate_content(prompt)
             classification = ai._parse_and_validate(ai._extract_gemini_text(response))
-        report = {"description": description, "lat": 28.6, "lng": 77.2,
-                  "reporter_phone": "+91 00000 00101", "disaster_type": expected}
+        category = report["category"] = classification["category"]
         validation = verification.run_common_validation(report)
-        category = classification["category"]
         for count, action in cases:
-            # Only the classification is external. No report or assignment is persisted.
-            with patch.object(verification, "get_db_cursor") as cursor:
-                cursor.return_value.__enter__.return_value.fetchall.return_value = []
-                result = verification.calculate_trust_score(
-                    report, classification["consistency"], count, category, validation["base_score"]
-                )
+            nearby = [dict(report, reporter_phone=str(9000000000 + j), status="secondary_review",
+                           ai_consistency=8, lat=28.601 + .001 * j) for j in range(count)]
+            result = _score(report, _consistency(classification), validation, nearby)
             print(provider, expected, category, count, result["score"], result["dispatch_action"])
             passed &= category == expected and result["dispatch_action"] == action
     return passed
