@@ -494,6 +494,7 @@ export default function LandingPage() {
                       <span>Distress Report Recorded Successfully</span>
                     </div>
                     <p className="text-sm text-emerald-900">Your report has been saved to the coordination database.</p>
+                    <p className="text-sm font-semibold text-emerald-900">If anyone is in danger, call 112 now. Do not wait for a reply.</p>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                     <div className="p-3.5 bg-slate-50 border border-[#CBD5E1] rounded-xl">

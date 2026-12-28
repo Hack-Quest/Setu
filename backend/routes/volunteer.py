@@ -121,8 +121,13 @@ def volunteers_to_review(token: dict = Depends(require_admin)):
     details needed to check them. NGO-added volunteers follow their NGO.
     """
     fields = ["id", "name", "email", "phone", "skills", "location", "source", "ngo_verified"]
-    return [{k: v.get(k) for k in fields}
-            for v in get_all_volunteers() if v.get("source") != "ngo"]
+    shown = []
+    for v in get_all_volunteers():
+        if v.get("source") == "ngo":
+            continue
+        ngo = get_ngo(v["ngo_id"]) if v.get("ngo_id") else None
+        shown.append({**{k: v.get(k) for k in fields}, "ngo_name": ngo.get("ngo_name") if ngo else None})
+    return shown
 
 
 @router.patch("/volunteer/{volunteer_id}/verify")

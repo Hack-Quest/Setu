@@ -369,14 +369,14 @@ export default function VolunteerProfilePage() {
                 <div role="status" className="p-3 rounded-xl bg-amber-50 border border-amber-300 flex items-start gap-2.5 text-xs text-amber-950">
                   <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Awaiting verification:</strong> Your responder account is pending verification by an NGO coordinator or administrator.
+                    <strong>Awaiting verification:</strong> Your responder account is waiting for an admin to verify it.
                   </span>
                 </div>
               )}
               <div className="p-3 rounded-xl bg-slate-50 border border-[#D5E0EB] flex items-start gap-2.5 text-xs text-[#526277]">
                 <Lock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                 <span>
-                  To maintain trust in disaster coordination, identity and verification fields are managed by your NGO coordinator and administrators.
+                  To maintain trust in disaster coordination, only an admin can change your verification.
                 </span>
               </div>
             </div>

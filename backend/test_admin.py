@@ -189,3 +189,17 @@ def test_the_full_report_list_is_admin_only_and_names_who_was_sent():
     assert shown.json()["reports"][0]["volunteers"] == ["Asha"]
     assert "9111111111" not in shown.text
     assert refused.status_code == 403
+
+
+def test_sign_up_keeps_a_known_ngo_code_and_refuses_an_unknown_one():
+    form = {"email": "v@example.invalid", "password": "secret-123", "name": "V",
+            "phone": "9000000000", "location": "Delhi", "skills": ["food"], "ngo_id": " n1 "}
+    with patch("backend.routes.volunteer_auth.get_ngo", side_effect=lambda i: {"id": i} if i == "n1" else None), \
+         patch("backend.routes.volunteer_auth.register_volunteer_auth",
+               return_value={"success": True, "volunteer_id": "v1"}) as register:
+        assert client.post("/auth/register", json=form).status_code == 200
+        assert register.call_args.kwargs["ngo_id"] == "n1"
+        unknown = client.post("/auth/register", json={**form, "ngo_id": "nope"})
+    assert unknown.status_code == 400
+    assert register.call_count == 1
+

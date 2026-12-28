@@ -26,7 +26,7 @@ def _email_taken(cur, email: str, own_id: str = None) -> bool:
 
 def register_volunteer_auth(
     email: str, password: str, name: str, phone: str, location: str, skills: list,
-    availability: str = "yes",
+    availability: str = "yes", ngo_id: str | None = None,
 ) -> dict:
     """Website sign-up: a volunteer who also has a password."""
     email = email.lower().strip()
@@ -39,6 +39,8 @@ def register_volunteer_auth(
         "phone": phone, "location": location,
         "skills": skills if isinstance(skills, list) else [skills],
         "availability": availability, "source": "web",
+        # A code the person typed: it links them, it does not verify them
+        "ngo_id": ngo_id,
     })
     return {"success": True, "volunteer_id": volunteer_id}
 
