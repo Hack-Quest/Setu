@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from backend.auth import require_admin
+from database.volunteers_db import is_busy
 from database.needs_db import get_open_needs, get_need_by_id
 from database.volunteers_db import get_available_volunteers
 from database.assignments_db import AssignmentConflict, save_assignment
@@ -211,7 +212,7 @@ def find_best_volunteer(need: dict, all_volunteers: list) -> dict | None:
     available = [
         v for v in all_volunteers
         if v.get("ngo_verified") and v.get("available", True)
-        and (v.get("active_assignments") or 0) < 3
+        and not is_busy(v)
     ]
     if not available:
         return None
@@ -293,7 +294,7 @@ def match_open_needs() -> dict:
             if v.get("id") not in assigned_volunteer_ids
             and v.get("ngo_verified")
             and v.get("available", True)
-            and (v.get("active_assignments") or 0) < 3
+            and not is_busy(v)
         ]
 
         candidate_pool = [v for v in available_pool if is_skill_compatible(need, v)]

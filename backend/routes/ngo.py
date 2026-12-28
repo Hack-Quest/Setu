@@ -1,7 +1,7 @@
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends, Request
 from backend.models import NGOInput, NGOVerifyInput
 from pydantic import BaseModel, ConfigDict, Field
-from database.volunteers_db import clean_volunteer, hash_password, email_registered
+from database.volunteers_db import clean_volunteer, hash_password, email_registered, get_all_volunteers, is_busy
 from database.ngos_db import (save_ngo, get_ngo, get_all_ngos, verify_ngo, get_ngo_by_email,
                               get_supplies, save_supply, delete_supply)
 from backend.auth import verify_token, require_admin, is_admin, is_admin_email
@@ -101,10 +101,23 @@ def _require_ngo_or_admin(ngo_id: str, token: dict) -> None:
 
 
 # Declared before /{ngo_id}, which would otherwise catch it
-@router.get("/supplies")
-def all_supplies(token: dict = Depends(require_admin)):
-    """Admin only: what every NGO says it can lend."""
-    return get_supplies()
+@router.get("/review")
+def ngos_to_review(token: dict = Depends(require_admin)):
+    """
+    Admin only: everything an NGO gave, with its supplies and the volunteers
+    linked to it, so it can be checked before it is verified.
+    """
+    supplies, people = get_supplies(), get_all_volunteers()
+    person = ("id", "name", "email", "phone", "skills", "location", "source", "ngo_verified")
+    return [
+        {
+            **ngo,
+            "supplies": [s for s in supplies if s["ngo_id"] == ngo["id"]],
+            "volunteers": [{**{k: v.get(k) for k in person}, "busy": is_busy(v)}
+                           for v in people if v.get("ngo_id") == ngo["id"]],
+        }
+        for ngo in get_all_ngos()
+    ]
 
 
 @router.post("/{ngo_id}/supplies")
@@ -165,9 +178,8 @@ def get_ngo_dashboard(ngo_id: str, token: dict = Depends(verify_token)):
         volunteer.setdefault(
             "role", "+".join(volunteer.get("skills", [])) or "Volunteer"
         )
-        volunteer.setdefault(
-            "status", "On Call" if volunteer.get("available", True) else "Deployed"
-        )
+        volunteer["status"] = ("Busy" if is_busy(volunteer)
+                               else "Free" if volunteer.get("available", True) else "Unavailable")
         volunteer.setdefault("zone", volunteer.get("location") or "Assigned region")
         volunteer.setdefault("skills", volunteer.get("skills") or [])
         managed_volunteers.append(volunteer)

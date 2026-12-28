@@ -270,6 +270,9 @@ export default function VolunteerDashboardPage() {
                 <h1 className="text-xl sm:text-2xl font-extrabold text-carbon tracking-tight break-words">
                   {volunteer?.name || 'Volunteer'}
                 </h1>
+                {tasks.some((t) => !t.resolved_at && t.status !== 'resolved') && (
+                  <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-300">Busy</span>
+                )}
                 {(volunteer?.verified || volunteer?.ngo_verified) ? (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-cobalt border border-teal-200">
                     <ShieldCheck className="w-3.5 h-3.5" />

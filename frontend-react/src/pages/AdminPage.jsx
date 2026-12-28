@@ -15,7 +15,7 @@ export default function AdminPage() {
   const [tab, setTab] = useState('volunteers');
   const [volunteers, setVolunteers] = useState([]);
   const [ngos, setNgos] = useState([]);
-  const [supplies, setSupplies] = useState([]);
+  const [openId, setOpenId] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -30,14 +30,12 @@ export default function AdminPage() {
 
   const load = async () => {
     setIsLoading(true);
-    const [v, n, s] = await Promise.all([
+    const [v, n] = await Promise.all([
       ApiService.getVolunteersForReview(),
-      ApiService.getNGOs(),
-      ApiService.getAllSupplies(),
+      ApiService.getNGOsForReview(),
     ]);
     if (v.ok) setVolunteers(Array.isArray(v.data) ? v.data : []);
     if (n.ok) setNgos(Array.isArray(n.data) ? n.data : []);
-    if (s.ok) setSupplies(Array.isArray(s.data) ? s.data : []);
     const failed = [v, n].find((res) => !res.ok);
     if (failed) setNotice({ error: true, text: failed.error || 'Could not load everything.' });
     setIsLoading(false);
@@ -60,17 +58,54 @@ export default function AdminPage() {
   const primary = 'px-4 py-2 rounded-lg bg-cobalt hover:bg-teal-800 text-white text-sm font-bold disabled:opacity-60';
   const secondary = 'px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-sm font-bold disabled:opacity-60';
 
-  const row = (key, title, lines, actions) => (
-    <li key={key} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div className="min-w-0 space-y-0.5">
-        <p className="font-bold break-words">{title}</p>
-        {lines.filter(Boolean).map((line, i) => (
-          <p key={i} className="text-sm text-muted break-words">{line}</p>
-        ))}
+  // A summary row; the full record and the Verify button open underneath
+  const row = (key, title, lines, details, actions) => (
+    <li key={key} className="p-4 space-y-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="min-w-0 space-y-0.5">
+          <p className="font-bold break-words">{title}</p>
+          {lines.filter(Boolean).map((line, i) => (
+            <p key={i} className="text-sm text-muted break-words">{line}</p>
+          ))}
+        </div>
+        <button type="button" className={`${secondary} shrink-0`} aria-expanded={openId === key}
+          onClick={() => setOpenId(openId === key ? null : key)}>
+          {openId === key ? 'Hide details' : 'View full details'}
+        </button>
       </div>
-      <div className="flex gap-2 shrink-0">{actions}</div>
+      {openId === key && (
+        <div className="rounded-lg border border-line bg-paper p-4 space-y-4">
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {details.map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <dt className="text-xs font-bold text-muted">{label}</dt>
+                <dd className="text-sm break-words">{value || value === 0 ? value : 'Not given'}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="flex gap-2">{actions}</div>
+        </div>
+      )}
     </li>
   );
+
+  const date = (value) => value && new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+  const phone = (value) => value && <a className="underline" href={`tel:${value}`}>{value}</a>;
+  const email = (value) => value && <a className="underline" href={`mailto:${value}`}>{value}</a>;
+  const list = (items) => items?.length ? (
+    <ul className="space-y-1">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
+  ) : null;
+  const place = (p) => p.location && (
+    <>
+      {p.location}
+      {p.lat && p.lng ? (
+        <> · <a className="underline" target="_blank" rel="noreferrer"
+          href={`https://www.google.com/maps?q=${p.lat},${p.lng}`}>Map</a></>
+      ) : null}
+    </>
+  );
+  const SOURCES = { web: 'Website', google_form: 'Google Form', ngo: 'Added by an NGO' };
+  const AVAILABILITY = { yes: 'Yes', no: 'No', few_hours: 'In a few hours' };
 
   const verifyButton = (item, verified, save, name) => (
     <button
@@ -90,15 +125,40 @@ export default function AdminPage() {
       .sort((a, b) => Number(a.ngo_verified) - Number(b.ngo_verified))
       .map((v) => row(
         v.id,
-        v.name || v.id,
-        [[v.phone, v.email].filter(Boolean).join(' · '), v.location, (v.skills || []).join(', '), v.ngo_name ? `Gave the NGO code of ${v.ngo_name}` : ''],
+        <>{v.name || v.id}{v.busy && <span className="ml-2 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-300">Busy</span>}</>,
+        [v.location, v.ngo_verified ? 'Verified' : 'Not verified'],
+        [
+          ['Phone', phone(v.phone)],
+          ['Email', email(v.email)],
+          ['Skills', (v.skills || []).join(', ')],
+          ['City or area', place(v)],
+          ['Available now', AVAILABILITY[v.availability] || v.availability],
+          ['NGO code given', v.ngo_name],
+          ['Signed up through', SOURCES[v.source] || v.source],
+          ['Signed up on', date(v.registered_at)],
+        ],
         verifyButton(v, v.ngo_verified, ApiService.verifyVolunteer.bind(ApiService), v.name || 'This volunteer'),
       )),
     ngos: ngos.filter(n=>matches(n.id,n.ngo_name,n.location)).sort((a,b)=>Number(a.verified)-Number(b.verified)).map((n) => row(
       n.id,
       n.ngo_name || n.id,
-      [n.location, n.verified ? 'Verified' : 'Not verified',
-        supplies.filter((s) => s.ngo_id === n.id).map((s) => `${s.item}: ${s.quantity}`).join(', ')],
+      [n.location, n.verified ? 'Verified' : 'Not verified'],
+      [
+        ['Registration number (Darpan ID)', n.reg_number],
+        ['Legal structure', n.legal_structure],
+        ['Email', email(n.email)],
+        ['Phone', phone(n.phone)],
+        ['Location', place(n)],
+        ['Level of operation', n.operation_level],
+        ['Focus areas', (n.focus_areas || []).join(', ')],
+        ['Volunteers they say they have', n.volunteer_count],
+        ['Registered on', date(n.registered_at)],
+        ['NGO code', n.id],
+        ['Supplies', list(n.supplies?.map((s) => `${s.item}: ${s.quantity}`))],
+        ['Volunteers linked on SETU', list(n.volunteers?.map((v) =>
+          [v.name, v.phone, v.email, (v.skills || []).join(', '), v.source === 'ngo' ? 'added by the NGO' : 'gave the code', v.busy && 'Busy']
+            .filter(Boolean).join(' · ')))],
+      ],
       verifyButton(n, n.verified, ApiService.verifyNGO.bind(ApiService), n.ngo_name || 'This NGO'),
     )),
   };
