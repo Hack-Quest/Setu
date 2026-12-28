@@ -46,6 +46,9 @@ function SignupDialog({ kind, close }) {
             <div role="status" className="receipt">
               <Check />
               <h3>Report received</h3>
+              <p className="font-semibold text-red-800">
+                If anyone is in danger, call <a className="underline" href="tel:112">112</a> now. Do not wait for a reply.
+              </p>
               <p>
                 Reference{' '}
                 <strong>{receipt.reference || receipt.id || receipt.need_id || 'Recorded'}</strong>

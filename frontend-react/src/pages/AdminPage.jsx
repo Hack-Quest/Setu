@@ -88,7 +88,7 @@ export default function AdminPage() {
       .map((v) => row(
         v.id,
         v.name || v.id,
-        [[v.phone, v.email].filter(Boolean).join(' · '), v.location, (v.skills || []).join(', ')],
+        [[v.phone, v.email].filter(Boolean).join(' · '), v.location, (v.skills || []).join(', '), v.ngo_name ? `Gave the NGO code of ${v.ngo_name}` : ''],
         verifyButton(v, v.ngo_verified, ApiService.verifyVolunteer.bind(ApiService), v.name || 'This volunteer'),
       )),
     ngos: ngos.filter(n=>matches(n.id,n.ngo_name,n.location)).sort((a,b)=>Number(a.verified)-Number(b.verified)).map((n) => row(
