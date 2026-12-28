@@ -7,6 +7,7 @@ import uuid
 from dotenv import load_dotenv
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from database.otp_db import hash_code
 from database.ngos_db import verify_ngo, save_ngo
 from database.postgres_client import get_db_cursor
 from database.volunteers_db import save_volunteer
@@ -103,7 +104,7 @@ class TestAuthSecurity(unittest.TestCase):
         with get_db_cursor(commit=True) as cur:
             cur.execute(
                 "INSERT INTO otps (email, otp, expires_at, created_at) VALUES (%s, %s, NOW() + INTERVAL '10 minutes', NOW()) ON CONFLICT (email) DO UPDATE SET otp=EXCLUDED.otp",
-                (cls.ngo_a_email, "123456")
+                (cls.ngo_a_email, hash_code(cls.ngo_a_email, "123456"))
             )
         resp = requests.post(f"{BASE_URL}/auth/verify-otp", json={
             "email": cls.ngo_a_email,
@@ -115,7 +116,7 @@ class TestAuthSecurity(unittest.TestCase):
         with get_db_cursor(commit=True) as cur:
             cur.execute(
                 "INSERT INTO otps (email, otp, expires_at, created_at) VALUES (%s, %s, NOW() + INTERVAL '10 minutes', NOW()) ON CONFLICT (email) DO UPDATE SET otp=EXCLUDED.otp",
-                (cls.ngo_b_email, "654321")
+                (cls.ngo_b_email, hash_code(cls.ngo_b_email, "654321"))
             )
         resp = requests.post(f"{BASE_URL}/auth/verify-otp", json={
             "email": cls.ngo_b_email,
@@ -130,7 +131,7 @@ class TestAuthSecurity(unittest.TestCase):
         endpoints = [
             (requests.get, f"{BASE_URL}/volunteers"),
             (requests.post, f"{BASE_URL}/need"),
-            (requests.get, f"{BASE_URL}/match"),
+            (requests.post, f"{BASE_URL}/match"),
             (requests.post, f"{BASE_URL}/assignment/volunteer/dummy"),
             (requests.get, f"{BASE_URL}/ngo/dummy/dashboard"),
         ]
@@ -161,11 +162,11 @@ class TestAuthSecurity(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
 
     def test_wrong_role_matching_rejection(self):
-        """Verify that a volunteer cannot trigger matching engine (needs NGO/system role)"""
+        """Verify that a volunteer cannot trigger matching engine (admins only)"""
         headers = {"Authorization": f"Bearer {self.vol_a_token}"}
-        resp = requests.get(f"{BASE_URL}/match", headers=headers)
+        resp = requests.post(f"{BASE_URL}/match", headers=headers)
         self.assertEqual(resp.status_code, 403)
-        self.assertIn("Access denied", resp.text)
+        self.assertIn("Only admins", resp.text)
 
     def test_wrong_role_match_debug_rejection(self):
         """Verify that a volunteer cannot query match debug breakdowns"""
@@ -178,7 +179,7 @@ class TestAuthSecurity(unittest.TestCase):
         headers = {"Authorization": f"Bearer {self.vol_a_token}"}
         resp = requests.get(f"{BASE_URL}/assignment/volunteer/{self.vol_b_id}", headers=headers)
         self.assertEqual(resp.status_code, 403)
-        self.assertIn("Access denied", resp.json().get("detail", ""))
+        self.assertIn("Not your assignment", resp.json().get("detail", ""))
 
     def test_ngo_access_another_ngo_dashboard_rejection(self):
         """Verify that NGO A cannot view NGO B's tactical dashboard (IDOR prevention)"""
@@ -201,7 +202,7 @@ class TestAuthSecurity(unittest.TestCase):
         with get_db_cursor(commit=True) as cur:
             cur.execute(
                 "INSERT INTO otps (email, otp, expires_at, created_at) VALUES (%s, %s, NOW() - INTERVAL '1 minute', NOW() - INTERVAL '11 minutes')",
-                (email, "999999")
+                (email, hash_code(email, "999999"))
             )
         resp = requests.post(f"{BASE_URL}/auth/verify-otp", json={
             "email": email,
@@ -218,7 +219,7 @@ class TestAuthSecurity(unittest.TestCase):
         with get_db_cursor(commit=True) as cur:
             cur.execute(
                 "INSERT INTO otps (email, otp, expires_at, created_at) VALUES (%s, %s, NOW() + INTERVAL '10 minutes', NOW())",
-                (email, "888888")
+                (email, hash_code(email, "888888"))
             )
             
         # Call verify-otp 4 times with wrong code (should return attempts remaining)
@@ -230,36 +231,26 @@ class TestAuthSecurity(unittest.TestCase):
             self.assertEqual(resp.status_code, 401)
             self.assertIn(f"{5 - i} attempts remaining", resp.json().get("detail", ""))
             
-        # 5th attempt (should trigger account lock and invalidate OTP)
-        resp = requests.post(f"{BASE_URL}/auth/verify-otp", json={
-            "email": email,
-            "otp": "000000"
-        })
+        # 5th attempt locks the address
+        resp = requests.post(f"{BASE_URL}/auth/verify-otp", json={"email": email, "otp": "000000"})
         self.assertEqual(resp.status_code, 429)
-        self.assertIn("Too many failed attempts. OTP has been invalidated.", resp.json().get("detail", ""))
+        self.assertIn("Too many failed attempts", resp.json().get("detail", ""))
 
-        # Verify that the OTP record was indeed deleted from the database
-        with get_db_cursor(commit=False) as cur:
-            cur.execute("SELECT 1 FROM otps WHERE email = %s", (email,))
-            row = cur.fetchone()
-        self.assertIsNone(row, "Expired/locked OTP was not deleted from the database")
-
-        # Verify that subsequent attempts are immediately blocked
-        resp = requests.post(f"{BASE_URL}/auth/verify-otp", json={
-            "email": email,
-            "otp": "888888" # Real OTP, but it's locked/deleted
-        })
+        # Even the right code is refused while locked
+        resp = requests.post(f"{BASE_URL}/auth/verify-otp", json={"email": email, "otp": "888888"})
         self.assertEqual(resp.status_code, 429)
 
     def test_otp_resend_abuse_rate_limit(self):
         """Verify that users cannot spam request OTP emails (60 seconds resend cooldown)"""
         email = f"resend_limit_{self.run_id}@test.com"
         
-        # 1st request (success)
-        resp = requests.post(f"{BASE_URL}/auth/send-otp", json={"email": email})
-        self.assertEqual(resp.status_code, 200)
-
-        # 2nd request (immediate cooldown rejection)
+        # As if a code had just been sent, so this test needs no real email
+        with get_db_cursor(commit=True) as cur:
+            cur.execute(
+                "INSERT INTO otps (email, otp, expires_at, created_at, last_sent_at) "
+                "VALUES (%s, '', NOW(), NOW(), NOW())",
+                (email,)
+            )
         resp = requests.post(f"{BASE_URL}/auth/send-otp", json={"email": email})
         self.assertEqual(resp.status_code, 429)
         self.assertIn("Please wait", resp.json().get("detail", ""))
@@ -274,8 +265,9 @@ class TestAuthSecurity(unittest.TestCase):
             "phone": phone,
             "skills": "Medical",
             "location": "Delhi",
-            "ngo_id": self.ngo_a_id
-        })
+            "ngo_id": self.ngo_a_id,
+            "submission_id": f"live-test-{self.run_id}"
+        }, headers={"X-Forms-Secret": os.getenv("FORMS_WEBHOOK_SECRET", "")})
         self.assertEqual(resp.status_code, 200)
         vol_id = resp.json()["volunteer_id"]
         

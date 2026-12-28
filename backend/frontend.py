@@ -22,6 +22,12 @@ class ReactApp(StaticFiles):
     """Built files, plus index.html for page addresses that only React knows."""
 
     async def get_response(self, path, scope):
+        response = await self._find(path, scope)
+        if response.headers.get("content-type", "").startswith("text/html"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    async def _find(self, path, scope):
         try:
             return await super().get_response(path, scope)
         except HTTPException as error:
@@ -45,7 +51,7 @@ def mount_frontend(app: FastAPI, react_dir: str = None):
     async def shared_pages(request: Request, call_next):
         if (request.method == "GET" and request.url.path in SHARED_PATHS
                 and _wants_page(request.headers.get("accept", ""))):
-            return FileResponse(index)
+            return FileResponse(index, headers={"Cache-Control": "no-cache"})
         return await call_next(request)
 
     app.mount("/", ReactApp(directory=react, html=True), name="static")

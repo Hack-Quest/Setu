@@ -11,7 +11,7 @@ from database.postgres_client import get_db_cursor
 
 ROOT = Path(__file__).resolve().parents[1]
 # volunteers_auth is no longer used, but old databases still have it
-TABLES = ("telegram_links", "assignments", "needs_reports", "volunteers",
+TABLES = ("ngo_supplies", "telegram_links", "assignments", "needs_reports", "volunteers",
           "volunteers_auth", "ngos", "otps")
 
 

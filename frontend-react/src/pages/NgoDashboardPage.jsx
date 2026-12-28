@@ -21,6 +21,7 @@ import {
 import ApiService from '../services/api';
 import SetuLogo from '../components/SetuLogo';
 import SetuNavbar from '../components/SetuNavbar';
+import NgoResources from '../components/NgoResources';
 
 export default function NgoDashboardPage() {
   const navigate = useNavigate();
@@ -33,6 +34,7 @@ export default function NgoDashboardPage() {
   const [dispatches, setDispatches] = useState([]);
   const [managedVolunteers, setManagedVolunteers] = useState([]);
   const [ngoStats, setNgoStats] = useState(null);
+  const [supplies, setSupplies] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [toast, setToast] = useState(null);
@@ -94,6 +96,7 @@ export default function NgoDashboardPage() {
             location_text: ngo.location || ngo.location_text || '',
           });
           setNgoStats(dashRes.data.stats || null);
+          setSupplies(dashRes.data.supplies || []);
           setManagedVolunteers(dashRes.data.managed_volunteers || []);
           const active = dashRes.data.active_assignments || [];
           setDispatches(active);
@@ -267,7 +270,7 @@ export default function NgoDashboardPage() {
                   </span>
                 ) : null}
                 <span className="text-xs font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded break-all">
-                  ID: {selectedNgoId}
+                  NGO code for your volunteers: {selectedNgoId}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-4 text-sm text-muted">
@@ -613,7 +616,7 @@ export default function NgoDashboardPage() {
                 <CheckCircle2 className="w-12 h-12 text-teal-600 mx-auto" />
                 <h3 className="text-lg font-bold text-carbon">No Pending Matched Requests</h3>
                 <p className="text-sm text-slate-500 max-w-md mx-auto">
-                  All emergency needs routed to this organization have been addressed or fulfilled.
+                  No reports are waiting on your volunteers.
                 </p>
               </div>
             ) : (
@@ -689,7 +692,7 @@ export default function NgoDashboardPage() {
                           {isDelivered ? (
                             <span className="text-emerald-700 font-bold flex items-center gap-1">
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Delivered &amp; Resolved</span>
+                              <span>Done</span>
                             </span>
                           ) : isAssigned ? (
                             <div className="text-slate-600">
@@ -740,7 +743,7 @@ export default function NgoDashboardPage() {
                   <span>Volunteer Tasks</span>
                 </h2>
                 <p className="text-sm text-muted mt-0.5">
-                  Track field dispatches assigned from {currentNgo?.name} depot to volunteer couriers.
+                  Tasks your volunteers are doing for {currentNgo?.name}.
                 </p>
               </div>
 
@@ -754,7 +757,7 @@ export default function NgoDashboardPage() {
             {dispatches.length === 0 ? (
               <div className="p-12 text-center text-slate-500">
                 <Truck className="w-12 h-12 text-slate-300 mx-auto mb-2" />
-                <p className="font-semibold">No dispatches logged for this organization yet.</p>
+                <p className="font-semibold">No tasks yet.</p>
               </div>
             ) : (
               <>
@@ -766,14 +769,7 @@ export default function NgoDashboardPage() {
                     return (
                       <div key={dispatch.id} className="p-4 space-y-2.5">
                         <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <span className="font-mono font-bold text-xs bg-carbon text-white px-2 py-0.5 rounded">
-                              {dispatch.id}
-                            </span>
-                            {dispatch.need_id && (
-                              <span className="ml-2 text-xs text-slate-500 font-mono">Need: {dispatch.need_id}</span>
-                            )}
-                          </div>
+                          <div className="min-w-0 font-bold text-sm">Task</div>
                           {isDelivered ? (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">
                               Delivered
@@ -819,9 +815,9 @@ export default function NgoDashboardPage() {
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
                     <tr className="bg-paper text-muted text-xs font-bold uppercase tracking-wider border-b border-slate-200">
-                      <th scope="col" className="py-3 px-5">Dispatch ID / Need</th>
+                      <th scope="col" className="py-3 px-5">Task</th>
                       <th scope="col" className="py-3 px-5">Destination</th>
-                      <th scope="col" className="py-3 px-5">Dispatched Supplies</th>
+                      <th scope="col" className="py-3 px-5">What is needed</th>
                       <th scope="col" className="py-3 px-5">Assigned Volunteer</th>
                       <th scope="col" className="py-3 px-5">Status</th>
                       <th scope="col" className="py-3 px-5 text-right">Action</th>
@@ -835,10 +831,7 @@ export default function NgoDashboardPage() {
                       return (
                         <tr key={dispatch.id} className="hover:bg-slate-50/75 transition">
                           <td className="py-4 px-5">
-                            <span className="font-mono font-bold text-carbon">{dispatch.id}</span>
-                            {dispatch.need_id && (
-                              <div className="text-xs text-slate-500 font-mono">Need: {dispatch.need_id}</div>
-                            )}
+                            <span className="font-bold text-carbon">{dispatch.title || "Task"}</span>
                           </td>
 
                           <td className="py-4 px-5">
@@ -917,6 +910,13 @@ export default function NgoDashboardPage() {
             )}
           </section>
         )}
+
+        {!isMock && (
+
+          <NgoResources ngoId={selectedNgoId} supplies={supplies} onChange={loadDashboardData} />
+
+        )}
+
 
         {/* Managed Volunteers from GET /ngo/{id}/dashboard (live mode) */}
         {!isMock && (

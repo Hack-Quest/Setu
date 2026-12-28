@@ -38,6 +38,14 @@ export default function VolunteerProfilePage() {
     isMock ? (urlId || 'V001') : (localStorage.getItem('auth_id') || '')
   );
   const [volunteer, setVolunteer] = useState(null);
+  const [ngoNames, setNgoNames] = useState({});
+
+  // The record only holds the NGO's code; people know it by name
+  useEffect(() => {
+    ApiService.getNGOs().then((res) => {
+      if (res.ok) setNgoNames(Object.fromEntries(res.data.map((n) => [n.id, n.ngo_name])));
+    });
+  }, []);
   const [assignments, setAssignments] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isTogglingDuty, setIsTogglingDuty] = useState(false);
@@ -113,7 +121,7 @@ export default function VolunteerProfilePage() {
         setVolunteer({ ...volunteer, available: newStatus });
         showToast(
           newStatus
-            ? 'Duty status updated: Available for emergency dispatch missions'
+            ? 'You are marked available'
             : 'Duty status updated: Off-duty / Standby mode',
           'info'
         );
@@ -233,9 +241,6 @@ export default function VolunteerProfilePage() {
                       <span>Awaiting Verification</span>
                     </span>
                   )}
-                  <span className="font-mono text-xs bg-white text-carbon px-2.5 py-1 rounded-lg border border-line font-bold">
-                    {selectedVolunteerId}
-                  </span>
                 </div>
                 <p className="text-sm font-medium text-muted">
                   {volunteer?.role_title || 'Volunteer'}
@@ -281,9 +286,6 @@ export default function VolunteerProfilePage() {
                 <Users className="w-5 h-5 text-teal-700" />
                 <span>Your details</span>
               </h2>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded bg-white text-muted border border-line">
-                Volunteer record
-              </span>
             </div>
             <div className="p-5 space-y-4 bg-white">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -354,8 +356,8 @@ export default function VolunteerProfilePage() {
                 </div>
                 <div className="p-3.5 rounded-xl bg-paper border border-line">
                   <span className="text-xs font-medium text-muted block">NGO Affiliation</span>
-                  <strong className="text-sm font-bold text-carbon mt-0.5 block font-mono break-all">
-                    {volunteer?.ngo_id || 'Independent'}
+                  <strong className="text-sm font-bold text-carbon mt-0.5 block break-words">
+                    {volunteer?.ngo_id ? ngoNames[volunteer.ngo_id] || volunteer.ngo_id : 'Independent'}
                   </strong>
                 </div>
               </div>
@@ -392,7 +394,7 @@ export default function VolunteerProfilePage() {
                 <span>Skills &amp; Disaster Response Capabilities</span>
               </h2>
               <p className="text-sm text-muted mt-0.5">
-                Capabilities matched by the SETU dispatch engine.
+                Used to match you with tasks.
               </p>
             </div>
             <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white text-carbon border border-line">
@@ -460,7 +462,7 @@ export default function VolunteerProfilePage() {
                 <span>Assignment &amp; Activity History</span>
               </h2>
               <p className="text-sm text-muted mt-0.5">
-                Emergency relief dispatches routed to this responder.
+                Tasks you have been given.
               </p>
             </div>
             <Link
@@ -479,7 +481,7 @@ export default function VolunteerProfilePage() {
                 <span className="text-xs text-blue-800 mt-0.5 block">Assigned missions</span>
               </div>
               <div className="p-4 rounded-xl bg-[#EAF8F0] border border-[#A7DFC2] text-center">
-                <span className="text-xs font-bold text-emerald-900 block uppercase tracking-wider">Fulfilled</span>
+                <span className="text-xs font-bold text-emerald-900 block uppercase tracking-wider">Done</span>
                 <strong className="text-3xl font-extrabold text-[#07805A] mt-1 block">{completedTasks.length}</strong>
                 <span className="text-xs text-emerald-800 mt-0.5 block">Resolved deliveries</span>
               </div>
@@ -498,9 +500,6 @@ export default function VolunteerProfilePage() {
                     <div key={assignment.assignment_id || assignment.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono text-xs font-bold bg-carbon text-white px-2 py-0.5 rounded">
-                            {assignment.assignment_id || assignment.id}
-                          </span>
                           <span className="text-xs font-semibold text-carbon">
                             {assignment.supplies || assignment.summary_en || assignment.description || assignment.need?.item || 'Emergency assignment'}
                           </span>
@@ -514,7 +513,7 @@ export default function VolunteerProfilePage() {
                         {isDelivered ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>Fulfilled</span>
+                            <span>Done</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200">

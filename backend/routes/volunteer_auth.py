@@ -1,12 +1,12 @@
 from fastapi import APIRouter, HTTPException, Request
 from backend.models import VolunteerRegisterInput, VolunteerLoginInput, SendOTPInput, VerifyOTPInput
-from database.volunteers_db import register_volunteer_auth, login_volunteer
+from database.volunteers_db import register_volunteer_auth, login_volunteer, verify_password
 from backend.auth import generate_token, is_admin_email
 import secrets
 from backend.email_utils import send_otp_email
 from database.otp_db import issue_otp, check_otp, allow_resend
 from backend.shared import limiter
-from database.ngos_db import get_ngo, get_ngo_by_email
+from database.ngos_db import get_ngo, get_ngo_by_email, get_ngo_login
 from database.postgres_client import get_db_cursor
 
 router = APIRouter()
@@ -16,6 +16,13 @@ router = APIRouter()
 def register_volunteer(data: VolunteerRegisterInput):
     """Register a new volunteer with email and password"""
     try:
+        if len(data.password) < 6 or len(data.password.encode()) > 72:
+            raise HTTPException(status_code=400, detail="Choose a password of 6 to 72 characters.")
+        # An admin or NGO address would sign in as that account with an email code
+        email = data.email.strip().lower()
+        if is_admin_email(email) or get_ngo_by_email(email):
+            raise HTTPException(status_code=400, detail="Email already registered")
+
         ngo_id = (data.ngo_id or "").strip() or None
         if ngo_id and not get_ngo(ngo_id):
             raise HTTPException(status_code=400, detail="We don't know that NGO code. Check it or leave it empty.")
@@ -43,29 +50,40 @@ def register_volunteer(data: VolunteerRegisterInput):
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        print("REGISTER ERROR:", type(e).__name__)
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 @router.post("/login")
-def login_volunteer_endpoint(data: VolunteerLoginInput):
-    """Login volunteer with email and password"""
+@limiter.limit("10/minute")
+def login_endpoint(request: Request, data: VolunteerLoginInput):
+    """Sign in a volunteer or NGO with email and password. Admins use an email code."""
+    email = data.email.strip().lower()
     try:
-        result = login_volunteer(data.email, data.password)
-        
-        if "error" in result:
-            raise HTTPException(status_code=401, detail=result["error"])
-        
-        jwt_token = generate_token(result["volunteer_id"], "volunteer", data.email.strip().lower())
-        return {
-            "message": "Login successful",
-            "volunteer_id": result["volunteer_id"],
-            "name": result["name"],
-            "email": result["email"],
-            "token": jwt_token
-        }
-    except HTTPException:
-        raise
+        result = login_volunteer(email, data.password)
+        if "error" not in result:
+            return {
+                "token": generate_token(result["volunteer_id"], "volunteer", email),
+                "role": "volunteer",
+                "id": result["volunteer_id"],
+                "volunteer_id": result["volunteer_id"],
+                "name": result["name"],
+                "email": email,
+            }
+
+        ngo = get_ngo_login(email)
+        if ngo and verify_password(data.password, ngo.get("password_hash") or ""):
+            return {
+                "token": generate_token(ngo["id"], "ngo", email),
+                "role": "ngo",
+                "id": ngo["id"],
+                "ngo_name": ngo.get("ngo_name") or "Unnamed NGO",
+                "email": email,
+            }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        print("LOGIN ERROR:", type(e).__name__)
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+    raise HTTPException(status_code=401, detail="Wrong email or password.")
 
 @router.post("/send-otp")
 @limiter.limit("5/minute")

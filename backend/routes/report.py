@@ -11,6 +11,7 @@ from backend.models import NeedInput
 from backend.routes.need import process_and_save_need
 from backend.shared import limiter, manager
 from database.geocoding import get_coordinates, get_place_name
+from database.needs_db import get_need_by_id
 
 router = APIRouter()
 
@@ -65,6 +66,20 @@ def place_name(request: Request, lat: float = Query(ge=-90, le=90),
     if not name:
         raise HTTPException(status_code=404, detail="No place name found")
     return {"name": name[:300]}
+
+
+# Anything else, including a rejected report, reads as under review
+_PROGRESS = {"open": "received", "assigned": "volunteer_sent", "resolved": "done"}
+
+
+@router.get("/report/{reference}/status")
+@limiter.limit("20/minute")
+def report_status(request: Request, reference: str):
+    """How far a report has got. Nothing about the reporter or the volunteer."""
+    need = get_need_by_id(reference.strip().lower())
+    if not need:
+        raise HTTPException(status_code=404, detail="We couldn't find that reference.")
+    return {"status": _PROGRESS.get(need.get("status"), "under_review")}
 
 
 # A plain `def`, so FastAPI runs the slow AI and database calls in a thread

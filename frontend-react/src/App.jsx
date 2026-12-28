@@ -4,6 +4,7 @@ import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import PrivacyPage from './pages/PrivacyPage';
 import SignupPage from './pages/SignupPage';
+import StatusPage from './pages/StatusPage';
 import DemoBanner from './components/DemoBanner';
 import ApiService from './services/api';
 const DashboardPage = React.lazy(() => import('./pages/DashboardPage'));
@@ -38,6 +39,9 @@ export default function App() {
 
           {/* Public Reports Map */}
           <Route path="/map" element={<MapPage />} />
+
+          {/* Progress of one report, by its reference */}
+          <Route path="/status" element={<StatusPage />} />
 
           {/* Privacy Policy */}
           <Route path="/privacy" element={<PrivacyPage />} />

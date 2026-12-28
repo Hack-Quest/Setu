@@ -83,8 +83,8 @@ export default function SetuNavbar() {
               {title}
             </Link>
           ))}
-          <Link to="/#participate" className="compact-link" onClick={() => setOpen(false)}>
-            Get involved
+          <Link to="/status" className="compact-link" onClick={() => setOpen(false)}>
+            Check a report
           </Link>
           {!session && (
             <Link to="/signup" className="compact-link">

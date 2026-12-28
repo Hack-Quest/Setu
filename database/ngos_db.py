@@ -27,7 +27,7 @@ def save_ngo(data: dict) -> str:
     columns = (
         "ngo_name", "reg_number", "legal_structure", "email", "phone", "focus_areas",
         "operation_level", "volunteer_count", "location", "lat", "lng", "verified",
-        "verified_at", "registered_at",
+        "verified_at", "registered_at", "password_hash",
     )
     values = [data.get(c) for c in columns]
     values[columns.index("focus_areas")] = data.get("focus_areas") or []
@@ -35,7 +35,11 @@ def save_ngo(data: dict) -> str:
     with get_db_cursor(commit=True) as cur:
         cur.execute("SELECT 1 FROM ngos WHERE id = %s", (doc_id,))
         if cur.fetchone():
-            sets = ", ".join(f"{c} = %s" for c in columns)
+            # Don't wipe the password when a record is saved again without it
+            sets = ", ".join(
+                f"{c} = COALESCE(%s, {c})" if c == "password_hash" else f"{c} = %s"
+                for c in columns
+            )
             cur.execute(f"UPDATE ngos SET {sets} WHERE id = %s", (*values, doc_id))
         else:
             cur.execute(
@@ -55,6 +59,7 @@ def get_ngo(ngo_id: str) -> dict | None:
         row = cur.fetchone()
         
     if row:
+        row.pop("password_hash", None)
         if row.get("registered_at"):
             row["registered_at"] = row["registered_at"].isoformat()
         if row.get("verified_at"):
@@ -111,9 +116,45 @@ def get_ngo_by_email(email: str) -> dict | None:
             row["registered_at"] = row["registered_at"].isoformat()
         if row.get("verified_at"):
             row["verified_at"] = row["verified_at"].isoformat()
+        row.pop('password_hash', None)
         return row
     return None
 
+
+def get_ngo_login(email: str) -> dict | None:
+    """The NGO and its password hash, only for checking a password."""
+    with get_db_cursor(commit=False) as cur:
+        cur.execute("SELECT * FROM ngos WHERE LOWER(email) = %s", (email.strip().lower(),))
+        return cur.fetchone()
+
+
+def get_supplies(ngo_id: str = None) -> list:
+    """One NGO's supplies, or every NGO's when no id is given."""
+    with get_db_cursor(commit=False) as cur:
+        if ngo_id:
+            cur.execute("SELECT id, ngo_id, item, quantity FROM ngo_supplies "
+                        "WHERE ngo_id = %s ORDER BY LOWER(item)", (ngo_id,))
+        else:
+            cur.execute("SELECT id, ngo_id, item, quantity FROM ngo_supplies ORDER BY LOWER(item)")
+        return [dict(row) for row in cur.fetchall()]
+
+
+def save_supply(ngo_id: str, item: str, quantity: int) -> None:
+    """Add an item, or set the quantity of one already listed."""
+    with get_db_cursor(commit=True) as cur:
+        cur.execute(
+            "INSERT INTO ngo_supplies (id, ngo_id, item, quantity) VALUES (%s, %s, %s, %s) "
+            "ON CONFLICT (ngo_id, LOWER(item)) DO UPDATE SET "
+            "item = EXCLUDED.item, quantity = EXCLUDED.quantity, updated_at = NOW()",
+            (uuid.uuid4().hex, ngo_id, item, quantity),
+        )
+
+
+def delete_supply(ngo_id: str, supply_id: str) -> bool:
+    with get_db_cursor(commit=True) as cur:
+        cur.execute("DELETE FROM ngo_supplies WHERE id = %s AND ngo_id = %s RETURNING id",
+                    (supply_id, ngo_id))
+        return bool(cur.fetchone())
 
 def get_all_ngos() -> list:
     """Retrieve all registered NGOs"""
@@ -121,6 +162,7 @@ def get_all_ngos() -> list:
         cur.execute("SELECT * FROM ngos")
         rows = cur.fetchall()
         for row in rows:
+            row.pop("password_hash", None)
             if row.get("registered_at"):
                 row["registered_at"] = row["registered_at"].isoformat()
             if row.get("verified_at"):
