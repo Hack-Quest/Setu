@@ -228,7 +228,7 @@ export default function VolunteerDashboardPage() {
   const completedCount = tasks.filter((t) => t.status === 'resolved').length;
 
   return (
-    <div className="min-h-screen bg-[#F7F9FC] text-[#17324F] font-sans selection:bg-teal-100 selection:text-teal-900 flex flex-col">
+    <div className="inner volunteerdashboard min-h-screen bg-paper text-carbon font-sans selection:bg-teal-100 selection:text-teal-900 flex flex-col">
       {/* Toast Feedback Notification */}
       {toast && (
         <div
@@ -261,17 +261,17 @@ export default function VolunteerDashboardPage() {
       {/* ==================================================================== */}
       {/* 3. VOLUNTEER IDENTITY & AVAILABILITY STATUS BAR                      */}
       {/* ==================================================================== */}
-      <section className="bg-white border-b border-[#D5E0EB] py-4 sm:py-5">
+      <section className="bg-white border-b border-line py-4 sm:py-5">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             {/* Profile Info */}
             <div className="space-y-1">
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="text-xl sm:text-2xl font-extrabold text-[#17324F] tracking-tight break-words">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-carbon tracking-tight break-words">
                   {volunteer?.name || 'Volunteer'}
                 </h1>
                 {(volunteer?.verified || volunteer?.ngo_verified) ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-[#16877F] border border-teal-200">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-cobalt border border-teal-200">
                     <ShieldCheck className="w-3.5 h-3.5" />
                     <span>Verified</span>
                   </span>
@@ -292,7 +292,7 @@ export default function VolunteerDashboardPage() {
                   <span>My Profile</span>
                 </Link>
               </div>
-              <p className="text-xs sm:text-sm text-[#526277] font-medium break-words">
+              <p className="text-sm text-muted font-medium break-words">
                 {volunteer?.role_title || 'Volunteer'} • Skills: {volunteer?.skills?.length ? volunteer.skills.map((s) => String(s).replace(/_/g, ' ')).join(', ') : 'None listed'}
               </p>
             </div>
@@ -304,7 +304,7 @@ export default function VolunteerDashboardPage() {
                   type="button"
                   disabled={isConnectingTelegram}
                   onClick={handleConnectTelegram}
-                  className="min-h-[44px] px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#17324F] hover:bg-[#0E2338] disabled:opacity-60 text-white transition"
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl font-bold text-sm bg-carbon hover:bg-carbon disabled:opacity-60 text-white transition"
                 >
                   {isConnectingTelegram ? 'Connecting...' : 'Connect Telegram'}
                 </button>
@@ -313,7 +313,7 @@ export default function VolunteerDashboardPage() {
                 <button
                   type="button"
                   onClick={handleToggleAvailability}
-                  className={`min-h-[44px] px-4 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2.5 border transition shadow-xs ${
+                  className={`min-h-[44px] px-4 py-2 rounded-xl font-bold text-sm flex items-center gap-2.5 border transition shadow-xs ${
                     volunteer?.available
                       ? 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100'
                       : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200'
@@ -339,7 +339,7 @@ export default function VolunteerDashboardPage() {
                 title="Refresh tasks"
                 aria-label="Refresh tasks"
               >
-                <RefreshCw className={`w-4 h-4 text-[#16877F] ${isLoading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-4 h-4 text-cobalt ${isLoading ? 'animate-spin' : ''}`} />
               </button>
             </div>
           </div>
@@ -348,7 +348,7 @@ export default function VolunteerDashboardPage() {
           {((volunteer && !volunteer.verified && !volunteer.ngo_verified) || (justRegistered && !volunteer?.verified && !volunteer?.ngo_verified)) && (
             <div
               role="status"
-              className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs sm:text-sm flex items-start gap-2.5"
+              className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-sm flex items-start gap-2.5"
             >
               <Clock className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
               <div className="space-y-0.5 min-w-0">
@@ -368,19 +368,19 @@ export default function VolunteerDashboardPage() {
                 href={telegramLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-lg bg-[#16877F] hover:bg-teal-800 text-white font-bold inline-flex items-center gap-1"
+                className="px-3 py-1.5 rounded-lg bg-cobalt hover:bg-teal-800 text-white font-bold inline-flex items-center gap-1"
               >
                 <span>Open Telegram</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
-            <div className="bg-[#F7F9FC] p-2.5 rounded-xl text-center border border-slate-200/70">
+          <div className="task-counts grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+            <div className="bg-paper p-2.5 rounded-xl text-center border border-slate-200/70">
               <span className="text-xs text-slate-500 block font-semibold">In Progress</span>
               <strong className="text-lg font-black text-blue-600">{activeCount}</strong>
             </div>
-            <div className="bg-[#F7F9FC] p-2.5 rounded-xl text-center border border-slate-200/70">
+            <div className="bg-paper p-2.5 rounded-xl text-center border border-slate-200/70">
               <span className="text-xs text-slate-500 block font-semibold">Completed</span>
               <strong className="text-lg font-black text-emerald-600">{completedCount}</strong>
             </div>
@@ -393,20 +393,20 @@ export default function VolunteerDashboardPage() {
       {/* ==================================================================== */}
       <main className="flex-1 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 w-full min-w-0 space-y-5">
         {/* Status Filter Tabs (Large Touch Friendly for Mobile) */}
-        <div className="flex flex-wrap items-center gap-2 pb-1">
+        <div className="task-tabs flex flex-wrap items-center gap-2 pb-1">
           <button
             onClick={() => setStatusFilter('ALL')}
-            className={`min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition border ${
+            className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition border ${
               statusFilter === 'ALL'
-                ? 'bg-[#17324F] text-white border-[#17324F]'
-                : 'bg-white text-[#526277] border-slate-200 hover:border-slate-300'
+                ? 'bg-carbon text-white border-carbon'
+                : 'bg-white text-muted border-slate-200 hover:border-slate-300'
             }`}
           >
             All Tasks ({tasks.length})
           </button>
           <button
             onClick={() => setStatusFilter('IN_PROGRESS')}
-            className={`min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition border flex items-center gap-1.5 ${
+            className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition border flex items-center gap-1.5 ${
               statusFilter === 'IN_PROGRESS'
                 ? 'bg-blue-600 text-white border-blue-600'
                 : 'bg-white text-blue-800 border-blue-200 hover:bg-blue-50'
@@ -419,7 +419,7 @@ export default function VolunteerDashboardPage() {
           </button>
           <button
             onClick={() => setStatusFilter('COMPLETED')}
-            className={`min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition border flex items-center gap-1.5 ${
+            className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition border flex items-center gap-1.5 ${
               statusFilter === 'COMPLETED'
                 ? 'bg-emerald-700 text-white border-emerald-700'
                 : 'bg-white text-emerald-800 border-emerald-200 hover:bg-emerald-50'
@@ -434,10 +434,10 @@ export default function VolunteerDashboardPage() {
 
         {/* Task Cards Feed */}
         {filteredTasks.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-[#E1E8F0] p-10 text-center space-y-3">
+          <div className="bg-white rounded-2xl border border-line p-10 text-center space-y-3">
             <CheckCircle2 className="w-12 h-12 text-teal-600 mx-auto" />
-            <h3 className="text-lg font-bold text-[#17324F]">No Active Tasks in this Category</h3>
-            <p className="text-xs sm:text-sm text-slate-500 max-w-sm mx-auto">
+            <h3 className="text-lg font-bold text-carbon">No Active Tasks in this Category</h3>
+            <p className="text-sm text-slate-500 max-w-sm mx-auto">
               You are all caught up! When the SETU dispatch engine assigns a verified mission in your area, it will appear here.
             </p>
           </div>
@@ -467,7 +467,7 @@ export default function VolunteerDashboardPage() {
                       ? 'border-blue-300 ring-1 ring-blue-100'
                       : isResolved
                       ? 'border-slate-200 opacity-90'
-                      : 'border-[#E1E8F0]'
+                      : 'border-line'
                   }`}
                 >
                   {/* Task Card Header Banner */}
@@ -490,25 +490,25 @@ export default function VolunteerDashboardPage() {
 
                     <div>
                       {isAssigned && (
-                        <span className="inline-flex items-center gap-1 text-amber-800 uppercase tracking-wider text-[11px]">
+                        <span className="inline-flex items-center gap-1 text-amber-800 uppercase tracking-wider text-xs">
                           <Clock className="w-3.5 h-3.5" />
                           <span>Assigned</span>
                         </span>
                       )}
                       {isAccepted && (
-                        <span className="inline-flex items-center gap-1 text-teal-800 uppercase tracking-wider text-[11px]">
+                        <span className="inline-flex items-center gap-1 text-teal-800 uppercase tracking-wider text-xs">
                           <Check className="w-3.5 h-3.5" />
                           <span>Assigned — Ready to Roll</span>
                         </span>
                       )}
                       {isInProgress && (
-                        <span className="inline-flex items-center gap-1 text-blue-800 uppercase tracking-wider text-[11px]">
+                        <span className="inline-flex items-center gap-1 text-blue-800 uppercase tracking-wider text-xs">
                           <Navigation className="w-3.5 h-3.5 animate-pulse" />
                           <span>En Route / Delivering</span>
                         </span>
                       )}
                       {isResolved && (
-                        <span className="inline-flex items-center gap-1 text-emerald-800 uppercase tracking-wider text-[11px]">
+                        <span className="inline-flex items-center gap-1 text-emerald-800 uppercase tracking-wider text-xs">
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>Delivered &amp; Verified</span>
                         </span>
@@ -523,19 +523,19 @@ export default function VolunteerDashboardPage() {
                       <div className="text-xs uppercase tracking-wider font-bold text-slate-500">
                         Task
                       </div>
-                      <h2 className="text-lg sm:text-xl font-black text-[#17324F] leading-snug">
+                      <h2 className="text-lg sm:text-xl font-black text-carbon leading-snug">
                         {task.supplies || task.summary_en || task.description || (task.quantity != null ? `${task.quantity} ${task.unit || 'units'} of emergency relief` : 'Emergency assignment')}
                       </h2>
                     </div>
 
                     {/* Destination & Map Navigation CTA */}
-                    <div className="bg-[#F7F9FC] rounded-xl p-4 border border-slate-200/80 space-y-3">
+                    <div className="bg-paper rounded-xl p-4 border border-slate-200/80 space-y-3">
                       <div className="flex items-start justify-between gap-3 flex-wrap">
                         <div className="space-y-1">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                             Where
                           </span>
-                          <div className="flex items-center gap-2 text-sm font-bold text-[#17324F]">
+                          <div className="flex items-center gap-2 text-sm font-bold text-carbon">
                             <MapPin className="w-4 h-4 text-red-600 shrink-0" />
                             <span>{task.destination || task.location_text || task.need?.location_text || 'Relief Location'}</span>
                           </div>
@@ -547,9 +547,9 @@ export default function VolunteerDashboardPage() {
                             href={mapsUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="min-h-[40px] px-3.5 py-2 bg-white hover:bg-slate-50 text-[#17324F] font-bold text-xs rounded-xl border border-slate-300 shadow-xs flex items-center gap-2 transition"
+                            className="min-h-[40px] px-3.5 py-2 bg-white hover:bg-slate-50 text-carbon font-bold text-xs rounded-xl border border-slate-300 shadow-xs flex items-center gap-2 transition"
                           >
-                            <Navigation className="w-3.5 h-3.5 text-[#16877F]" />
+                            <Navigation className="w-3.5 h-3.5 text-cobalt" />
                             <span>Open Google Maps</span>
                             <ExternalLink className="w-3 h-3 text-slate-400" />
                           </a>
@@ -566,7 +566,7 @@ export default function VolunteerDashboardPage() {
                           {task.ngo.phone && (
                             <a
                               href={`tel:${task.ngo.phone}`}
-                              className="font-bold text-[#16877F] hover:underline flex items-center gap-1"
+                              className="font-bold text-cobalt hover:underline flex items-center gap-1"
                             >
                               <Phone className="w-3 h-3" />
                               <span>{task.ngo.phone}</span>
@@ -656,7 +656,7 @@ export default function VolunteerDashboardPage() {
           aria-labelledby="resolve-modal-title"
           className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4"
         >
-          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-[#E1E8F0] overflow-hidden animate-scale-up my-auto max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-line overflow-hidden animate-scale-up my-auto max-h-[90vh] overflow-y-auto">
             <div className="p-5 bg-emerald-800 text-white flex items-center justify-between">
               <div>
                 <h3 id="resolve-modal-title" className="text-lg font-bold">
@@ -690,7 +690,7 @@ export default function VolunteerDashboardPage() {
                   value={resolutionNotes}
                   onChange={(e) => setResolutionNotes(e.target.value)}
                   placeholder="e.g. Handed over to camp warden Sreedharan; verified recipient manifest."
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-700 text-sm text-[#17324F]"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-700 text-sm text-carbon"
                 />
               </div>
 
@@ -732,13 +732,13 @@ export default function VolunteerDashboardPage() {
       {/* ==================================================================== */}
       {/* 6. MOBILE-OPTIMIZED FOOTER                                           */}
       {/* ==================================================================== */}
-      <footer className="bg-white border-t border-[#E1E8F0] py-5 text-xs text-slate-500 mt-auto">
+      <footer className="bg-white border-t border-line py-5 text-xs text-slate-500 mt-auto">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <SetuLogo variant="light" iconSize={24} showTagline={false} />
             <span>SETU</span>
           </div>
-          <div className="flex items-center gap-4 font-semibold text-[#16877F]">
+          <div className="flex items-center gap-4 font-semibold text-cobalt">
             <Link to="/" className="hover:underline">Home</Link>
           </div>
         </div>

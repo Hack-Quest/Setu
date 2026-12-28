@@ -136,19 +136,19 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F7FB] text-[#17324F] flex flex-col">
+    <div className="inner login min-h-screen bg-paper text-carbon flex flex-col">
       <SetuNavbar activePage="login" />
 
-      <main className="flex-1 flex items-center justify-center px-4 py-8 sm:py-12">
-        <div className="w-full max-w-md bg-white rounded-2xl border border-[#E1E8F0] shadow-sm p-5 sm:p-7 space-y-6">
+      <main className="access frame"><aside><p className="caption">SETU / Sign in</p><h2>Welcome back.</h2><img src="/images/field.webp" alt=""/></aside>
+        <div className="w-full max-w-md bg-white rounded-2xl border border-line shadow-sm p-5 sm:p-7 space-y-6">
           <div className="space-y-1.5 text-center">
-            <div className="w-12 h-12 rounded-xl bg-teal-50 text-[#16877F] border border-teal-200 flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-xl bg-teal-50 text-cobalt border border-teal-200 flex items-center justify-center mx-auto">
               {step === 'email' ? <Mail className="w-6 h-6" /> : <KeyRound className="w-6 h-6" />}
             </div>
-            <h1 className="text-2xl font-extrabold text-[#17324F] tracking-tight">
-              Email Code Sign In
+            <h1 className="text-2xl font-extrabold text-carbon tracking-tight">
+              {step==='email'?'Sign in':'Check your email'}
             </h1>
-            <p className="text-sm text-[#526277]">
+            <p className="text-sm text-muted">
               {session?.token
                 ? 'You are currently signed in to SETU.'
                 : step === 'email'
@@ -173,16 +173,16 @@ export default function LoginPage() {
 
           {session?.token ? (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-[#F7F9FC] border border-[#E1E8F0] text-sm space-y-1">
-                <div className="font-bold text-[#17324F]">{session.email || session.id}</div>
-                <div className="text-xs uppercase font-bold tracking-wider text-[#16877F]">
+              <div className="p-4 rounded-xl bg-paper border border-line text-sm space-y-1">
+                <div className="font-bold text-carbon">{session.email || session.id}</div>
+                <div className="text-xs uppercase font-bold tracking-wider text-cobalt">
                   Role: {session.role || 'authenticated'}
                 </div>
               </div>
               <div className="flex flex-col gap-2.5">
                 <Link
                   to={session.role === 'ngo' ? '/ngo-dashboard' : session.role === 'volunteer' ? '/volunteer-dashboard' : '/dashboard'}
-                  className="w-full min-h-[46px] px-4 py-2.5 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition"
+                  className="w-full min-h-[46px] px-4 py-2.5 bg-cobalt hover:bg-teal-800 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition"
                 >
                   <span>Go to Workspace</span>
                   <ArrowRight className="w-4 h-4" />
@@ -190,7 +190,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="w-full min-h-[46px] px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-[#17324F] font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition"
+                  className="w-full min-h-[46px] px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-carbon font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition"
                 >
                   <LogOut className="w-4 h-4" />
                   <span>Sign Out</span>
@@ -211,13 +211,13 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.org"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-[#17324F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#16877F]"
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-carbon focus:bg-white focus:outline-none focus:ring-2 focus:ring-cobalt"
                 />
               </div>
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full min-h-[46px] px-5 py-2.5 bg-[#16877F] hover:bg-teal-800 disabled:opacity-60 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition"
+                className="w-full min-h-[46px] px-5 py-2.5 bg-cobalt hover:bg-teal-800 disabled:opacity-60 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition"
               >
                 {isLoading ? (
                   <>
@@ -248,13 +248,13 @@ export default function LoginPage() {
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
                   placeholder="6-digit code"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base font-mono tracking-widest text-center text-[#17324F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#16877F]"
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base font-mono tracking-widest text-center text-carbon focus:bg-white focus:outline-none focus:ring-2 focus:ring-cobalt"
                 />
               </div>
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full min-h-[46px] px-5 py-2.5 bg-[#17324F] hover:bg-[#0E2338] disabled:opacity-60 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition"
+                className="w-full min-h-[46px] px-5 py-2.5 bg-carbon hover:bg-carbon disabled:opacity-60 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition"
               >
                 {isLoading ? (
                   <>
@@ -273,7 +273,7 @@ export default function LoginPage() {
                   type="button"
                   disabled={isLoading}
                   onClick={() => { setStep('email'); setError(null); setNotice(null); }}
-                  className="text-[#526277] hover:text-[#17324F]"
+                  className="text-muted hover:text-carbon"
                 >
                   Change email
                 </button>
@@ -281,7 +281,7 @@ export default function LoginPage() {
                   type="button"
                   disabled={isLoading}
                   onClick={handleResend}
-                  className="text-[#16877F] hover:underline"
+                  className="text-cobalt hover:underline"
                 >
                   Resend code
                 </button>
@@ -304,7 +304,7 @@ export default function LoginPage() {
                     const list = nextRole === 'ngo' ? devIdentities.ngos : devIdentities.volunteers;
                     setDevId(list[0]?.id || '');
                   }}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm text-[#17324F]"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm text-carbon"
                 >
                   <option value="volunteer">Volunteer</option>
                   <option value="ngo">NGO</option>
@@ -313,7 +313,7 @@ export default function LoginPage() {
                   aria-label="Developer account"
                   value={devId}
                   onChange={(e) => setDevId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm text-[#17324F]"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm text-carbon"
                 >
                   {(devRole === 'ngo' ? devIdentities.ngos : devIdentities.volunteers).map((item) => (
                     <option key={item.id} value={item.id}>
@@ -333,9 +333,9 @@ export default function LoginPage() {
             </div>
           )}
           {!session?.token && (
-            <p className="text-center text-xs text-[#526277]">
+            <p className="text-center text-xs text-muted">
               New to SETU?{' '}
-              <Link to="/signup" className="font-bold text-[#16877F] hover:underline">
+              <Link to="/signup" className="font-bold text-cobalt hover:underline">
                 Create an account
               </Link>
             </p>
@@ -343,7 +343,7 @@ export default function LoginPage() {
         </div>
       </main>
 
-      <footer className="bg-[#17324F] border-t border-slate-800 py-6 text-xs text-slate-300 mt-auto">
+      <footer className="bg-carbon border-t border-slate-800 py-6 text-xs text-slate-300 mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <SetuLogo variant="dark" iconSize={24} showTagline={false} />

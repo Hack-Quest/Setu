@@ -1,0 +1,540 @@
+.inner {
+  min-height: calc(100dvh - 36px);
+}
+.inner > main:not(.map main),
+.inner > section {
+  animation: rise 0.28s ease-out;
+}
+.inner h1 {
+  font-size: clamp(30px, 3.3vw, 46px);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  overflow-wrap: anywhere;
+}
+.inner h2 {
+  letter-spacing: -0.035em;
+  line-height: 1.25;
+}
+.inner h1 + p {
+  margin-top: 8px;
+}
+.inner footer {
+  font-size: 14px;
+}
+.inner footer .wordmark {
+  flex: none;
+}
+.inner :is(main, section, .map-tools) button,
+.paper-dialog button,
+.inner main a[class*='rounded'] {
+  min-height: 44px;
+}
+.inner :is(main, section) button:enabled:hover,
+.paper-dialog button:enabled:hover {
+  transform: translateY(-1px);
+}
+.inner main,
+.inner section,
+.inner form,
+.paper-dialog form {
+  overflow-wrap: anywhere;
+}
+.inner .shadow-sm {
+  box-shadow: 0 3px 0 #1b1c1810;
+}
+.inner table {
+  font-variant-numeric: tabular-nums;
+}
+.inner thead {
+  background: #f3f1e9;
+}
+.inner th {
+  font-family: var(--mono);
+  font-weight: 500;
+}
+.inner tr:hover td,
+.admin li:hover {
+  background: #f7f8ff;
+}
+.inner input[type='search'],
+form :is(input:not([type='radio'], [type='checkbox']), textarea, select) {
+  background: white;
+  border: 1px solid #c8c8bf;
+  border-radius: 6px;
+  font-size: 16px;
+  min-height: 48px;
+}
+.inner input[type='search']:focus,
+form :is(input, textarea, select):focus {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+form :is(input[type='radio'], input[type='checkbox']) {
+  accent-color: var(--blue);
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+form label:has(input:checked) {
+  border-color: var(--blue);
+  background: #f1f4ff;
+}
+form label,
+.inner form label.uppercase {
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+form label:has(input) {
+  min-height: 48px;
+}
+form button[type='submit'] {
+  min-height: 52px;
+}
+.access {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  max-width: 1080px;
+  gap: 8%;
+  padding-block: 56px;
+  align-items: center;
+  flex: 1;
+}
+.access > aside {
+  align-self: start;
+  position: sticky;
+  top: 128px;
+}
+.access h2 {
+  font-size: clamp(40px, 4.4vw, 68px);
+  margin: 12px 0 24px;
+  letter-spacing: -0.07em;
+  font-weight: 850;
+}
+.access img {
+  mix-blend-mode: multiply;
+  width: min(100%, 46vh);
+}
+.access > div,
+.privacy main > div:first-child {
+  margin-inline: auto;
+  border: var(--rule);
+  border-top: 5px solid var(--blue);
+  padding: clamp(20px, 3vw, 40px);
+  box-shadow: 0 6px 0 #1b1c1812;
+}
+.access h1 {
+  font-size: 34px;
+}
+.access > div > div:first-child {
+  text-align: left;
+}
+.login .access > div > div:first-child > div:first-child {
+  display: none;
+}
+.privacy main {
+  max-width: 840px;
+}
+.privacy section p,
+.privacy section li {
+  font-size: 16px;
+  line-height: 1.7;
+}
+.privacy section h2 {
+  font-size: 20px;
+}
+.map-tools,
+.map-filters,
+.map-filters button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.map-tools {
+  justify-content: space-between;
+  padding-block: 24px;
+}
+.map-tools h1 {
+  font-size: 32px;
+}
+.map-tools p {
+  font-size: 14px;
+  color: #52534f;
+}
+.map-filters button {
+  text-transform: capitalize;
+  padding-inline: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 6px;
+}
+.map-filters button:is(:hover, [aria-pressed='true']) {
+  background: var(--ink);
+  color: white;
+}
+.map-filters i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px white;
+}
+.map main {
+  min-height: 460px;
+}
+.map .leaflet-container {
+  font-family: inherit;
+}
+.dashboard main,
+.admin main {
+  padding-block: 48px;
+}
+.dashboard main > div:first-child,
+.admin main > div:first-child {
+  margin-bottom: 32px;
+}
+.dashboard .stages {
+  gap: 0;
+  border: var(--rule);
+  border-radius: 12px;
+  overflow: hidden;
+  background: white;
+}
+.stages button {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 22px;
+  text-wrap: balance;
+}
+.stages button span:first-child {
+  font-size: 36px;
+  letter-spacing: -0.06em;
+  color: var(--ink);
+  line-height: 1;
+}
+.stages button:hover {
+  background: #f0f2fc;
+}
+.stages button[aria-pressed='true'] {
+  background: var(--blue);
+  color: white;
+}
+.stages button[aria-pressed='true'] span:first-child {
+  color: white;
+}
+.stages button:focus-visible {
+  outline-offset: -4px;
+}
+.dashboard main > input {
+  padding-inline: 16px;
+}
+.dashboard main h2 {
+  font-size: 24px;
+  margin: 32px 0 6px;
+}
+.queue li {
+  animation: rise 0.2s ease-out;
+  border-radius: 6px;
+  padding: 24px;
+}
+.queue li > p.text-base {
+  font-size: 18px;
+  line-height: 1.4;
+  max-width: 76ch;
+}
+.queue li > div:first-child {
+  font-size: 13px;
+}
+.admin main > div:has(> button[aria-pressed]) {
+  border-bottom: var(--rule);
+  gap: 16px;
+}
+.admin main button[aria-pressed] {
+  background: none;
+  color: var(--muted);
+  border: none;
+  border-radius: 0;
+  padding: 0 4px;
+}
+.admin main button[aria-pressed='true'] {
+  color: var(--blue);
+  box-shadow: inset 0 -3px var(--blue);
+}
+.admin li {
+  padding: 22px;
+}
+.admin li > div:first-child p:first-child {
+  font-size: 18px;
+}
+.inner > section {
+  background: #fffef9;
+  padding-block: 32px;
+}
+.inner > section h1 {
+  font-size: clamp(30px, 3vw, 42px);
+}
+.ngo-tabs {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.ngo-tabs button {
+  font-size: 14px;
+}
+.ngodashboard section[aria-labelledby='overview-heading'] {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.task-counts {
+  max-width: 540px;
+  border: none;
+}
+.task-counts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  background: transparent;
+  border: var(--rule);
+}
+.task-counts strong {
+  font-size: 28px;
+  line-height: 1;
+}
+.task-tabs button {
+  font-size: 14px;
+}
+.volunteerprofile .site-head + div select {
+  min-height: 44px;
+}
+.volunteerprofile main > section:first-child {
+  border-top: 5px solid var(--blue);
+}
+.volunteerprofile section h2 {
+  font-size: 20px;
+}
+@media (max-width: 850px) {
+  .access {
+    display: block;
+    max-width: 576px;
+    padding-block: 24px;
+  }
+  .access > aside {
+    display: none;
+  }
+  .map-tools > button {
+    order: 1;
+  }
+  .map-filters {
+    order: 2;
+    width: 100%;
+    gap: 2px;
+  }
+  .map-filters button {
+    padding-inline: 8px;
+  }
+  .ngo-tabs button {
+    white-space: normal;
+  }
+}
+@media (max-width: 640px) {
+  .inner > section {
+    padding-block: 20px;
+  }
+  .dashboard main,
+  .admin main {
+    padding-block: 24px;
+  }
+  .inner main > div:first-child {
+    margin-bottom: 16px;
+  }
+  .stages button,
+  .queue li,
+  .admin li {
+    padding: 16px;
+  }
+  .task-tabs button {
+    flex: 1;
+    padding-inline: 8px;
+    font-size: 13px;
+    justify-content: center;
+  }
+  .task-tabs button > span:last-child {
+    padding: 2px 4px;
+  }
+  .task-counts > div {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .inner footer > div > div {
+    flex-wrap: wrap;
+  }
+}
+
+.ngo-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+.ngo-summary button {
+  text-align: left;
+  background: white;
+  border: var(--rule);
+  border-radius: 8px;
+  padding: 20px;
+  transition: box-shadow 0.2s;
+}
+.ngo-summary button:hover {
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
+.ngo-summary svg {
+  float: right;
+  color: var(--blue);
+}
+.ngo-summary span {
+  font-weight: 600;
+}
+.ngo-summary strong {
+  display: block;
+  font-size: 36px;
+}
+.ngo-summary small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.map-layout {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  height: calc(100dvh - 216px);
+  min-height: 460px;
+  flex: auto;
+  border-top: var(--rule);
+}
+.map-canvas {
+  grid-column: 2;
+  grid-row: 1;
+  height: 100%;
+  width: 100%;
+}
+.map-layout aside {
+  grid-row: 1;
+  overflow: auto;
+  background: white;
+}
+.map-layout aside :is(button, h2),
+.map-layout aside > p {
+  width: 100%;
+  text-align: left;
+  padding: 16px 24px;
+  overflow-wrap: anywhere;
+}
+.map-layout aside h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+.map-layout aside button {
+  border-top: var(--rule);
+  transition: background 0.2s;
+}
+.map-layout aside button:hover {
+  background: #edf2ff;
+}
+.map-layout aside span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-transform: capitalize;
+  font-size: 14px;
+  color: var(--muted);
+}
+.map-layout aside i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.map-layout aside strong {
+  display: block;
+  margin: 4px 0;
+}
+.map-layout aside p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14px;
+}
+@media (max-width: 1150px) {
+  .map-filters {
+    order: 2;
+    width: 100%;
+  }
+}
+@media (max-width: 850px) {
+  .map-layout {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  .map-layout .map-canvas {
+    height: max(310px, 44dvh);
+    margin: 0 !important;
+  }
+  .map-tools {
+    padding-block: 16px;
+    position: relative;
+  }
+  .map-tools h1 {
+    font-size: 26px;
+    padding-right: 104px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  .map-tools > button {
+    position: absolute;
+    right: 0;
+    top: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .map-filters,
+  .ngo-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .ngo-tabs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .map-filters button,
+  .ngo-tabs button {
+    justify-content: center;
+    padding-inline: 4px;
+  }
+  .ngo-summary {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .ngo-summary button {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+  }
+  .ngo-summary svg {
+    display: none;
+  }
+  .ngo-summary span {
+    font-size: 14px;
+  }
+  .ngo-summary strong {
+    margin-top: auto;
+  }
+}

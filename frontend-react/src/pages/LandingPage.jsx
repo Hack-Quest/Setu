@@ -1,589 +1,236 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  HeartHandshake,
-  ShieldCheck,
+  ArrowRight,
+  ArrowUpRight,
+  ArrowDownRight,
+  Check,
+  Map,
+  Plus,
+  Siren,
   Users,
   Building2,
-  FileText,
-  ArrowRight,
-  ExternalLink,
-  CheckCircle2,
-  AlertTriangle,
-  X,
-  Info,
-  Send,
-  Award,
-  Sparkles,
   ClipboardList,
-  Route
+  X,
 } from 'lucide-react';
 import ApiService from '../services/api';
 import SetuLogo from '../components/SetuLogo';
 import SetuNavbar from '../components/SetuNavbar';
-import {
-  EmergencyReportForm,
-  VolunteerSignupForm,
-  NgoSignupForm,
-} from '../components/SetuForms';
+import { EmergencyReportForm, VolunteerSignupForm, NgoSignupForm } from '../components/SetuForms';
 import { GOOGLE_FORMS } from '../constants/formOptions';
 
-export default function LandingPage() {
+const titles = { need: 'Report a need', volunteer: 'Become a volunteer', ngo: 'Register your NGO' };
+function SignupDialog({ kind, close }) {
+  const dialog = useRef(null);
+  const [receipt, setReceipt] = useState(null);
   const navigate = useNavigate();
-  const [stats, setStats] = useState({ total_volunteers: 0, total_needs: 0, total_ngos: 0 });
-  const [statsMode, setStatsMode] = useState('loading');
-  const [heroImgError, setHeroImgError] = useState(false);
-  const [impactImgError, setImpactImgError] = useState(false);
-
-  // In-app Modal State
-  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
-  const [reportResult, setReportResult] = useState(null);
-  const [isVolunteerModalOpen, setIsVolunteerModalOpen] = useState(false);
-  const [isNgoModalOpen, setIsNgoModalOpen] = useState(false);
-
   useEffect(() => {
-    async function loadStats() {
-      try {
-        const res = await ApiService.getCommunityStats();
-        if (res.ok && res.data) {
-          setStats(res.data);
-          setStatsMode(res.mode);
-        } else {
-          setStatsMode('unavailable');
-        }
-      } catch {
-        setStatsMode('unavailable');
-      }
-    }
-    loadStats();
+    const el = dialog.current;
+    el.showModal();
+    return () => el.close();
   }, []);
-
-  const resetReportModal = () => {
-    setReportResult(null);
-  };
-
-  const resetVolunteerModal = () => {};
-  const resetNgoModal = () => {};
-
-  const handleVolunteerSuccess = (res) => {
-    if (res?.data?.token) {
-      setIsVolunteerModalOpen(false);
-      navigate('/volunteer-dashboard', { state: { justRegistered: true } });
-    }
-  };
-
+  useEffect(() => {
+    dialog.current.scrollTop = 0;
+  }, [receipt]);
   return (
-    <div className="min-h-screen bg-[#F7F9FC] text-[#17324F] font-sans selection:bg-teal-100 selection:text-teal-900 flex flex-col">
-      {/* 1. UNIFIED DARK-NAVY NAVBAR */}
-      <SetuNavbar activePage="landing" />
-
-      {/* 2. HERO SECTION */}
-      <section id="hero" className="bg-white border-b border-[#E1E8F0] relative overflow-hidden scroll-mt-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-10 xl:px-12 pt-6 sm:pt-7 pb-10 sm:pb-12 lg:pb-14">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
-            <div className="lg:col-span-7 space-y-4 sm:space-y-5">
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-[#17324F] tracking-tight leading-[1.15]">
-                When Help Is Needed, Every Connection Matters.
-              </h1>
-              <p className="text-base sm:text-xl text-[#526277] leading-relaxed max-w-2xl font-normal">
-                SETU connects people in trouble with NGOs and volunteers who can reach them.
+    <dialog className="paper-dialog" ref={dialog} aria-labelledby="dialog-title" onCancel={close}>
+      <header>
+        <h2 id="dialog-title">{titles[kind]}</h2>
+        <button onClick={close} aria-label="Close">
+          <X />
+        </button>
+      </header>
+      <div className="dialog-body">
+        {kind === 'need' &&
+          (receipt ? (
+            <div role="status" className="receipt">
+              <Check />
+              <h3>Report received</h3>
+              <p className="font-semibold text-red-800">
+                If anyone is in danger, call <a className="underline" href="tel:112">112</a> now. Do not wait for a reply.
               </p>
-
-              <div className="flex flex-col sm:flex-row flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={() => { resetReportModal(); setIsReportModalOpen(true); }}
-                  className="min-h-[48px] px-5 sm:px-6 py-3 bg-red-700 hover:bg-red-800 text-white font-bold text-sm sm:text-base rounded-xl shadow-sm hover:shadow-md transition flex items-center justify-center gap-2 focus:ring-4 focus:ring-red-200 cursor-pointer"
-                >
-                  <Send className="w-5 h-5 shrink-0" />
-                  <span>Report an Emergency</span>
-                </button>
-
-                <a
-                  href={GOOGLE_FORMS.need}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[48px] px-4 py-3 bg-red-50 hover:bg-red-100 text-red-800 font-semibold text-sm rounded-xl border border-red-200 transition flex items-center justify-center gap-2"
-                >
-                  <span>Google Form</span>
-                  <ExternalLink className="w-4 h-4 opacity-75 shrink-0" />
-                </a>
-
-                <button
-                  type="button"
-                  onClick={() => { resetVolunteerModal(); setIsVolunteerModalOpen(true); }}
-                  className="min-h-[48px] px-5 sm:px-6 py-3 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-sm sm:text-base rounded-xl shadow-sm hover:shadow-md transition flex items-center justify-center gap-2 focus:ring-4 focus:ring-teal-200 cursor-pointer"
-                >
-                  <Users className="w-5 h-5 shrink-0" />
-                  <span>Become a Volunteer</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => { resetNgoModal(); setIsNgoModalOpen(true); }}
-                  className="min-h-[48px] px-5 sm:px-6 py-3 bg-white hover:bg-slate-50 text-[#17324F] font-bold text-sm sm:text-base rounded-xl border-2 border-slate-300 hover:border-slate-400 shadow-sm transition flex items-center justify-center gap-2 focus:ring-4 focus:ring-slate-200 cursor-pointer"
-                >
-                  <Building2 className="w-5 h-5 text-slate-700 shrink-0" />
-                  <span>Register Your NGO</span>
-                </button>
-              </div>
-
-            </div>
-
-            <div className="lg:col-span-5 lg:-translate-y-4">
-              <div className="rounded-2xl overflow-hidden border border-[#E1E8F0] shadow-lg bg-slate-100 relative group">
-                {!heroImgError ? (
-                  <img
-                    src="https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?q=80&w=1200&auto=format&fit=crop"
-                    alt="Volunteers and humanitarian workers distributing food and relief supplies to local families"
-                    onError={() => setHeroImgError(true)}
-                    className="w-full h-64 sm:h-96 object-cover object-center transition duration-500"
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="h-64 sm:h-96 bg-slate-800 text-white flex flex-col items-center justify-center p-6 text-center">
-                    <HeartHandshake className="w-16 h-16 text-teal-400 mb-3" />
-                    <p className="text-lg font-bold">Community Relief in Action</p>
-                    <p className="text-sm text-slate-300 max-w-xs mt-1">
-                      Connecting on-ground volunteers with emergency needs across Bharat.
-                    </p>
-                  </div>
-                )}
-                <div className="p-3 bg-slate-900/90 text-white text-xs sm:text-sm font-medium border-t border-slate-800">
-                  <p className="leading-snug">
-                    <strong>Relief In Action:</strong> Community responders delivering essential supplies and meals during regional emergency response.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. ABOUT SETU — Edge-to-Edge Blurred Warehouse Background */}
-      <section id="about" className="relative w-full py-8 sm:py-10 border-b border-[#E1E8F0] scroll-mt-20 overflow-hidden">
-        <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none select-none z-0" aria-hidden="true">
-          <img
-            src="/images/setu-relief-warehouse.png"
-            alt=""
-            className="w-full h-full object-cover scale-[1.04] filter blur-[7px]"
-            style={{ objectPosition: 'center 0%' }}
-            loading="eager"
-          />
-          <div className="absolute inset-0 bg-white/40" />
-        </div>
-
-        <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-6 sm:mb-7 py-4 px-5 sm:px-8 rounded-2xl bg-white/80 backdrop-blur-sm shadow-sm">
-            <div className="mb-3">
-              <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#16877F] bg-white border border-teal-200/90 px-3.5 py-1 rounded-full inline-block shadow-sm">
-                Understanding the Problem
-              </span>
-            </div>
-            <h2 className="text-xl sm:text-3xl lg:text-[34px] font-extrabold text-[#17324F] tracking-tight leading-snug sm:leading-tight">
-              Why Transparent Emergency Coordination Matters
-            </h2>
-            <p className="text-sm sm:text-base text-[#526277] leading-relaxed max-w-2xl mx-auto font-medium mt-2.5">
-              During emergencies, needs, relief supplies, and willing volunteers can exist at the same time—but fragmented information makes it difficult to connect them efficiently.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-            <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E1E8F0] shadow-sm flex flex-col items-center text-center h-full">
-              <div className="w-12 h-12 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-[#16877F] mb-3 shrink-0">
-                <ClipboardList className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg sm:text-xl font-bold text-[#17324F]">Frictionless Intake</h3>
-              <p className="text-sm sm:text-[15px] text-[#526277] leading-relaxed mt-2">
-                Make emergency needs easier to report through simple, accessible channels.
+              <p>
+                Reference{' '}
+                <strong>{receipt.reference || receipt.id || receipt.need_id || 'Recorded'}</strong>
               </p>
-            </div>
-
-            <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E1E8F0] shadow-sm flex flex-col items-center text-center h-full">
-              <div className="w-12 h-12 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-[#D97706] mb-3 shrink-0">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg sm:text-xl font-bold text-[#17324F]">Transparent Verification</h3>
-              <p className="text-sm sm:text-[15px] text-[#526277] leading-relaxed mt-2">
-                Check reports for consistency and possible duplicates, with uncertain cases flagged for review.
+              <p>
+                Status{' '}
+                <strong>
+                  {String(receipt.status || receipt.dispatch_action || 'Received').replaceAll('_', ' ')}
+                </strong>
               </p>
-            </div>
-
-            <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E1E8F0] shadow-sm flex flex-col items-center text-center h-full md:col-span-2 lg:col-span-1 md:max-w-md md:mx-auto lg:max-w-none w-full">
-              <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 mb-3 shrink-0">
-                <Route className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg sm:text-xl font-bold text-[#17324F]">Coordinated Dispatch</h3>
-              <p className="text-sm sm:text-[15px] text-[#526277] leading-relaxed mt-2">
-                Connect assessed needs with available NGO resources and suitable volunteers.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. HOW SETU WORKS */}
-      <section id="how-it-works" className="py-10 sm:py-12 lg:py-14 bg-white border-b border-[#E1E8F0] scroll-mt-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-10 xl:px-12 space-y-6 sm:space-y-8">
-          <div className="text-center max-w-2xl mx-auto space-y-2">
-            <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#16877F] bg-teal-50 px-3 py-1 rounded-full border border-teal-200 inline-block">
-              Operational Workflow
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-[#17324F] tracking-tight">
-              How SETU Works
-            </h2>
-            <p className="text-base sm:text-lg text-[#526277] leading-relaxed">
-              From an incoming distress report to verified relief delivery on the ground in four clear steps.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-            {[
-              { n: '1', bg: 'bg-[#17324F]', title: 'Report an Emergency Need', desc: 'A citizen, family, or camp coordinator submits what supplies or assistance are needed via Google Forms or our web intake form.' },
-              { n: '2', bg: 'bg-[#16877F]', title: 'Assess & Verify Information', desc: 'SETU structures the report with need type, volume, and urgency. It evaluates contact validity, checks for nearby duplicates, and calculates confidence.' },
-              { n: '3', bg: 'bg-blue-700', title: 'Match Help with Suitable Capacity', desc: 'A verified volunteer nearby with the right skills is sent. An admin checks doubtful reports first.' },
-              { n: '4', bg: 'bg-[#047857]', title: 'Track Response to Resolution', desc: 'Responders receive assignments, confirm delivery on location, and mark tasks as resolved, keeping the entire team accountable.' },
-            ].map((s) => (
-              <div key={s.n} className="bg-[#F7F9FC] rounded-2xl border border-[#E1E8F0] p-5 space-y-2.5">
-                <div className={`w-10 h-10 rounded-full ${s.bg} text-white font-black text-lg flex items-center justify-center`}>{s.n}</div>
-                <h3 className="text-lg font-bold text-[#17324F]">{s.title}</h3>
-                <p className="text-sm text-[#526277] leading-relaxed">{s.desc}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="bg-slate-50 rounded-xl p-3.5 border border-[#E1E8F0] text-xs sm:text-sm text-[#526277] flex items-start gap-3">
-            <Info className="w-5 h-5 text-[#526277] shrink-0 mt-0.5" />
-            <p>
-              <strong>Important Public Service Note:</strong> AI-assisted classification organizes incoming information for human decision-makers. Emergency verification is an advisory score, and relief distribution is executed by human volunteers and registered NGOs based on available ground capacity.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. SETU IN NUMBERS — Blurred Warehouse Background */}
-      <section id="numbers" className="relative w-full py-8 sm:py-10 overflow-hidden border-b border-[#E1E8F0] scroll-mt-20">
-        <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none select-none z-0" aria-hidden="true">
-          <img
-            src="/images/setu-relief-warehouse.png"
-            alt=""
-            className="w-full h-full object-cover scale-[1.04] filter blur-[7px]"
-            style={{ objectPosition: 'center 0%' }}
-            loading="eager"
-          />
-          <div className="absolute inset-0 bg-white/40" />
-        </div>
-
-        <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-6 sm:mb-7 py-4 sm:py-5 px-5 sm:px-8 rounded-3xl bg-white/[0.84] backdrop-blur-md border border-white/60 shadow-sm">
-            <div className="mb-3">
-              <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#16877F] bg-white border border-teal-200/90 px-3.5 py-1 rounded-full inline-block shadow-sm">
-                Verified Metrics
-              </span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl lg:text-[34px] font-extrabold text-[#17324F] tracking-tight">
-              SETU in Numbers
-            </h2>
-            <p className="text-sm sm:text-base text-[#526277] leading-relaxed max-w-2xl mx-auto font-medium mt-2">
-              Key participation metrics recorded across the SETU coordination backbone.
-            </p>
-            <div className="mt-3.5 flex justify-center">
-              {statsMode === 'live' ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-sm">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Live Database Telemetry</span>
-                </span>
-              ) : statsMode === 'mock' ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white/90 text-[#526277] border border-[#E1E8F0] shadow-sm">
-                  <Info className="w-3.5 h-3.5 text-[#16877F]" />
-                  <span>Sample Demo Data (Offline Mode)</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white/90 text-[#526277] border border-[#E1E8F0]">
-                  <span>Telemetry Currently Unavailable</span>
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
-            {[
-              { value: stats.total_volunteers, icon: Users, title: 'Registered Volunteers', desc: 'Trained citizens registered to assist with food distribution, first aid, and field logistics.' },
-              { value: stats.total_needs, icon: FileText, title: 'Reported Needs', desc: 'Emergency supply and assistance requests processed through our intake and verification engine.' },
-              { value: stats.total_ngos, icon: Building2, title: 'Registered NGOs', desc: 'Partner humanitarian organizations providing relief inventories and community shelter networks.' },
-            ].map((m) => (
-              <div key={m.title} className="bg-white rounded-2xl border border-[#E1E8F0] p-5 sm:p-6 shadow-sm flex flex-col justify-between h-full space-y-3.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-4xl sm:text-5xl font-black text-[#17324F] tracking-tight">
-                    {statsMode === 'unavailable' ? '—' : m.value}
-                  </span>
-                  <div className="w-12 h-12 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-[#16877F] shrink-0">
-                    <m.icon className="w-6 h-6" />
-                  </div>
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-[#17324F]">{m.title}</h3>
-                  <p className="text-sm text-[#526277] leading-relaxed mt-1">{m.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 7. COMMUNITY IMPACT */}
-      <section id="impact" className="py-10 sm:py-12 lg:py-14 bg-white border-b border-[#E1E8F0] scroll-mt-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-10 xl:px-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-center">
-            <div className="lg:col-span-5 order-2 lg:order-1">
-              <div className="rounded-2xl overflow-hidden border border-[#E1E8F0] shadow-lg bg-slate-100">
-                {!impactImgError ? (
-                  <img
-                    src="https://images.unsplash.com/photo-1593113598332-cd288d649433?q=80&w=1200&auto=format&fit=crop"
-                    alt="Volunteers organizing emergency relief packages with non-perishable goods and drinking water"
-                    onError={() => setImpactImgError(true)}
-                    className="w-full h-64 sm:h-96 object-cover object-center"
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="h-64 sm:h-96 bg-slate-800 text-white flex flex-col items-center justify-center p-6 text-center">
-                    <Building2 className="w-16 h-16 text-teal-400 mb-3" />
-                    <p className="text-lg font-bold">Relief Logistics Packaging</p>
-                    <p className="text-sm text-slate-300 max-w-xs mt-1">
-                      Coordinating warehouses and volunteers to deliver vital supplies.
-                    </p>
-                  </div>
-                )}
-                <div className="p-3 bg-slate-900/90 text-white text-xs sm:text-sm font-medium border-t border-slate-800">
-                  <p className="leading-snug">
-                    <strong>Coordinated Logistics:</strong> Humanitarian organizations packaging verified rations for targeted neighborhood distribution.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-7 space-y-4 sm:space-y-5 order-1 lg:order-2">
-              <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#16877F] bg-teal-50 px-3 py-1 rounded-full border border-teal-200 inline-block">
-                Social Impact
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-[#17324F] tracking-tight">
-                Better Coordination. More Meaningful Help.
-              </h2>
-              <p className="text-base sm:text-lg text-[#526277] leading-relaxed">
-                When disaster strikes, goodwill is abundant—but coordination is scarce. SETU ensures that volunteer energy and NGO supplies are deployed where they make the most meaningful difference, eliminating waste and keeping responders focused.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#E1E8F0] space-y-1">
-                  <CheckCircle2 className="w-5 h-5 text-[#047857]" />
-                  <h4 className="font-bold text-[#17324F] text-base">Easier Reporting</h4>
-                  <p className="text-xs text-[#526277]">Accessible forms remove technical hurdles for all citizens.</p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#E1E8F0] space-y-1">
-                  <CheckCircle2 className="w-5 h-5 text-[#16877F]" />
-                  <h4 className="font-bold text-[#17324F] text-base">Clearer Coordination</h4>
-                  <p className="text-xs text-[#526277]">Eliminates double-dispatch and confusion across agencies.</p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#E1E8F0] space-y-1">
-                  <CheckCircle2 className="w-5 h-5 text-blue-700" />
-                  <h4 className="font-bold text-[#17324F] text-base">Transparent Tracking</h4>
-                  <p className="text-xs text-[#526277]">Verifiable status from initial distress call to resolution.</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 9. UNIFIED FOOTER */}
-      <footer id="contact" className="bg-[#17324F] text-slate-300 py-8 sm:py-10 text-sm border-t-4 border-[#16877F] scroll-mt-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-10 xl:px-12 space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 sm:gap-8">
-            <div className="space-y-3 md:col-span-2">
-              <Link to="/" className="inline-block focus:outline-none focus:ring-2 focus:ring-[#16877F] rounded-lg">
-                <SetuLogo variant="dark" iconSize={42} />
+              <Link to="/map" className="ink-button">
+                See the reports map <ArrowRight size={18} />
               </Link>
-              <p className="text-sm text-slate-300 leading-relaxed max-w-md mt-1.5">
-                An open-architecture disaster response platform connecting distress reports with verified relief organizations and responders across Bharat.
-              </p>
-              <div className="pt-0.5 flex items-center gap-2 text-xs text-teal-300 font-semibold">
-                <Award className="w-4 h-4 shrink-0" />
-                <span>Engineered for Built with Bharat 4.0</span>
+              <button onClick={() => setReceipt(null)}>Submit another report</button>
+            </div>
+          ) : (
+            <EmergencyReportForm onSuccess={setReceipt} onCancel={close} />
+          ))}
+        {kind === 'volunteer' && (
+          <VolunteerSignupForm
+            onSuccess={(res) => {
+              if (res?.data?.token)
+                navigate('/volunteer-dashboard', { state: { justRegistered: true } });
+            }}
+          />
+        )}
+        {kind === 'ngo' && <NgoSignupForm />}
+      </div>
+    </dialog>
+  );
+}
+function Network() {
+  const [stats, setStats] = useState();
+  useEffect(() => {
+    ApiService.getCommunityStats()
+      .then((res) => setStats(res.ok ? res.data : null))
+      .catch(() => setStats(null));
+  }, []);
+  return (
+    <section id="impact" className="network" aria-label="Community totals">
+      <div className="frame" id="numbers">
+        {[
+          [Users, 'total_volunteers', 'Volunteers'],
+          [Building2, 'total_ngos', 'Registered NGOs'],
+          [ClipboardList, 'total_needs', 'Needs reported'],
+        ].map(([Icon, key, label]) => (
+          <div key={key}>
+            <Icon aria-hidden="true" />
+            <p>
+              <b>{stats?.[key]?.toLocaleString('en-IN') ?? (stats === undefined ? '…' : '—')}</b>
+              {label}
+            </p>
+          </div>
+        ))}
+        <Link to="/map">
+          <Map />
+          Explore reports map
+          <ArrowUpRight size={19} />
+        </Link>
+      </div>
+      {stats === null && (
+        <p className="text-center pb-4 text-sm">Community totals are unavailable right now.</p>
+      )}
+    </section>
+  );
+}
+const steps = [
+  [
+    'Tell us what’s needed',
+    'Describe what happened and where. You can report a need for yourself or someone nearby.',
+  ],
+  [
+    'Check the details',
+    'SETU checks for similar reports in the area. A coordinator reviews reports that need a closer look.',
+  ],
+  [
+    'Find someone nearby',
+    'SETU looks for available volunteers with the right skills. Volunteers can confirm when the work is done.',
+  ],
+];
+export default function LandingPage() {
+  const [kind, setKind] = useState(null);
+  return (
+    <>
+      <SetuNavbar />
+      <main className="front">
+        <section className="frame poster" id="about">
+          <div className="poster-copy">
+            <p className="caption">
+              <span className="signal" /> Community relief network
+            </p>
+            <h1>
+              Help starts
+              <br />
+              <span>
+                next door
+                <svg aria-hidden="true" viewBox="0 0 400 21" preserveAspectRatio="none">
+                  <path d="M3 17 Q115 -4 396 9 Q258 8 142 19 Q164 14 212 10 Q87 12 3 21Z" />
+                </svg>
+              </span>
+              <i>.</i>
+            </h1>
+            <p className="deck">
+              Report a local need or lend a hand. SETU connects people with nearby volunteers and
+              verified NGOs.
+            </p>
+            <div className="hero-actions">
+              <button className="fire" onClick={() => setKind('need')}>
+                <Siren size={22} />
+                Report a need
+              </button>
+              <button className="outline-action" onClick={() => setKind('volunteer')}>
+                Volunteer <ArrowUpRight size={20} />
+              </button>
+            </div>
+            <button className="ngo-link" onClick={() => setKind('ngo')}>
+              Represent an NGO? <strong>Register here</strong>
+              <ArrowRight size={16} />
+            </button>
+          </div>
+          <img
+            className="poster-art"
+            src="/images/field.webp"
+            fetchPriority="high"
+            alt="Two neighbours sharing a box of supplies"
+            width="1024"
+            height="1024"
+          />
+        </section>
+        <Network />
+        <section id="how-it-works" className="frame process">
+          <div>
+            <p className="caption">How it works</p>
+            <h2>
+              From a call for help
+              <br />
+              to a helping hand<i>.</i>
+            </h2>
+          </div>
+          <div>
+            {steps.map(([title, copy], i) => (
+              <details key={title} name="steps" open={i === 0}>
+                <summary>
+                  <span>0{i + 1}</span>
+                  {title}
+                  <Plus />
+                </summary>
+                <p>{copy}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+        <section className="participate" id="participate">
+          <div className="frame">
+            <h2>
+              Get involved <ArrowDownRight />
+            </h2>
+            {Object.entries(titles).map(([key, title]) => (
+              <div key={key}>
+                <button onClick={() => setKind(key)}>
+                  {title}
+                  <ArrowUpRight />
+                </button>
+                <a href={GOOGLE_FORMS[key]} target="_blank" rel="noreferrer">
+                  Open Google Form <ArrowUpRight size={15} />
+                </a>
               </div>
-            </div>
-
-            <div className="space-y-2">
-              <h4 className="font-bold text-white uppercase text-xs tracking-wider">Platform</h4>
-              <ul className="space-y-1.5 text-sm">
-                <li><a href="#about" className="hover:text-white transition">About</a></li>
-                <li><a href="#how-it-works" className="hover:text-white transition">How It Works</a></li>
-                <li><Link to="/map" className="hover:text-white transition">Reports Map</Link></li>
-                <li><Link to="/signup" className="hover:text-white transition">Sign Up</Link></li>
-                <li><Link to="/privacy" className="hover:text-white transition">Privacy Policy</Link></li>
-              </ul>
-            </div>
-
-            <div className="space-y-2">
-              <h4 className="font-bold text-white uppercase text-xs tracking-wider">Google Forms Fallback</h4>
-              <ul className="space-y-1.5 text-sm">
-                <li>
-                  <a href={GOOGLE_FORMS.need} target="_blank" rel="noopener noreferrer" className="hover:text-white transition inline-flex items-center gap-1 text-red-300">
-                    <span>Need Intake Form</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                </li>
-                <li>
-                  <a href={GOOGLE_FORMS.volunteer} target="_blank" rel="noopener noreferrer" className="hover:text-white transition inline-flex items-center gap-1 text-teal-300">
-                    <span>Volunteer Registration</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                </li>
-                <li>
-                  <a href={GOOGLE_FORMS.ngo} target="_blank" rel="noopener noreferrer" className="hover:text-white transition inline-flex items-center gap-1">
-                    <span>NGO Registration</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                </li>
-              </ul>
-            </div>
+            ))}
           </div>
-
-          <div className="pt-4 border-t border-slate-700/80 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400 text-center sm:text-left">
-            <p>© 2026 SETU Response Platform — Built with Bharat 4.0.</p>
-            <Link to="/privacy" className="text-teal-300 hover:underline font-semibold">Privacy Policy</Link>
-          </div>
+        </section>
+      </main>
+      <footer id="contact" className="end">
+        <div className="frame">
+          <SetuLogo />
+          <a href="#about">About</a>
+          <Link to="/map">Reports map</Link>
+          <Link to="/signup">Sign up</Link>
+          <Link to="/privacy">Privacy policy</Link>
+          <a href="tel:112">Emergency 112</a>
         </div>
       </footer>
-
-      {/* ==================================================================== */}
-      {/* MODAL 1: EMERGENCY / LOCAL NEED REPORT                               */}
-      {/* ==================================================================== */}
-      {isReportModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="emergency-modal-title"
-          className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-6"
-        >
-          <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden my-auto">
-            <div className="bg-[#17324F] px-4 sm:px-6 py-4 text-white flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-red-700 flex items-center justify-center shrink-0">
-                  <AlertTriangle className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 id="emergency-modal-title" className="text-base sm:text-xl font-bold leading-tight">Report Emergency / Local Need</h3>
-                  <p className="text-xs text-slate-300">Tell us what happened and where</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => { setIsReportModalOpen(false); resetReportModal(); }}
-                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition shrink-0"
-                aria-label="Close modal"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-4 sm:p-6 space-y-5 max-h-[80vh] overflow-y-auto bg-white text-[#17324F]">
-              {reportResult ? (
-                <div className="space-y-5">
-                  <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950 space-y-2">
-                    <div className="flex items-center gap-2 text-emerald-800 font-bold text-lg">
-                      <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0" />
-                      <span>Distress Report Recorded Successfully</span>
-                    </div>
-                    <p className="text-sm text-emerald-900">Your report has been saved to the coordination database.</p>
-                    <p className="text-sm font-semibold text-emerald-900">If anyone is in danger, call 112 now. Do not wait for a reply.</p>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                    <div className="p-3.5 bg-slate-50 border border-[#CBD5E1] rounded-xl">
-                      <span className="text-[#526277] text-xs font-semibold block">Reference ID</span>
-                      <span className="font-mono font-bold text-[#17324F] break-all">
-                        {reportResult.reference || reportResult.id || reportResult.need_id || 'Recorded'}
-                      </span>
-                    </div>
-                    <div className="p-3.5 bg-slate-50 border border-[#CBD5E1] rounded-xl">
-                      <span className="text-[#526277] text-xs font-semibold block">Status</span>
-                      <span className="font-bold text-teal-800 uppercase">
-                        {reportResult.status || reportResult.dispatch_action || 'Received'}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <Link to="/map" className="flex-1 min-h-[44px] px-5 py-2.5 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2">
-                      <span>See the reports map</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </Link>
-                    <button type="button" onClick={resetReportModal} className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-[#17324F] font-bold text-sm rounded-xl">
-                      Submit Another Report
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <EmergencyReportForm
-                  onSuccess={(data) => setReportResult(data)}
-                  onCancel={() => setIsReportModalOpen(false)}
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ==================================================================== */}
-      {/* MODAL 2: VOLUNTEER SIGN-UP                                           */}
-      {/* ==================================================================== */}
-      {isVolunteerModalOpen && (
-        <div role="dialog" aria-modal="true" aria-labelledby="volunteer-modal-title" className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-6">
-          <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden my-auto">
-            <div className="bg-[#17324F] px-4 sm:px-6 py-4 text-white flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-[#16877F] flex items-center justify-center shrink-0">
-                  <Users className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 id="volunteer-modal-title" className="text-lg font-bold leading-tight">Volunteer Sign-Up</h3>
-                  <p className="text-xs text-slate-300">Join the SETU responder network</p>
-                </div>
-              </div>
-              <button type="button" onClick={() => setIsVolunteerModalOpen(false)} className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 shrink-0" aria-label="Close modal">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-4 sm:p-6 max-h-[80vh] overflow-y-auto">
-              <VolunteerSignupForm onSuccess={handleVolunteerSuccess} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ==================================================================== */}
-      {/* MODAL 3: NGO SIGN-UP                                                 */}
-      {/* ==================================================================== */}
-      {isNgoModalOpen && (
-        <div role="dialog" aria-modal="true" aria-labelledby="ngo-modal-title" className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-6">
-          <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden my-auto">
-            <div className="bg-[#17324F] px-4 sm:px-6 py-4 text-white flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 text-teal-400 flex items-center justify-center shrink-0">
-                  <Building2 className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 id="ngo-modal-title" className="text-lg font-bold leading-tight">Register Your NGO</h3>
-                  <p className="text-xs text-slate-300">An admin verifies your organisation</p>
-                </div>
-              </div>
-              <button type="button" onClick={() => setIsNgoModalOpen(false)} className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 shrink-0" aria-label="Close modal">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-4 sm:p-6 max-h-[80vh] overflow-y-auto">
-              <NgoSignupForm />
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+      {kind && <SignupDialog kind={kind} close={() => setKind(null)} />}
+    </>
   );
 }

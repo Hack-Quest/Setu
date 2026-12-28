@@ -214,7 +214,7 @@ export default function NgoDashboardPage() {
   const completedDispatches = dispatches.filter((d) => d.status === 'resolved' || d.dispatch_status === 'delivered');
 
   return (
-    <div className="min-h-screen bg-[#F7F9FC] text-[#17324F] font-sans selection:bg-teal-100 selection:text-teal-900 flex flex-col">
+    <div className="inner ngodashboard min-h-screen bg-paper text-carbon font-sans selection:bg-teal-100 selection:text-teal-900 flex flex-col">
       {/* Toast Notification */}
       {toast && (
         <div
@@ -247,16 +247,16 @@ export default function NgoDashboardPage() {
       {/* ==================================================================== */}
       {/* 3. NGO PROFILE HEADER HERO                                           */}
       {/* ==================================================================== */}
-      <section className="bg-white border-b border-[#E1E8F0] py-6 sm:py-8">
+      <section className="bg-white border-b border-line py-6 sm:py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-1.5">
               <div className="flex items-center gap-3 flex-wrap">
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-[#17324F] tracking-tight break-words">
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-carbon tracking-tight break-words">
                   {currentNgo?.name || 'Your NGO'}
                 </h1>
                 {currentNgo?.verified ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-[#16877F] border border-teal-200">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-cobalt border border-teal-200">
                     <ShieldCheck className="w-3.5 h-3.5" />
                     <span>Verified</span>
                   </span>
@@ -270,9 +270,9 @@ export default function NgoDashboardPage() {
                   ID: {selectedNgoId}
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm text-[#526277]">
+              <div className="flex flex-wrap items-center gap-4 text-sm text-muted">
                 <div className="flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-[#16877F]" />
+                  <MapPin className="w-4 h-4 text-cobalt" />
                   <span>{currentNgo?.location_text || 'Relief Hub Location'}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -294,10 +294,10 @@ export default function NgoDashboardPage() {
                 type="button"
                 onClick={loadDashboardData}
                 disabled={isLoading}
-                className="h-10 px-3.5 bg-white hover:bg-slate-50 text-[#17324F] font-bold text-xs sm:text-sm rounded-xl border border-slate-300 shadow-xs transition flex items-center gap-2"
+                className="h-10 px-3.5 bg-white hover:bg-slate-50 text-carbon font-bold text-sm rounded-xl border border-slate-300 shadow-xs transition flex items-center gap-2"
                 title="Refresh"
               >
-                <RefreshCw className={`w-4 h-4 text-[#16877F] ${isLoading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-4 h-4 text-cobalt ${isLoading ? 'animate-spin' : ''}`} />
                 <span>Refresh</span>
               </button>
 
@@ -309,7 +309,7 @@ export default function NgoDashboardPage() {
                       openStockModal(currentNgo.capacity[0]);
                     }
                   }}
-                  className="h-10 px-4 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition flex items-center gap-2"
+                  className="h-10 px-4 bg-cobalt hover:bg-teal-800 text-white font-bold text-sm rounded-xl shadow-xs transition flex items-center gap-2"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Adjust Stock</span>
@@ -322,7 +322,7 @@ export default function NgoDashboardPage() {
           {currentNgo && !currentNgo.verified && (
             <div
               role="status"
-              className="mt-5 p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs sm:text-sm flex items-start gap-3"
+              className="mt-5 p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-sm flex items-start gap-3"
             >
               <Clock className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
               <div className="space-y-0.5 min-w-0">
@@ -335,13 +335,13 @@ export default function NgoDashboardPage() {
           )}
 
           {/* Navigation Sub-Tabs */}
-          <div className="flex items-center gap-1 sm:gap-2 mt-6 border-b border-slate-200 overflow-x-auto max-w-full">
+          <div className="ngo-tabs flex items-center gap-1 sm:gap-2 mt-6 border-b border-slate-200 overflow-x-auto max-w-full">
             <button
               onClick={() => setActiveTab('overview')}
               className={`pb-3 px-3 text-sm font-bold border-b-2 transition whitespace-nowrap ${
                 activeTab === 'overview'
-                  ? 'border-[#16877F] text-[#16877F]'
-                  : 'border-transparent text-[#526277] hover:text-[#17324F]'
+                  ? 'border-cobalt text-cobalt'
+                  : 'border-transparent text-muted hover:text-carbon'
               }`}
             >
               Overview
@@ -351,8 +351,8 @@ export default function NgoDashboardPage() {
                 onClick={() => setActiveTab('inventory')}
                 className={`pb-3 px-3 text-sm font-bold border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
                   activeTab === 'inventory'
-                    ? 'border-[#16877F] text-[#16877F]'
-                    : 'border-transparent text-[#526277] hover:text-[#17324F]'
+                    ? 'border-cobalt text-cobalt'
+                    : 'border-transparent text-muted hover:text-carbon'
                 }`}
               >
                 <span>Relief Inventory</span>
@@ -367,8 +367,8 @@ export default function NgoDashboardPage() {
               onClick={() => setActiveTab('needs')}
               className={`pb-3 px-3 text-sm font-bold border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
                 activeTab === 'needs'
-                  ? 'border-[#16877F] text-[#16877F]'
-                  : 'border-transparent text-[#526277] hover:text-[#17324F]'
+                  ? 'border-cobalt text-cobalt'
+                  : 'border-transparent text-muted hover:text-carbon'
               }`}
             >
               <span>Requests</span>
@@ -380,8 +380,8 @@ export default function NgoDashboardPage() {
               onClick={() => setActiveTab('dispatches')}
               className={`pb-3 px-3 text-sm font-bold border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
                 activeTab === 'dispatches'
-                  ? 'border-[#16877F] text-[#16877F]'
-                  : 'border-transparent text-[#526277] hover:text-[#17324F]'
+                  ? 'border-cobalt text-cobalt'
+                  : 'border-transparent text-muted hover:text-carbon'
               }`}
             >
               <span>Volunteer Tasks</span>
@@ -403,93 +403,25 @@ export default function NgoDashboardPage() {
         {(activeTab === 'overview' || activeTab === 'inventory') && (
           <section
             aria-labelledby="overview-heading"
-            className="relative rounded-2xl border border-[#D5E0EB] shadow-sm overflow-hidden p-4 sm:p-5"
+            className="relative rounded-2xl border border-line shadow-sm overflow-hidden p-4 sm:p-5"
           >
             <div className="relative z-10 space-y-3.5">
-              <h2 id="overview-heading" className="text-lg sm:text-xl font-bold text-[#17324F] flex items-center gap-2">
-                <Layers className="w-5 h-5 text-[#16877F]" />
+              <h2 id="overview-heading" className="text-lg sm:text-xl font-bold text-carbon flex items-center gap-2">
+                <Layers className="w-5 h-5 text-cobalt" />
                 <span>At a glance</span>
               </h2>
 
-              <div className={`grid grid-cols-1 sm:grid-cols-2 ${isMock ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4`}>
-                {isMock && (
-                  <div
-                    onClick={() => setActiveTab('inventory')}
-                    className="bg-[#E8F7F3] p-4 rounded-xl border border-[#8DD9CA] border-t-4 border-t-[#138A78] shadow-sm cursor-pointer transition flex flex-col justify-between"
-                  >
-                    <div className="flex items-center justify-between text-slate-600">
-                      <span className="text-xs font-semibold uppercase tracking-wider">Available Stock</span>
-                      <div className="w-8 h-8 rounded-lg bg-[#CDEEE5] text-[#138A78] flex items-center justify-center">
-                        <Package className="w-4 h-4" />
-                      </div>
-                    </div>
-                    <div className="flex items-baseline gap-2 mt-2.5">
-                      <span className="text-3xl font-bold text-[#17324F]">{totalAvailableStock}</span>
-                      <span className="text-xs text-slate-600 font-medium">units on shelf</span>
-                    </div>
-                    <div className="text-xs text-slate-600 flex items-center justify-between pt-2.5 mt-2.5 border-t border-[#8DD9CA]/50">
-                      <span>Reserved:</span>
-                      <strong className="text-slate-800">{totalReservedStock} units</strong>
-                    </div>
-                  </div>
-                )}
-
-                <div
-                  onClick={() => setActiveTab('needs')}
-                  className="bg-[#EAF2FF] p-4 rounded-xl border border-[#AFCBFF] border-t-4 border-t-[#2563EB] shadow-sm cursor-pointer transition flex flex-col justify-between"
-                >
-                  <div className="flex items-center justify-between text-slate-600">
-                    <span className="text-xs font-semibold uppercase tracking-wider">Matched Requests</span>
-                    <div className="w-8 h-8 rounded-lg bg-[#D4E4FC] text-[#2563EB] flex items-center justify-center">
-                      <FileText className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <div className="flex items-baseline gap-2 mt-2.5">
-                    <span className="text-3xl font-bold text-[#17324F]">{matchedNeeds.length}</span>
-                    <span className="text-xs text-slate-600 font-medium">for your volunteers</span>
-                  </div>
-                  <div className="text-xs text-slate-600 pt-2.5 mt-2.5 border-t border-[#AFCBFF]/50">
-                    Sent to your volunteers
-                  </div>
-                </div>
-
-                <div
-                  onClick={() => setActiveTab('dispatches')}
-                  className="bg-[#FFF6E5] p-4 rounded-xl border border-[#F6D28A] border-t-4 border-t-[#D97706] shadow-sm cursor-pointer transition flex flex-col justify-between"
-                >
-                  <div className="flex items-center justify-between text-slate-600">
-                    <span className="text-xs font-semibold uppercase tracking-wider">Active Tasks</span>
-                    <div className="w-8 h-8 rounded-lg bg-[#FFE7B8] text-[#D97706] flex items-center justify-center">
-                      <Truck className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <div className="flex items-baseline gap-2 mt-2.5">
-                    <span className="text-3xl font-bold text-[#17324F]">{activeDispatches.length}</span>
-                    <span className="text-xs text-slate-600 font-medium">in progress</span>
-                  </div>
-                  <div className="text-xs text-slate-600 pt-2.5 mt-2.5 border-t border-[#F6D28A]/50">
-                    Not finished yet
-                  </div>
-                </div>
-
-                <div
-                  onClick={() => setActiveTab('dispatches')}
-                  className="bg-[#EAF8F0] p-4 rounded-xl border border-[#A7DFC2] border-t-4 border-t-[#07805A] shadow-sm cursor-pointer transition flex flex-col justify-between"
-                >
-                  <div className="flex items-center justify-between text-slate-600">
-                    <span className="text-xs font-semibold uppercase tracking-wider">Done</span>
-                    <div className="w-8 h-8 rounded-lg bg-[#CEF2DE] text-[#07805A] flex items-center justify-center">
-                      <CheckCircle2 className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <div className="flex items-baseline gap-2 mt-2.5">
-                    <span className="text-3xl font-bold text-[#17324F]">{completedDispatches.length}</span>
-                    <span className="text-xs text-slate-600 font-medium">finished</span>
-                  </div>
-                  <div className="text-xs text-[#07805A] font-semibold pt-2.5 mt-2.5 border-t border-[#A7DFC2]/50">
-                    Closed tasks
-                  </div>
-                </div>
+              <div className="ngo-summary">
+                {[
+                  ...(isMock ? [['inventory','Stock available',totalAvailableStock,Package,totalReservedStock+' units reserved']] : []),
+                  ['needs','Matched requests',matchedNeeds.length,FileText,'For your volunteers'],
+                  ['dispatches','Active tasks',activeDispatches.length,Truck,'In progress'],
+                  ['dispatches','Completed tasks',completedDispatches.length,CheckCircle2,'Closed']
+                ].map(([tab,label,count,Icon,detail])=>(
+                  <button type="button" key={label} onClick={()=>setActiveTab(tab)}>
+                    <Icon size={20}/><span>{label}</span><strong>{count}</strong><small>{detail}</small>
+                  </button>
+                ))}
               </div>
             </div>
           </section>
@@ -499,14 +431,14 @@ export default function NgoDashboardPage() {
         {/* SECTION B: INVENTORY MANAGEMENT                                    */}
         {/* ================================================================== */}
         {isMock && (activeTab === 'overview' || activeTab === 'inventory') && (
-          <section aria-labelledby="inventory-heading" className="bg-white rounded-2xl border border-[#E1E8F0] shadow-xs overflow-hidden">
+          <section aria-labelledby="inventory-heading" className="bg-white rounded-2xl border border-line shadow-xs overflow-hidden">
             <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h2 id="inventory-heading" className="text-xl font-bold text-[#17324F] flex items-center gap-2">
-                  <Package className="w-5 h-5 text-[#16877F]" />
+                <h2 id="inventory-heading" className="text-xl font-bold text-carbon flex items-center gap-2">
+                  <Package className="w-5 h-5 text-cobalt" />
                   <span>Depot Inventory &amp; Stock Levels</span>
                 </h2>
-                <p className="text-xs sm:text-sm text-[#526277] mt-0.5">
+                <p className="text-sm text-muted mt-0.5">
                   Real-time warehouse supplies available for emergency dispatch missions. Updates persist to backend API.
                 </p>
               </div>
@@ -528,10 +460,10 @@ export default function NgoDashboardPage() {
                   <div key={item.need_type} className="p-4 space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="font-bold text-[#17324F] break-words">
+                        <div className="font-bold text-carbon break-words">
                           {item.item_name || `${item.need_type.toUpperCase()} Supplies`}
                         </div>
-                        <span className="capitalize text-[11px] font-semibold text-teal-800 bg-teal-50 px-2 py-0.5 rounded border border-teal-100 inline-block mt-1">
+                        <span className="capitalize text-xs font-semibold text-teal-800 bg-teal-50 px-2 py-0.5 rounded border border-teal-100 inline-block mt-1">
                           {item.need_type}
                         </span>
                       </div>
@@ -549,10 +481,10 @@ export default function NgoDashboardPage() {
                         </span>
                       )}
                     </div>
-                    <div className="grid grid-cols-3 gap-2 text-xs bg-[#F7F9FC] p-2.5 rounded-lg border border-slate-200/70">
+                    <div className="grid grid-cols-3 gap-2 text-xs bg-paper p-2.5 rounded-lg border border-slate-200/70">
                       <div>
                         <span className="text-slate-500 block">Available</span>
-                        <strong className="text-[#17324F]">{item.quantity} {item.unit}</strong>
+                        <strong className="text-carbon">{item.quantity} {item.unit}</strong>
                       </div>
                       <div>
                         <span className="text-slate-500 block">Reserved</span>
@@ -566,7 +498,7 @@ export default function NgoDashboardPage() {
                     <button
                       type="button"
                       onClick={() => openStockModal(item)}
-                      className="w-full min-h-[40px] px-3 py-1.5 bg-slate-100 hover:bg-teal-50 text-[#17324F] hover:text-[#16877F] font-bold text-xs rounded-lg border border-slate-200 transition"
+                      className="w-full min-h-[40px] px-3 py-1.5 bg-slate-100 hover:bg-teal-50 text-carbon hover:text-cobalt font-bold text-xs rounded-lg border border-slate-200 transition"
                     >
                       Update Stock
                     </button>
@@ -579,7 +511,7 @@ export default function NgoDashboardPage() {
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="bg-[#F7F9FC] text-[#526277] text-xs font-bold uppercase tracking-wider border-b border-slate-200">
+                  <tr className="bg-paper text-muted text-xs font-bold uppercase tracking-wider border-b border-slate-200">
                     <th scope="col" className="py-3 px-5">Supply Item &amp; Category</th>
                     <th scope="col" className="py-3 px-5 text-right">Available Qty</th>
                     <th scope="col" className="py-3 px-5 text-right">Reserved Qty</th>
@@ -596,7 +528,7 @@ export default function NgoDashboardPage() {
                     return (
                       <tr key={item.need_type} className="hover:bg-slate-50/75 transition">
                         <td className="py-4 px-5">
-                          <div className="font-bold text-[#17324F]">
+                          <div className="font-bold text-carbon">
                             {item.item_name || `${item.need_type.toUpperCase()} Supplies`}
                           </div>
                           <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
@@ -607,7 +539,7 @@ export default function NgoDashboardPage() {
                           </div>
                         </td>
 
-                        <td className="py-4 px-5 text-right font-black text-base text-[#17324F]">
+                        <td className="py-4 px-5 text-right font-black text-base text-carbon">
                           {item.quantity} <span className="text-xs font-normal text-slate-500">{item.unit}</span>
                         </td>
 
@@ -642,7 +574,7 @@ export default function NgoDashboardPage() {
                           <button
                             type="button"
                             onClick={() => openStockModal(item)}
-                            className="px-3 py-1.5 bg-slate-100 hover:bg-teal-50 text-[#17324F] hover:text-[#16877F] font-bold text-xs rounded-lg border border-slate-200 hover:border-teal-200 transition inline-flex items-center gap-1.5"
+                            className="px-3 py-1.5 bg-slate-100 hover:bg-teal-50 text-carbon hover:text-cobalt font-bold text-xs rounded-lg border border-slate-200 hover:border-teal-200 transition inline-flex items-center gap-1.5"
                           >
                             <span>Update Stock</span>
                           </button>
@@ -663,11 +595,11 @@ export default function NgoDashboardPage() {
           <section aria-labelledby="needs-heading" className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <h2 id="needs-heading" className="text-xl font-bold text-[#17324F] flex items-center gap-2">
-                  <FileText className="w-5 h-5 text-[#16877F]" />
+                <h2 id="needs-heading" className="text-xl font-bold text-carbon flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-cobalt" />
                   <span>Requests your volunteers are on</span>
                 </h2>
-                <p className="text-xs sm:text-sm text-[#526277] mt-0.5">
+                <p className="text-sm text-muted mt-0.5">
                   Reports matched to volunteers of {currentNgo?.name}.
                 </p>
               </div>
@@ -677,9 +609,9 @@ export default function NgoDashboardPage() {
             </div>
 
             {matchedNeeds.length === 0 ? (
-              <div className="bg-white p-12 text-center rounded-2xl border border-[#E1E8F0] space-y-3">
+              <div className="bg-white p-12 text-center rounded-2xl border border-line space-y-3">
                 <CheckCircle2 className="w-12 h-12 text-teal-600 mx-auto" />
-                <h3 className="text-lg font-bold text-[#17324F]">No Pending Matched Requests</h3>
+                <h3 className="text-lg font-bold text-carbon">No Pending Matched Requests</h3>
                 <p className="text-sm text-slate-500 max-w-md mx-auto">
                   All emergency needs routed to this organization have been addressed or fulfilled.
                 </p>
@@ -695,13 +627,13 @@ export default function NgoDashboardPage() {
                   return (
                     <div
                       key={need.id}
-                      className="bg-white rounded-2xl border border-[#E1E8F0] p-5 shadow-xs space-y-4 flex flex-col justify-between hover:border-slate-300 transition"
+                      className="bg-white rounded-2xl border border-line p-5 shadow-xs space-y-4 flex flex-col justify-between hover:border-slate-300 transition"
                     >
                       <div className="space-y-3">
                         {/* Header: ID, Severity, Trust */}
                         <div className="flex items-center justify-between gap-2 flex-wrap">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs font-bold bg-[#17324F] text-white px-2 py-0.5 rounded">
+                            <span className="font-mono text-xs font-bold bg-carbon text-white px-2 py-0.5 rounded">
                               {need.id}
                             </span>
                             {(need.need_type || need.category) && (
@@ -730,20 +662,20 @@ export default function NgoDashboardPage() {
                         </div>
 
                         {/* Description / Title */}
-                        <p className="text-sm font-medium text-[#17324F] leading-snug">
+                        <p className="text-sm font-medium text-carbon leading-snug">
                           {need.description || need.title || 'Assigned emergency request'}
                         </p>
 
                         {/* Destination & Requested Quantity */}
-                        <div className="bg-[#F7F9FC] rounded-xl p-3 space-y-1.5 text-xs">
+                        <div className="bg-paper rounded-xl p-3 space-y-1.5 text-xs">
                           <div className="flex items-center gap-2 text-slate-700">
-                            <MapPin className="w-3.5 h-3.5 text-[#16877F] shrink-0" />
+                            <MapPin className="w-3.5 h-3.5 text-cobalt shrink-0" />
                             <span className="font-semibold">{need.location_text || need.location || '—'}</span>
                           </div>
                           {need.quantity != null && (
                             <div className="flex items-center justify-between pt-1 border-t border-slate-200/60">
                               <span className="text-slate-500">Required Aid:</span>
-                              <strong className="text-[#17324F]">
+                              <strong className="text-carbon">
                                 {need.quantity} {need.unit || 'units'}{need.item ? ` of ${need.item}` : ''}
                               </strong>
                             </div>
@@ -762,7 +694,7 @@ export default function NgoDashboardPage() {
                           ) : isAssigned ? (
                             <div className="text-slate-600">
                               <span>Dispatched to </span>
-                              <strong className="text-[#17324F]">
+                              <strong className="text-carbon">
                                 {need.volunteer?.name || need.lead || 'Volunteer Responder'}
                               </strong>
                             </div>
@@ -779,7 +711,7 @@ export default function NgoDashboardPage() {
                             type="button"
                             onClick={() => handleConfirmDispatch(assignment.id)}
                             disabled={actionLoadingId === assignment.id}
-                            className="px-3 py-1.5 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-1.5"
+                            className="px-3 py-1.5 bg-cobalt hover:bg-teal-800 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-1.5"
                           >
                             <Truck className="w-3.5 h-3.5" />
                             <span>
@@ -800,14 +732,14 @@ export default function NgoDashboardPage() {
         {/* SECTION D: DISPATCH & DELIVERY MANAGEMENT                          */}
         {/* ================================================================== */}
         {(activeTab === 'overview' || activeTab === 'dispatches') && (
-          <section aria-labelledby="dispatch-heading" className="bg-white rounded-2xl border border-[#E1E8F0] shadow-xs overflow-hidden">
+          <section aria-labelledby="dispatch-heading" className="bg-white rounded-2xl border border-line shadow-xs overflow-hidden">
             <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h2 id="dispatch-heading" className="text-xl font-bold text-[#17324F] flex items-center gap-2">
-                  <Truck className="w-5 h-5 text-[#16877F]" />
+                <h2 id="dispatch-heading" className="text-xl font-bold text-carbon flex items-center gap-2">
+                  <Truck className="w-5 h-5 text-cobalt" />
                   <span>Volunteer Tasks</span>
                 </h2>
-                <p className="text-xs sm:text-sm text-[#526277] mt-0.5">
+                <p className="text-sm text-muted mt-0.5">
                   Track field dispatches assigned from {currentNgo?.name} depot to volunteer couriers.
                 </p>
               </div>
@@ -835,7 +767,7 @@ export default function NgoDashboardPage() {
                       <div key={dispatch.id} className="p-4 space-y-2.5">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <span className="font-mono font-bold text-xs bg-[#17324F] text-white px-2 py-0.5 rounded">
+                            <span className="font-mono font-bold text-xs bg-carbon text-white px-2 py-0.5 rounded">
                               {dispatch.id}
                             </span>
                             {dispatch.need_id && (
@@ -856,11 +788,11 @@ export default function NgoDashboardPage() {
                             </span>
                           )}
                         </div>
-                        <div className="font-bold text-sm text-[#17324F] break-words">
+                        <div className="font-bold text-sm text-carbon break-words">
                           {dispatch.title || dispatch.supplies || (dispatch.quantity != null ? `${dispatch.quantity} ${dispatch.unit || 'units'}` : 'Assignment')}
                         </div>
                         <div className="text-xs text-slate-600 flex items-start gap-1.5 break-words">
-                          <MapPin className="w-3.5 h-3.5 text-[#16877F] shrink-0 mt-0.5" />
+                          <MapPin className="w-3.5 h-3.5 text-cobalt shrink-0 mt-0.5" />
                           <span className="min-w-0">{dispatch.location || dispatch.destination || dispatch.need?.location_text || '—'}</span>
                         </div>
                         <div className="text-xs text-slate-700">
@@ -872,7 +804,7 @@ export default function NgoDashboardPage() {
                             type="button"
                             onClick={() => handleConfirmDispatch(dispatch.id)}
                             disabled={actionLoadingId === dispatch.id}
-                            className="w-full min-h-[40px] px-3 py-1.5 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-xs rounded-lg transition"
+                            className="w-full min-h-[40px] px-3 py-1.5 bg-cobalt hover:bg-teal-800 text-white font-bold text-xs rounded-lg transition"
                           >
                             {actionLoadingId === dispatch.id ? 'Saving...' : 'Confirm Dispatch'}
                           </button>
@@ -886,7 +818,7 @@ export default function NgoDashboardPage() {
                 <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
-                    <tr className="bg-[#F7F9FC] text-[#526277] text-xs font-bold uppercase tracking-wider border-b border-slate-200">
+                    <tr className="bg-paper text-muted text-xs font-bold uppercase tracking-wider border-b border-slate-200">
                       <th scope="col" className="py-3 px-5">Dispatch ID / Need</th>
                       <th scope="col" className="py-3 px-5">Destination</th>
                       <th scope="col" className="py-3 px-5">Dispatched Supplies</th>
@@ -903,15 +835,15 @@ export default function NgoDashboardPage() {
                       return (
                         <tr key={dispatch.id} className="hover:bg-slate-50/75 transition">
                           <td className="py-4 px-5">
-                            <span className="font-mono font-bold text-[#17324F]">{dispatch.id}</span>
+                            <span className="font-mono font-bold text-carbon">{dispatch.id}</span>
                             {dispatch.need_id && (
                               <div className="text-xs text-slate-500 font-mono">Need: {dispatch.need_id}</div>
                             )}
                           </td>
 
                           <td className="py-4 px-5">
-                            <div className="font-bold text-[#17324F] flex items-center gap-1.5">
-                              <MapPin className="w-3.5 h-3.5 text-[#16877F] shrink-0" />
+                            <div className="font-bold text-carbon flex items-center gap-1.5">
+                              <MapPin className="w-3.5 h-3.5 text-cobalt shrink-0" />
                               <span>{dispatch.location || dispatch.destination || dispatch.need?.location_text || '—'}</span>
                             </div>
                             {dispatch.assigned_at && (
@@ -922,19 +854,19 @@ export default function NgoDashboardPage() {
                           </td>
 
                           <td className="py-4 px-5">
-                            <div className="font-bold text-[#17324F]">
+                            <div className="font-bold text-carbon">
                               {dispatch.title || dispatch.supplies || (dispatch.quantity != null ? `${dispatch.quantity} ${dispatch.unit || 'units'}` : 'Assignment')}
                             </div>
                           </td>
 
                           <td className="py-4 px-5">
-                            <div className="font-bold text-[#17324F]">
+                            <div className="font-bold text-carbon">
                               {dispatch.lead || dispatch.volunteer?.name || (dispatch.volunteer_id ? `Volunteer ${dispatch.volunteer_id}` : 'Unassigned')}
                             </div>
                             {dispatch.volunteer?.phone && (
                               <a
                                 href={`tel:${dispatch.volunteer.phone}`}
-                                className="text-xs text-[#16877F] hover:underline flex items-center gap-1 mt-0.5"
+                                className="text-xs text-cobalt hover:underline flex items-center gap-1 mt-0.5"
                               >
                                 <Phone className="w-3 h-3" />
                                 <span>{dispatch.volunteer.phone}</span>
@@ -967,7 +899,7 @@ export default function NgoDashboardPage() {
                                 type="button"
                                 onClick={() => handleConfirmDispatch(dispatch.id)}
                                 disabled={actionLoadingId === dispatch.id}
-                                className="px-3 py-1.5 bg-[#16877F] hover:bg-teal-800 text-white font-bold text-xs rounded-lg transition"
+                                className="px-3 py-1.5 bg-cobalt hover:bg-teal-800 text-white font-bold text-xs rounded-lg transition"
                               >
                                 {actionLoadingId === dispatch.id ? 'Saving...' : 'Confirm Dispatch'}
                               </button>
@@ -988,14 +920,14 @@ export default function NgoDashboardPage() {
 
         {/* Managed Volunteers from GET /ngo/{id}/dashboard (live mode) */}
         {!isMock && (
-          <section className="bg-white rounded-2xl border border-[#E1E8F0] shadow-xs overflow-hidden">
+          <section className="bg-white rounded-2xl border border-line shadow-xs overflow-hidden">
             <div className="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between gap-4">
               <div>
-                <h2 className="text-xl font-bold text-[#17324F] flex items-center gap-2">
-                  <Users className="w-5 h-5 text-[#16877F]" />
+                <h2 className="text-xl font-bold text-carbon flex items-center gap-2">
+                  <Users className="w-5 h-5 text-cobalt" />
                   <span>Managed Volunteers</span>
                 </h2>
-                <p className="text-xs sm:text-sm text-[#526277] mt-0.5">
+                <p className="text-sm text-muted mt-0.5">
                   {ngoStats
                     ? `${ngoStats.managed_volunteers} total (${ngoStats.verified_professionals} verified)`
                     : 'Volunteers affiliated with your organization'}
@@ -1012,8 +944,8 @@ export default function NgoDashboardPage() {
                   {managedVolunteers.map((v) => (
                     <div key={v.id} className="p-4 space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-sm text-[#17324F] break-words">{v.name}</span>
-                        <span className={`px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${v.ngo_verified ? 'bg-teal-50 text-[#16877F] border border-teal-200' : 'bg-amber-50 text-amber-900 border border-amber-200'}`}>
+                        <span className="font-bold text-sm text-carbon break-words">{v.name}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${v.ngo_verified ? 'bg-teal-50 text-cobalt border border-teal-200' : 'bg-amber-50 text-amber-900 border border-amber-200'}`}>
                           {v.ngo_verified ? 'Verified' : 'Awaiting Verification'}
                         </span>
                       </div>
@@ -1030,7 +962,7 @@ export default function NgoDashboardPage() {
                 <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
-                    <tr className="bg-[#F7F9FC] text-[#526277] text-xs font-bold uppercase tracking-wider border-b border-slate-200">
+                    <tr className="bg-paper text-muted text-xs font-bold uppercase tracking-wider border-b border-slate-200">
                       <th className="py-3 px-5">Name</th>
                       <th className="py-3 px-5">Skills / Role</th>
                       <th className="py-3 px-5">Zone</th>
@@ -1041,12 +973,12 @@ export default function NgoDashboardPage() {
                   <tbody className="divide-y divide-slate-100">
                     {managedVolunteers.map((v) => (
                       <tr key={v.id} className="hover:bg-slate-50/75">
-                        <td className="py-3 px-5 font-bold text-[#17324F]">{v.name}</td>
+                        <td className="py-3 px-5 font-bold text-carbon">{v.name}</td>
                         <td className="py-3 px-5 text-slate-600">{v.role || (v.skills || []).join(', ') || 'Volunteer'}</td>
                         <td className="py-3 px-5 text-slate-600">{v.zone || v.location || '—'}</td>
                         <td className="py-3 px-5 text-slate-700">{v.status || (v.available ? 'On Call' : 'Deployed')}</td>
                         <td className="py-3 px-5">
-                          <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${v.ngo_verified ? 'bg-teal-50 text-[#16877F] border border-teal-200' : 'bg-amber-50 text-amber-900 border border-amber-200'}`}>
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${v.ngo_verified ? 'bg-teal-50 text-cobalt border border-teal-200' : 'bg-amber-50 text-amber-900 border border-amber-200'}`}>
                             {v.ngo_verified ? 'Verified' : 'Awaiting Verification'}
                           </span>
                         </td>
@@ -1071,8 +1003,8 @@ export default function NgoDashboardPage() {
           aria-labelledby="stock-modal-title"
           className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4"
         >
-          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-[#E1E8F0] overflow-hidden animate-scale-up my-auto max-h-[90vh] overflow-y-auto">
-            <div className="p-5 bg-[#17324F] text-white flex items-center justify-between">
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-line overflow-hidden animate-scale-up my-auto max-h-[90vh] overflow-y-auto">
+            <div className="p-5 bg-carbon text-white flex items-center justify-between">
               <div>
                 <h3 id="stock-modal-title" className="text-lg font-bold">
                   Update Relief Stock
@@ -1103,7 +1035,7 @@ export default function NgoDashboardPage() {
                   required
                   value={updateQuantity}
                   onChange={(e) => setUpdateQuantity(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#16877F] text-base font-bold text-[#17324F]"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-cobalt text-base font-bold text-carbon"
                 />
                 <span className="text-xs text-slate-500 mt-1 block">
                   Current: {editingItem.quantity} {editingItem.unit} | Reserved: {editingItem.reserved || 0} {editingItem.unit}
@@ -1119,7 +1051,7 @@ export default function NgoDashboardPage() {
                   placeholder="e.g. Received shipment from District Collectorate"
                   value={updateNotes}
                   onChange={(e) => setUpdateNotes(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#16877F] text-sm text-[#17324F]"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-cobalt text-sm text-carbon"
                 />
               </div>
 
@@ -1134,7 +1066,7 @@ export default function NgoDashboardPage() {
                 <button
                   type="submit"
                   disabled={isSavingStock}
-                  className="px-5 py-2 text-sm font-bold bg-[#16877F] hover:bg-teal-800 text-white rounded-xl shadow-xs transition flex items-center gap-2"
+                  className="px-5 py-2 text-sm font-bold bg-cobalt hover:bg-teal-800 text-white rounded-xl shadow-xs transition flex items-center gap-2"
                 >
                   {isSavingStock ? (
                     <>
@@ -1154,7 +1086,7 @@ export default function NgoDashboardPage() {
       {/* ==================================================================== */}
       {/* 6. FOOTER                                                            */}
       {/* ==================================================================== */}
-      <footer className="bg-[#17324F] border-t border-slate-800 py-6 text-xs text-slate-300 mt-auto">
+      <footer className="bg-carbon border-t border-slate-800 py-6 text-xs text-slate-300 mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <SetuLogo variant="dark" iconSize={24} showTagline={false} />

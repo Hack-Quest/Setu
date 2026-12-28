@@ -11,6 +11,7 @@ const TABS = [
 
 export default function AdminPage() {
   const navigate = useNavigate();
+  const [search,setSearch]=useState('');
   const [tab, setTab] = useState('volunteers');
   const [volunteers, setVolunteers] = useState([]);
   const [ngos, setNgos] = useState([]);
@@ -53,7 +54,7 @@ export default function AdminPage() {
     setBusyId(null);
   };
 
-  const primary = 'px-4 py-2 rounded-lg bg-[#16877F] hover:bg-teal-800 text-white text-sm font-bold disabled:opacity-60';
+  const primary = 'px-4 py-2 rounded-lg bg-cobalt hover:bg-teal-800 text-white text-sm font-bold disabled:opacity-60';
   const secondary = 'px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-sm font-bold disabled:opacity-60';
 
   const row = (key, title, lines, actions) => (
@@ -61,7 +62,7 @@ export default function AdminPage() {
       <div className="min-w-0 space-y-0.5">
         <p className="font-bold break-words">{title}</p>
         {lines.filter(Boolean).map((line, i) => (
-          <p key={i} className="text-sm text-[#526277] break-words">{line}</p>
+          <p key={i} className="text-sm text-muted break-words">{line}</p>
         ))}
       </div>
       <div className="flex gap-2 shrink-0">{actions}</div>
@@ -80,8 +81,9 @@ export default function AdminPage() {
     </button>
   );
 
-  const rows = {
-    volunteers: [...volunteers]
+  const matches = (...values)=>values.join(' ').toLowerCase().includes(search.trim().toLowerCase())
+ const rows = {
+    volunteers: volunteers.filter(v=>matches(v.id,v.name,v.email,v.location))
       .sort((a, b) => Number(a.ngo_verified) - Number(b.ngo_verified))
       .map((v) => row(
         v.id,
@@ -89,7 +91,7 @@ export default function AdminPage() {
         [[v.phone, v.email].filter(Boolean).join(' · '), v.location, (v.skills || []).join(', '), v.ngo_name ? `Gave the NGO code of ${v.ngo_name}` : ''],
         verifyButton(v, v.ngo_verified, ApiService.verifyVolunteer.bind(ApiService), v.name || 'This volunteer'),
       )),
-    ngos: ngos.map((n) => row(
+    ngos: ngos.filter(n=>matches(n.id,n.ngo_name,n.location)).sort((a,b)=>Number(a.verified)-Number(b.verified)).map((n) => row(
       n.id,
       n.ngo_name || n.id,
       [n.location, n.verified ? 'Verified' : 'Not verified'],
@@ -104,11 +106,11 @@ export default function AdminPage() {
   const empty = { volunteers: 'No volunteers have signed up.', ngos: 'No NGOs have signed up.' };
 
   return (
-    <div className="min-h-screen bg-[#F7F9FC] text-[#17324F]">
+    <div className="inner admin min-h-screen bg-paper text-carbon">
       <SetuNavbar />
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-extrabold">Verify people</h1>
+          <h1 className="text-2xl font-extrabold">Verification desk</h1>
           <div className="flex gap-2">
             <button type="button" className={`${secondary} inline-flex items-center gap-2`} onClick={load} disabled={isLoading}>
               <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
@@ -127,18 +129,19 @@ export default function AdminPage() {
 
         <div className="flex gap-2 flex-wrap">
           {TABS.map((t) => (
-            <button key={t.key} type="button" onClick={() => setTab(t.key)}
+            <button key={t.key} type="button" aria-pressed={tab===t.key} onClick={() => {setSearch("");setTab(t.key)}}
               className={tab === t.key ? primary : secondary}>
               {t.label} ({waiting[t.key]})
             </button>
           ))}
         </div>
 
-        <div className="bg-white rounded-xl border border-[#E1E8F0]">
+        <input className="w-full border border-line rounded-lg px-4" type="search" aria-label="Search people" placeholder="Search by name, ID or location" value={search} onChange={e=>setSearch(e.target.value)}/>
+        <div className="bg-white rounded-xl border border-line">
           {rows[tab].length ? (
             <ul className="divide-y divide-slate-100">{rows[tab]}</ul>
           ) : (
-            <p className="p-8 text-center text-sm text-[#526277]">{isLoading ? 'Loading...' : empty[tab]}</p>
+            <p className="p-8 text-center text-sm text-muted">{isLoading ? 'Loading...' : search?'No matches. Try a different name or location.':empty[tab]}</p>
           )}
         </div>
       </main>

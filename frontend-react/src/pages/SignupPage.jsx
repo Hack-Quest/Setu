@@ -16,24 +16,24 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F7FB] text-[#17324F] flex flex-col">
+    <div className="inner signup min-h-screen bg-paper text-carbon flex flex-col">
       <SetuNavbar activePage="signup" />
 
-      <main className="flex-1 flex items-start sm:items-center justify-center px-3 sm:px-4 py-6 sm:py-10">
-        <div className="w-full max-w-xl bg-white rounded-2xl border border-[#E1E8F0] shadow-sm p-4 sm:p-7 space-y-5 min-w-0">
+      <main className="access frame"><aside><p className="caption">SETU / Registration</p><h2>Lend a hand.</h2><img src="/images/field.webp" alt=""/></aside>
+        <div className="w-full max-w-xl bg-white rounded-2xl border border-line shadow-sm p-4 sm:p-7 space-y-5 min-w-0">
           <div className="text-center space-y-1">
             <h1 className="text-2xl font-extrabold tracking-tight">Join SETU</h1>
-            <p className="text-sm text-[#526277]">
-              Register as a volunteer responder or bring your NGO on board.
+            <p className="text-sm text-muted">
+              Choose how you want to help.
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 bg-[#F7F9FC] p-1 rounded-xl border border-[#E1E8F0]">
+          <div className="grid grid-cols-2 gap-2 bg-paper p-1 rounded-xl border border-line">
             <button
               type="button"
-              onClick={() => setTab('volunteer')}
+              aria-pressed={tab==='volunteer'} onClick={() => setTab('volunteer')}
               className={`py-2.5 px-3 rounded-lg text-sm font-bold inline-flex items-center justify-center gap-2 transition ${
-                tab === 'volunteer' ? 'bg-[#16877F] text-white' : 'text-[#526277] hover:text-[#17324F]'
+                tab === 'volunteer' ? 'bg-cobalt text-white' : 'text-muted hover:text-carbon'
               }`}
             >
               <Users className="w-4 h-4 shrink-0" />
@@ -41,9 +41,9 @@ export default function SignupPage() {
             </button>
             <button
               type="button"
-              onClick={() => setTab('ngo')}
+              aria-pressed={tab==='ngo'} onClick={() => setTab('ngo')}
               className={`py-2.5 px-3 rounded-lg text-sm font-bold inline-flex items-center justify-center gap-2 transition ${
-                tab === 'ngo' ? 'bg-[#17324F] text-white' : 'text-[#526277] hover:text-[#17324F]'
+                tab === 'ngo' ? 'bg-carbon text-white' : 'text-muted hover:text-carbon'
               }`}
             >
               <Building2 className="w-4 h-4 shrink-0" />
@@ -59,7 +59,7 @@ export default function SignupPage() {
         </div>
       </main>
 
-      <footer className="bg-[#17324F] border-t border-slate-800 py-6 text-xs text-slate-300 mt-auto">
+      <footer className="bg-carbon border-t border-slate-800 py-6 text-xs text-slate-300 mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <SetuLogo variant="dark" iconSize={24} showTagline={false} />
