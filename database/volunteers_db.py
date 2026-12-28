@@ -183,6 +183,11 @@ def save_volunteer(data) -> str:
     return doc_id
 
 
+def is_busy(volunteer: dict) -> bool:
+    """A volunteer takes one task at a time."""
+    return (volunteer.get("active_assignments") or 0) > 0
+
+
 def clean_volunteer(row: dict) -> dict:
     """A row that is safe to pass around: no password hash, dates as text."""
     row.pop("password_hash", None)

@@ -770,8 +770,8 @@ class ApiService {
     });
   }
 
-  static async getAllSupplies() {
-    return this.request('/ngo/supplies');
+  static async getNGOsForReview() {
+    return this.request('/ngo/review');
   }
 
   static async sendOtp(email) {

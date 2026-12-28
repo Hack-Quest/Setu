@@ -1,8 +1,9 @@
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from backend.auth import verify_token, is_admin
 from database.postgres_client import get_db_cursor
 from database.assignments_db import AssignmentConflict, save_assignment
+from database.volunteers_db import is_busy
 
 from notifications.telegram import router as telegram_router
 
@@ -60,10 +61,10 @@ def accept_need(
             status_code=404, detail=f"Volunteer '{resolved_volunteer_id}' not found."
         )
 
-    if not vol.get("available", True) or (vol.get("active_assignments") or 0) >= 3:
+    if not vol.get("available", True):
         raise HTTPException(
             status_code=400,
-            detail=f"Volunteer '{resolved_volunteer_id}' is currently unavailable or has reached maximum active assignments.",
+            detail=f"Volunteer '{resolved_volunteer_id}' is currently unavailable.",
         )
 
     # 3. Check need existence and status
@@ -111,7 +112,10 @@ def accept_need(
     if need_status != "open":
         raise HTTPException(status_code=409, detail="Report is not open")
 
-    # 5. Check eligibility: verified volunteers only, with the right skills
+    # 5. Check eligibility: free, verified, with the right skills
+    if is_busy(vol):
+        raise HTTPException(status_code=400, detail="Finish your current task first.")
+
     if not vol.get("ngo_verified"):
         raise HTTPException(
             status_code=403,
@@ -176,7 +180,8 @@ def get_volunteer_assignments(
 
 
 @router.patch("/{assignment_id}/resolve")
-def resolve(assignment_id: str, token: dict = Depends(verify_token)):
+def resolve(assignment_id: str, background_tasks: BackgroundTasks,
+            token: dict = Depends(verify_token)):
     """
     Volunteer calls this to close a case.
     Marks assignment resolved and frees the volunteer status.
@@ -206,6 +211,10 @@ def resolve(assignment_id: str, token: dict = Depends(verify_token)):
         closed = resolve_assignment(assignment_id, need_id, volunteer_id, ngo_id=ngo_id)
     except AssignmentConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    # This volunteer is free again, so a waiting report may now get someone
+    from backend.routes.match import match_open_needs
+    background_tasks.add_task(match_open_needs)
 
     return {
         "status": "resolved",

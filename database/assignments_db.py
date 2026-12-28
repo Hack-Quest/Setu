@@ -31,15 +31,14 @@ def save_assignment(need_id: str, volunteer_id: str, *, additional=False) -> str
 
         cur.execute(
             """UPDATE volunteers
-               SET active_assignments = COALESCE(active_assignments, 0) + 1,
-                   available = COALESCE(active_assignments, 0) + 1 < 3,
+               SET active_assignments = 1,
                    updated_at = CURRENT_TIMESTAMP
-               WHERE id = %s AND available AND COALESCE(active_assignments, 0) < 3
+               WHERE id = %s AND available AND COALESCE(active_assignments, 0) = 0
                RETURNING id""",
             (volunteer_id,),
         )
         if not cur.fetchone():
-            raise AssignmentConflict("Volunteer at capacity")
+            raise AssignmentConflict("Volunteer is busy with another task")
         cur.execute(
             """INSERT INTO assignments (
                    id, need_id, need_description, need_location, volunteer_id,

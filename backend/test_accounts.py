@@ -65,10 +65,6 @@ def test_only_the_ngo_itself_lists_supplies(role, uid, status):
     assert response.status_code == status
 
 
-def test_every_supply_is_for_admins_only():
-    assert client.get("/ngo/supplies", headers=auth("ngo")).status_code == 403
-
-
 @pytest.mark.parametrize("saved, shown", [
     ("open", "received"), ("assigned", "volunteer_sent"), ("resolved", "done"),
     ("secondary_review", "under_review"), ("rejected", "under_review")])
@@ -93,3 +89,19 @@ def test_pages_are_checked_again_after_an_update(tmp_path):
     for path in ("/", "/status"):
         response = TestClient(site).get(path, headers={"Accept": "text/html"})
         assert response.headers["cache-control"] == "no-cache"
+
+
+def test_admin_sees_an_ngo_in_full_before_verifying():
+    ngo = {"id": "ngo-1", "ngo_name": "N", "reg_number": "DL/1", "phone": "9000000000"}
+    people = [{"id": "a", "ngo_id": "ngo-1", "name": "A", "password_hash": "x"}, {"id": "b"}]
+    supplies = [{"id": "s", "ngo_id": "ngo-1", "item": "Blankets", "quantity": 2}]
+    with patch("backend.routes.ngo.get_all_ngos", return_value=[ngo]), \
+         patch("backend.routes.ngo.get_all_volunteers", return_value=people), \
+         patch("backend.routes.ngo.get_supplies", return_value=supplies), \
+         patch("backend.auth.is_admin_email", return_value=True):
+        shown = client.get("/ngo/review", headers=auth("admin")).json()
+        refused = client.get("/ngo/review", headers=auth("ngo"))
+    assert shown[0]["reg_number"] == "DL/1" and shown[0]["supplies"] == supplies
+    assert [v["id"] for v in shown[0]["volunteers"]] == ["a"]
+    assert "password_hash" not in shown[0]["volunteers"][0]
+    assert refused.status_code == 403

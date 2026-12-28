@@ -2,7 +2,7 @@ import traceback
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from backend.auth import verify_token, require_admin, is_admin, is_admin_email
 from backend.routes.match import match_open_needs
-from database.volunteers_db import save_volunteer, get_available_volunteers, get_all_volunteers, hash_password, set_volunteer_verified
+from database.volunteers_db import save_volunteer, get_available_volunteers, get_all_volunteers, hash_password, set_volunteer_verified, is_busy
 from backend.models import VolunteerInput, NGOVerifyInput
 from database.ngos_db import get_ngo, get_ngo_by_email
 
@@ -120,13 +120,15 @@ def volunteers_to_review(token: dict = Depends(require_admin)):
     Admin only: volunteers who signed up on their own, with the contact
     details needed to check them. NGO-added volunteers follow their NGO.
     """
-    fields = ["id", "name", "email", "phone", "skills", "location", "source", "ngo_verified"]
+    fields = ["id", "name", "email", "phone", "skills", "location", "source", "ngo_verified",
+              "availability", "registered_at", "lat", "lng"]
     shown = []
     for v in get_all_volunteers():
         if v.get("source") == "ngo":
             continue
         ngo = get_ngo(v["ngo_id"]) if v.get("ngo_id") else None
-        shown.append({**{k: v.get(k) for k in fields}, "ngo_name": ngo.get("ngo_name") if ngo else None})
+        shown.append({**{k: v.get(k) for k in fields}, "busy": is_busy(v),
+                      "ngo_name": ngo.get("ngo_name") if ngo else None})
     return shown
 
 
