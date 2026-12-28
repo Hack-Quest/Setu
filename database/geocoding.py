@@ -17,7 +17,7 @@ def get_coordinates(address: str) -> dict:
         for attempt in range(2):
             try:
                 client = googlemaps.Client(key=api_key)
-                result = client.geocode(address)
+                result = client.geocode(address, components={"country": "IN"})
                 
                 if result:
                     loc = result[0]["geometry"]["location"]
@@ -42,7 +42,9 @@ def get_coordinates(address: str) -> dict:
         params = {
             "q": address,
             "format": "json",
-            "limit": 1
+            "limit": 1,
+            # SETU works in India; without this "Orai" is found in Spain
+            "countrycodes": "in",
         }
         headers = {
             "User-Agent": "Setu" 
