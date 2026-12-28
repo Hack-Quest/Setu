@@ -59,7 +59,11 @@ const INITIAL_NGO = {
 };
 
 const inputCls =
-  'w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-[#17324F] placeholder:text-slate-400 focus:bg-white focus:border-[#16877F] focus:ring-2 focus:ring-[#16877F]/25 focus:outline-none';
+  'w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-carbon placeholder:text-slate-400 focus:bg-white focus:border-cobalt focus:ring-2 focus:ring-cobalt/25 focus:outline-none';
+function revealError(element) {
+  element?.scrollIntoView({ block: 'nearest' });
+}
+
 const labelCls = 'block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5';
 
 function toggleInList(list, value) {
@@ -121,7 +125,7 @@ export function EmergencyReportForm({
     e.preventDefault();
     setError(null);
 
-    const digitsOnly = form.reporter_phone.replace(/\D/g, '');
+    const digitsOnly = form.reporter_phone.replace(/[ -]/g, '').replace(/^\+91|^0(?=\d{10}$)/, '');
     if (!form.reporter_name.trim()) {
       setError('Please enter the reporter name.');
       return;
@@ -183,7 +187,7 @@ export function EmergencyReportForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {error && (
-        <div role="alert" className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm space-y-2">
+        <div ref={revealError} role="alert" className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm space-y-2">
           <div className="flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
             <span>{error}</span>
@@ -202,10 +206,10 @@ export function EmergencyReportForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div>
-          <label className={labelCls}>
+          <label htmlFor="report-reporter-name" className={labelCls}>
             Reporter Name <span className="text-red-600">*</span>
           </label>
-          <input
+          <input id="report-reporter-name"
             type="text"
             required
             value={form.reporter_name}
@@ -215,18 +219,18 @@ export function EmergencyReportForm({
           />
         </div>
         <div>
-          <label className={labelCls}>
+          <label htmlFor="report-reporter-phone" className={labelCls}>
             Reporter Phone Number <span className="text-red-600">*</span>
           </label>
           <div className="relative">
             <Phone className="w-4 h-4 absolute left-3 top-3 text-slate-400 pointer-events-none" />
-            <input
+            <input id="report-reporter-phone"
               type="tel"
-              inputMode="numeric"
-              maxLength={10}
+              inputMode="tel"
+              maxLength={20}
               required
               value={form.reporter_phone}
-              onChange={(e) => setForm({ ...form, reporter_phone: e.target.value.replace(/\D/g, '').slice(0, 10) })}
+              onChange={(e) => setForm({ ...form, reporter_phone: e.target.value })}
               placeholder="10-digit mobile number"
               className={`${inputCls} pl-9`}
             />
@@ -244,7 +248,7 @@ export function EmergencyReportForm({
               key={option}
               className={`flex items-start gap-2.5 p-2.5 rounded-xl border text-sm cursor-pointer transition ${
                 form.category === option
-                  ? 'border-[#16877F] bg-teal-50/70 text-[#17324F] font-semibold'
+                  ? 'border-cobalt bg-teal-50/70 text-carbon font-semibold'
                   : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
               }`}
             >
@@ -254,7 +258,7 @@ export function EmergencyReportForm({
                 value={option}
                 checked={form.category === option}
                 onChange={() => setForm({ ...form, category: option })}
-                className="mt-0.5 accent-[#16877F] shrink-0"
+                className="mt-0.5 accent-cobalt shrink-0"
               />
               <span className="leading-snug break-words">{option}</span>
             </label>
@@ -273,10 +277,10 @@ export function EmergencyReportForm({
       </fieldset>
 
       <div>
-        <label className={labelCls}>
+        <label htmlFor="report-description" className={labelCls}>
           Describe the situation in your own words <span className="text-red-600">*</span>
         </label>
-        <textarea
+        <textarea id="report-description"
           ref={descriptionRef}
           rows={3}
           required
@@ -289,10 +293,10 @@ export function EmergencyReportForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <div>
-          <label className={labelCls}>
+          <label htmlFor="report-pincode" className={labelCls}>
             Area Pincode <span className="text-red-600">*</span>
           </label>
-          <input
+          <input id="report-pincode"
             type="text"
             inputMode="numeric"
             required
@@ -303,12 +307,12 @@ export function EmergencyReportForm({
           />
         </div>
         <div className="sm:col-span-2">
-          <label className={labelCls}>
+          <label htmlFor="report-location-text" className={labelCls}>
             Exact Location (Maps link, landmark, or address) <span className="text-red-600">*</span>
           </label>
           <div className="relative">
             <MapPin className="w-4 h-4 absolute left-3 top-3 text-slate-400 pointer-events-none" />
-            <input
+            <input id="report-location-text"
               type="text"
               required
               value={form.location_text}
@@ -321,7 +325,7 @@ export function EmergencyReportForm({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs">
-        <span className="text-[#526277] font-medium break-all">
+        <span className="text-muted font-medium break-all">
           {form.lat != null && form.lng != null
             ? `Check the address above. GPS point: ${form.lat}, ${form.lng}`
             : 'Optional: attach browser GPS coordinates (lat / lng).'}
@@ -340,7 +344,7 @@ export function EmergencyReportForm({
             type="button"
             disabled={isLocating}
             onClick={handleUseMyLocation}
-            className="font-bold text-[#16877F] hover:underline disabled:opacity-60 whitespace-nowrap"
+            className="font-bold text-cobalt hover:underline disabled:opacity-60 whitespace-nowrap"
           >
             {isLocating ? 'Locating...' : 'Use my location'}
           </button>
@@ -352,7 +356,7 @@ export function EmergencyReportForm({
           <button
             type="button"
             onClick={onCancel}
-            className="min-h-[44px] px-5 py-2.5 rounded-xl border border-slate-300 text-[#526277] hover:bg-slate-50 font-semibold text-sm transition"
+            className="min-h-[44px] px-5 py-2.5 rounded-xl border border-slate-300 text-muted hover:bg-slate-50 font-semibold text-sm transition"
           >
             Cancel
           </button>
@@ -447,7 +451,7 @@ export function VolunteerSignupForm({ onSuccess }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-3.5">
       {error && (
-        <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm flex items-start gap-2">
+        <div ref={revealError} role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
           <span>{error}</span>
         </div>
@@ -458,16 +462,16 @@ export function VolunteerSignupForm({ onSuccess }) {
           <Clock className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
           <div className="space-y-0.5">
             <div className="font-bold">Awaiting Verification</div>
-            <p className="text-xs sm:text-sm leading-snug">{confirmation}</p>
+            <p className="text-sm leading-snug">{confirmation}</p>
           </div>
         </div>
       )}
 
       <div>
-        <label className={labelCls}>
+        <label htmlFor="volunteer-name" className={labelCls}>
           Full Name <span className="text-red-600">*</span>
         </label>
-        <input
+        <input id="volunteer-name"
           required
           type="text"
           value={form.name}
@@ -479,10 +483,10 @@ export function VolunteerSignupForm({ onSuccess }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div>
-          <label className={labelCls}>
+          <label htmlFor="volunteer-email" className={labelCls}>
             Email <span className="text-red-600">*</span>
           </label>
-          <input
+          <input id="volunteer-email"
             required
             type="email"
             value={form.email}
@@ -492,10 +496,10 @@ export function VolunteerSignupForm({ onSuccess }) {
           />
         </div>
         <div>
-          <label className={labelCls}>
+          <label htmlFor="volunteer-phone" className={labelCls}>
             Phone Number <span className="text-red-600">*</span>
           </label>
-          <input
+          <input id="volunteer-phone"
             required
             type="tel"
             value={form.phone}
@@ -507,10 +511,10 @@ export function VolunteerSignupForm({ onSuccess }) {
       </div>
 
       <div>
-        <label className={labelCls}>
+        <label htmlFor="volunteer-password" className={labelCls}>
           Password <span className="text-red-600">*</span>
         </label>
-        <input
+        <input id="volunteer-password"
           required
           type="password"
           minLength={6}
@@ -533,7 +537,7 @@ export function VolunteerSignupForm({ onSuccess }) {
                 key={skill}
                 className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-sm cursor-pointer transition ${
                   checked
-                    ? 'border-[#16877F] bg-teal-50/70 text-[#17324F] font-semibold'
+                    ? 'border-cobalt bg-teal-50/70 text-carbon font-semibold'
                     : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
                 }`}
               >
@@ -543,7 +547,7 @@ export function VolunteerSignupForm({ onSuccess }) {
                   onChange={() =>
                     setForm({ ...form, skills: toggleInList(form.skills, skill) })
                   }
-                  className="accent-[#16877F] shrink-0"
+                  className="accent-cobalt shrink-0"
                 />
                 <span className="leading-snug">{skill}</span>
               </label>
@@ -563,10 +567,10 @@ export function VolunteerSignupForm({ onSuccess }) {
       </fieldset>
 
       <div>
-        <label className={labelCls}>
+        <label htmlFor="volunteer-location" className={labelCls}>
           Your City/Area <span className="text-red-600">*</span>
         </label>
-        <input
+        <input id="volunteer-location"
           required
           type="text"
           value={form.location}
@@ -586,7 +590,7 @@ export function VolunteerSignupForm({ onSuccess }) {
               key={opt.value}
               className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-sm cursor-pointer transition ${
                 form.availability === opt.value
-                  ? 'border-[#16877F] bg-teal-50/70 text-[#17324F] font-semibold'
+                  ? 'border-cobalt bg-teal-50/70 text-carbon font-semibold'
                   : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
               }`}
             >
@@ -596,7 +600,7 @@ export function VolunteerSignupForm({ onSuccess }) {
                 value={opt.value}
                 checked={form.availability === opt.value}
                 onChange={() => setForm({ ...form, availability: opt.value })}
-                className="accent-[#16877F] shrink-0"
+                className="accent-cobalt shrink-0"
               />
               <span>{opt.label}</span>
             </label>
@@ -605,8 +609,8 @@ export function VolunteerSignupForm({ onSuccess }) {
       </fieldset>
 
       <div>
-        <label className={labelCls}>NGO Code (Optional)</label>
-        <input
+        <label htmlFor="volunteer-ngo-id" className={labelCls}>NGO Code (Optional)</label>
+        <input id="volunteer-ngo-id"
           type="text"
           value={form.ngo_id}
           onChange={(e) => setForm({ ...form, ngo_id: e.target.value })}
@@ -618,7 +622,7 @@ export function VolunteerSignupForm({ onSuccess }) {
       <button
         type="submit"
         disabled={isSubmitting}
-        className="w-full min-h-[46px] px-5 py-2.5 bg-[#16877F] hover:bg-teal-800 disabled:opacity-60 text-white font-bold text-sm rounded-xl inline-flex items-center justify-center gap-2 transition"
+        className="w-full min-h-[46px] px-5 py-2.5 bg-cobalt hover:bg-teal-800 disabled:opacity-60 text-white font-bold text-sm rounded-xl inline-flex items-center justify-center gap-2 transition"
       >
         {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
         <span>{isSubmitting ? 'Registering...' : 'Register as Volunteer'}</span>
@@ -628,7 +632,7 @@ export function VolunteerSignupForm({ onSuccess }) {
         href={GOOGLE_FORMS.volunteer}
         target="_blank"
         rel="noopener noreferrer"
-        className="w-full py-1.5 text-xs font-semibold text-[#526277] hover:text-[#17324F] inline-flex items-center justify-center gap-1"
+        className="w-full py-1.5 text-xs font-semibold text-muted hover:text-carbon inline-flex items-center justify-center gap-1"
       >
         <span>Or use the Google Form instead</span>
         <ExternalLink className="w-3.5 h-3.5" />
@@ -728,7 +732,7 @@ export function NgoSignupForm({ onSuccess }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-3.5">
       {error && (
-        <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm flex items-start gap-2">
+        <div ref={revealError} role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
           <span>{error}</span>
         </div>
@@ -742,16 +746,16 @@ export function NgoSignupForm({ onSuccess }) {
               <Clock className="w-3.5 h-3.5" />
               <span>Awaiting Verification</span>
             </div>
-            <p className="text-xs sm:text-sm leading-snug">{success}</p>
+            <p className="text-sm leading-snug">{success}</p>
           </div>
         </div>
       )}
 
       <div>
-        <label className={labelCls}>
+        <label htmlFor="ngo-ngo-name" className={labelCls}>
           NGO Name <span className="text-red-600">*</span>
         </label>
-        <input
+        <input id="ngo-ngo-name"
           required
           type="text"
           value={form.ngo_name}
@@ -762,10 +766,10 @@ export function NgoSignupForm({ onSuccess }) {
       </div>
 
       <div>
-        <label className={labelCls}>
+        <label htmlFor="ngo-reg-number" className={labelCls}>
           Registration Number (Darpan ID) <span className="text-red-600">*</span>
         </label>
-        <input
+        <input id="ngo-reg-number"
           required
           type="text"
           value={form.reg_number}
@@ -785,7 +789,7 @@ export function NgoSignupForm({ onSuccess }) {
               key={opt}
               className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-sm cursor-pointer transition ${
                 form.legal_structure === opt
-                  ? 'border-[#17324F] bg-slate-100 text-[#17324F] font-semibold'
+                  ? 'border-carbon bg-slate-100 text-carbon font-semibold'
                   : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
               }`}
             >
@@ -795,7 +799,7 @@ export function NgoSignupForm({ onSuccess }) {
                 value={opt}
                 checked={form.legal_structure === opt}
                 onChange={() => setForm({ ...form, legal_structure: opt })}
-                className="accent-[#17324F] shrink-0"
+                className="accent-carbon shrink-0"
               />
               <span className="leading-snug">{opt}</span>
             </label>
@@ -815,10 +819,10 @@ export function NgoSignupForm({ onSuccess }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div>
-          <label className={labelCls}>
+          <label htmlFor="ngo-email" className={labelCls}>
             Email Address <span className="text-red-600">*</span>
           </label>
-          <input
+          <input id="ngo-email"
             required
             type="email"
             value={form.email}
@@ -828,10 +832,10 @@ export function NgoSignupForm({ onSuccess }) {
           />
         </div>
         <div>
-          <label className={labelCls}>
+          <label htmlFor="ngo-phone" className={labelCls}>
             Contact Number (Primary) <span className="text-red-600">*</span>
           </label>
-          <input
+          <input id="ngo-phone"
             required
             type="tel"
             value={form.phone}
@@ -854,7 +858,7 @@ export function NgoSignupForm({ onSuccess }) {
                 key={area}
                 className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-sm cursor-pointer transition ${
                   checked
-                    ? 'border-[#17324F] bg-slate-100 text-[#17324F] font-semibold'
+                    ? 'border-carbon bg-slate-100 text-carbon font-semibold'
                     : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
                 }`}
               >
@@ -864,7 +868,7 @@ export function NgoSignupForm({ onSuccess }) {
                   onChange={() =>
                     setForm({ ...form, focus_areas: toggleInList(form.focus_areas, area) })
                   }
-                  className="accent-[#17324F] shrink-0"
+                  className="accent-carbon shrink-0"
                 />
                 <span className="leading-snug">{area}</span>
               </label>
@@ -893,7 +897,7 @@ export function NgoSignupForm({ onSuccess }) {
               key={level}
               className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-sm cursor-pointer transition ${
                 form.operation_level === level
-                  ? 'border-[#17324F] bg-slate-100 text-[#17324F] font-semibold'
+                  ? 'border-carbon bg-slate-100 text-carbon font-semibold'
                   : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
               }`}
             >
@@ -903,7 +907,7 @@ export function NgoSignupForm({ onSuccess }) {
                 value={level}
                 checked={form.operation_level === level}
                 onChange={() => setForm({ ...form, operation_level: level })}
-                className="accent-[#17324F] shrink-0"
+                className="accent-carbon shrink-0"
               />
               <span className="leading-snug">{level}</span>
             </label>
@@ -913,10 +917,10 @@ export function NgoSignupForm({ onSuccess }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div>
-          <label className={labelCls}>
+          <label htmlFor="ngo-volunteer-count" className={labelCls}>
             Total Number of Pre-Verified Volunteers <span className="text-red-600">*</span>
           </label>
-          <input
+          <input id="ngo-volunteer-count"
             required
             type="number"
             min="0"
@@ -928,10 +932,10 @@ export function NgoSignupForm({ onSuccess }) {
           />
         </div>
         <div>
-          <label className={labelCls}>
+          <label htmlFor="ngo-location" className={labelCls}>
             Location <span className="text-red-600">*</span>
           </label>
-          <input
+          <input id="ngo-location"
             required
             type="text"
             value={form.location}
@@ -945,7 +949,7 @@ export function NgoSignupForm({ onSuccess }) {
       <button
         type="submit"
         disabled={isSubmitting}
-        className="w-full min-h-[46px] px-5 py-2.5 bg-[#17324F] hover:bg-[#0E2338] disabled:opacity-60 text-white font-bold text-sm rounded-xl inline-flex items-center justify-center gap-2 transition"
+        className="w-full min-h-[46px] px-5 py-2.5 bg-carbon hover:bg-carbon disabled:opacity-60 text-white font-bold text-sm rounded-xl inline-flex items-center justify-center gap-2 transition"
       >
         {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
         <span>{isSubmitting ? 'Registering...' : 'Register NGO'}</span>
@@ -955,7 +959,7 @@ export function NgoSignupForm({ onSuccess }) {
         href={GOOGLE_FORMS.ngo}
         target="_blank"
         rel="noopener noreferrer"
-        className="w-full py-1.5 text-xs font-semibold text-[#526277] hover:text-[#17324F] inline-flex items-center justify-center gap-1"
+        className="w-full py-1.5 text-xs font-semibold text-muted hover:text-carbon inline-flex items-center justify-center gap-1"
       >
         <span>Or use the Google Form instead</span>
         <ExternalLink className="w-3.5 h-3.5" />

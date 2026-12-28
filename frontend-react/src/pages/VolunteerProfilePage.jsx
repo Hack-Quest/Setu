@@ -144,7 +144,7 @@ export default function VolunteerProfilePage() {
   const customSkills = getCustomVolunteerSkills(volunteer?.skills);
 
   return (
-    <div className="min-h-screen bg-[#F7F9FC] text-[#17324F] antialiased flex flex-col font-sans">
+    <div className="inner volunteerprofile min-h-screen bg-paper text-carbon antialiased flex flex-col font-sans">
       {toast && (
         <div
           role="status"
@@ -171,23 +171,23 @@ export default function VolunteerProfilePage() {
       <SetuNavbar activePage="volunteer-profile" />
 
       {/* Compact Dark Toolbar */}
-      <div className="bg-[#17324F] text-white border-b border-slate-800 min-h-[44px] py-1.5 px-4 sm:px-6 flex items-center shadow-sm">
+      <div className="bg-carbon text-white border-b border-slate-800 min-h-[44px] py-1.5 px-4 sm:px-6 flex items-center shadow-sm">
         <div className="max-w-7xl mx-auto w-full flex items-center justify-between gap-2 flex-wrap">
           <Link
             to="/volunteer-dashboard"
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-teal-300 hover:text-white transition whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-teal-300 hover:text-white transition whitespace-nowrap"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
             <span>Back to My Tasks</span>
           </Link>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0 max-w-full">
             {isMock && volunteers.length > 0 && (
               <select
                 aria-label="Select volunteer"
                 value={selectedVolunteerId}
                 onChange={(e) => handleSelectActor(e.target.value)}
-                className="bg-slate-800 text-white border border-slate-600 rounded-md px-2 py-0.5 text-xs font-semibold h-7"
+                className="min-w-0 bg-slate-800 text-white border border-slate-600 rounded-md px-2 py-0.5 text-xs font-semibold h-7"
               >
                 {volunteers.map((v) => (
                   <option key={v.id} value={v.id}>
@@ -211,15 +211,15 @@ export default function VolunteerProfilePage() {
 
       <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 w-full space-y-5">
         {/* Profile Overview Card */}
-        <section className="bg-[#EEF3F8] rounded-2xl border border-[#D5E0EB] shadow-sm p-5 sm:p-6">
+        <section className="bg-white rounded-2xl border border-line shadow-sm p-5 sm:p-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
             <div className="flex items-start sm:items-center gap-4 min-w-0">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-teal-700 text-white flex items-center justify-center text-2xl sm:text-3xl font-black shadow-md shrink-0">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-teal-700 text-white flex items-center justify-center text-2xl sm:text-3xl font-black shadow-sm shrink-0">
                 {volunteer?.name ? volunteer.name.charAt(0).toUpperCase() : 'V'}
               </div>
               <div className="space-y-1.5 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-2xl sm:text-3xl font-bold text-[#17324F] tracking-tight break-words">
+                  <h1 className="text-2xl sm:text-3xl font-bold text-carbon tracking-tight break-words">
                     {volunteer?.name || 'Volunteer'}
                   </h1>
                   {(volunteer?.ngo_verified || volunteer?.verified) ? (
@@ -233,22 +233,22 @@ export default function VolunteerProfilePage() {
                       <span>Awaiting Verification</span>
                     </span>
                   )}
-                  <span className="font-mono text-xs bg-white text-[#17324F] px-2.5 py-1 rounded-lg border border-[#D5E0EB] font-bold">
+                  <span className="font-mono text-xs bg-white text-carbon px-2.5 py-1 rounded-lg border border-line font-bold">
                     {selectedVolunteerId}
                   </span>
                 </div>
-                <p className="text-sm font-medium text-[#526277]">
+                <p className="text-sm font-medium text-muted">
                   {volunteer?.role_title || 'Volunteer'}
                   {volunteer?.location ? ` • Base: ${volunteer.location}` : ''}
                 </p>
                 <div className="pt-1 flex items-center gap-3 max-w-sm">
-                  <div className="flex-1 bg-white rounded-full h-2 overflow-hidden border border-[#D5E0EB]">
+                  <div className="flex-1 bg-white rounded-full h-2 overflow-hidden border border-line">
                     <div
-                      className="bg-[#16877F] h-full rounded-full transition-all duration-500"
+                      className="bg-cobalt h-full rounded-full transition-all duration-500"
                       style={{ width: `${completionPercent}%` }}
                     />
                   </div>
-                  <span className="text-xs font-bold text-[#17324F] whitespace-nowrap">
+                  <span className="text-xs font-bold text-carbon whitespace-nowrap">
                     {completionPercent}% Complete
                   </span>
                 </div>
@@ -263,7 +263,7 @@ export default function VolunteerProfilePage() {
                 className={`px-5 py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2.5 border transition shadow-sm ${
                   volunteer?.available
                     ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700'
-                    : 'bg-white hover:bg-slate-50 text-[#17324F] border-[#D5E0EB]'
+                    : 'bg-white hover:bg-slate-50 text-carbon border-line'
                 }`}
               >
                 <span className={`w-2.5 h-2.5 rounded-full ${volunteer?.available ? 'bg-white animate-pulse' : 'bg-slate-400'}`} />
@@ -275,53 +275,53 @@ export default function VolunteerProfilePage() {
 
         {/* Details Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <section className="bg-[#EEF3F8] rounded-2xl border border-[#D5E0EB] shadow-sm overflow-hidden">
-            <div className="p-5 border-b border-[#D5E0EB] flex items-center justify-between gap-2">
-              <h2 className="text-lg font-bold text-[#17324F] flex items-center gap-2">
+          <section className="bg-white rounded-2xl border border-line shadow-sm overflow-hidden">
+            <div className="p-5 border-b border-line flex items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-carbon flex items-center gap-2">
                 <Users className="w-5 h-5 text-teal-700" />
                 <span>Your details</span>
               </h2>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded bg-white text-[#526277] border border-[#D5E0EB]">
-                Backend Record
+              <span className="text-xs font-semibold px-2 py-0.5 rounded bg-white text-muted border border-line">
+                Volunteer record
               </span>
             </div>
             <div className="p-5 space-y-4 bg-white">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#D5E0EB]">
-                  <span className="text-xs font-medium text-[#526277] block">Full Name</span>
-                  <strong className="text-sm font-bold text-[#17324F] mt-0.5 block">{volunteer?.name || '—'}</strong>
+                <div className="p-3.5 rounded-xl bg-paper border border-line">
+                  <span className="text-xs font-medium text-muted block">Full Name</span>
+                  <strong className="text-sm font-bold text-carbon mt-0.5 block">{volunteer?.name || '—'}</strong>
                 </div>
-                <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#D5E0EB]">
-                  <span className="text-xs font-medium text-[#526277] block">Contact Phone</span>
+                <div className="p-3.5 rounded-xl bg-paper border border-line">
+                  <span className="text-xs font-medium text-muted block">Contact Phone</span>
                   {volunteer?.phone ? (
                     <a href={`tel:${volunteer.phone}`} className="text-sm font-bold text-teal-700 hover:underline flex items-center gap-1.5 mt-0.5">
                       <Phone className="w-3.5 h-3.5 shrink-0" />
                       <span>{volunteer.phone}</span>
                     </a>
                   ) : (
-                    <strong className="text-sm font-medium text-[#526277] mt-0.5 block">Not shown publicly</strong>
+                    <strong className="text-sm font-medium text-muted mt-0.5 block">Not shown publicly</strong>
                   )}
                 </div>
-                <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#D5E0EB] sm:col-span-2">
-                  <span className="text-xs font-medium text-[#526277] block">Official Email</span>
+                <div className="p-3.5 rounded-xl bg-paper border border-line sm:col-span-2">
+                  <span className="text-xs font-medium text-muted block">Official Email</span>
                   {(volunteer?.email || localStorage.getItem('auth_email')) ? (
-                    <span className="text-sm font-bold text-[#17324F] flex items-center gap-1.5 mt-0.5 break-all">
+                    <span className="text-sm font-bold text-carbon flex items-center gap-1.5 mt-0.5 break-all">
                       <Mail className="w-3.5 h-3.5 shrink-0 text-teal-700" />
                       <span>{volunteer?.email || localStorage.getItem('auth_email')}</span>
                     </span>
                   ) : (
-                    <strong className="text-sm font-medium text-[#526277] mt-0.5 block">Not provided</strong>
+                    <strong className="text-sm font-medium text-muted mt-0.5 block">Not provided</strong>
                   )}
                 </div>
               </div>
-              <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#D5E0EB]">
-                <span className="text-xs font-medium text-[#526277] block">Base Location</span>
+              <div className="p-3.5 rounded-xl bg-paper border border-line">
+                <span className="text-xs font-medium text-muted block">Base Location</span>
                 <div className="flex items-start gap-2 mt-1">
                   <MapPin className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
                   <div>
-                    <strong className="text-sm font-bold text-[#17324F]">{volunteer?.location || 'Not provided'}</strong>
+                    <strong className="text-sm font-bold text-carbon">{volunteer?.location || 'Not provided'}</strong>
                     {volLat != null && volLng != null && (
-                      <span className="text-xs text-[#526277] block font-mono mt-0.5">
+                      <span className="text-xs text-muted block font-mono mt-0.5">
                         GPS: {Number(volLat).toFixed(4)}, {Number(volLng).toFixed(4)}
                       </span>
                     )}
@@ -331,38 +331,38 @@ export default function VolunteerProfilePage() {
             </div>
           </section>
 
-          <section className="bg-[#EEF3F8] rounded-2xl border border-[#D5E0EB] shadow-sm overflow-hidden">
-            <div className="p-5 border-b border-[#D5E0EB] flex items-center justify-between gap-2">
-              <h2 className="text-lg font-bold text-[#17324F] flex items-center gap-2">
+          <section className="bg-white rounded-2xl border border-line shadow-sm overflow-hidden">
+            <div className="p-5 border-b border-line flex items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-carbon flex items-center gap-2">
                 <Truck className="w-5 h-5 text-teal-700" />
                 <span>Status &amp; Verification</span>
               </h2>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded bg-white text-[#526277] border border-[#D5E0EB]">
+              <span className="text-xs font-semibold px-2 py-0.5 rounded bg-white text-muted border border-line">
                 Read-Only
               </span>
             </div>
             <div className="p-5 space-y-4 bg-white">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#D5E0EB]">
-                  <span className="text-xs font-medium text-[#526277] block">Availability</span>
+                <div className="p-3.5 rounded-xl bg-paper border border-line">
+                  <span className="text-xs font-medium text-muted block">Availability</span>
                   <div className="flex items-center gap-1.5 mt-0.5">
                     <span className={`w-2 h-2 rounded-full ${volunteer?.available ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-                    <strong className="text-sm font-bold text-[#17324F]">
+                    <strong className="text-sm font-bold text-carbon">
                       {volunteer?.available ? 'Available on Call' : 'Standby'}
                     </strong>
                   </div>
                 </div>
-                <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#D5E0EB]">
-                  <span className="text-xs font-medium text-[#526277] block">NGO Affiliation</span>
-                  <strong className="text-sm font-bold text-[#17324F] mt-0.5 block font-mono break-all">
+                <div className="p-3.5 rounded-xl bg-paper border border-line">
+                  <span className="text-xs font-medium text-muted block">NGO Affiliation</span>
+                  <strong className="text-sm font-bold text-carbon mt-0.5 block font-mono break-all">
                     {volunteer?.ngo_id || 'Independent'}
                   </strong>
                 </div>
               </div>
               {volunteer?.vehicle && (
-                <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#D5E0EB]">
-                  <span className="text-xs font-medium text-[#526277] block">Registered Vehicle</span>
-                  <strong className="text-sm font-bold text-[#17324F] mt-0.5 block">{volunteer.vehicle}</strong>
+                <div className="p-3.5 rounded-xl bg-paper border border-line">
+                  <span className="text-xs font-medium text-muted block">Registered Vehicle</span>
+                  <strong className="text-sm font-bold text-carbon mt-0.5 block">{volunteer.vehicle}</strong>
                 </div>
               )}
               {!(volunteer?.ngo_verified || volunteer?.verified) && (
@@ -373,7 +373,7 @@ export default function VolunteerProfilePage() {
                   </span>
                 </div>
               )}
-              <div className="p-3 rounded-xl bg-slate-50 border border-[#D5E0EB] flex items-start gap-2.5 text-xs text-[#526277]">
+              <div className="p-3 rounded-xl bg-slate-50 border border-line flex items-start gap-2.5 text-xs text-muted">
                 <Lock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                 <span>
                   To maintain trust in disaster coordination, identity and verification fields are managed by your NGO coordinator and administrators.
@@ -384,18 +384,18 @@ export default function VolunteerProfilePage() {
         </div>
 
         {/* Skills */}
-        <section className="bg-[#EEF3F8] rounded-2xl border border-[#D5E0EB] shadow-sm overflow-hidden">
-          <div className="p-5 border-b border-[#D5E0EB] flex items-center justify-between gap-2 flex-wrap">
+        <section className="bg-white rounded-2xl border border-line shadow-sm overflow-hidden">
+          <div className="p-5 border-b border-line flex items-center justify-between gap-2 flex-wrap">
             <div>
-              <h2 className="text-lg font-bold text-[#17324F] flex items-center gap-2">
+              <h2 className="text-lg font-bold text-carbon flex items-center gap-2">
                 <Award className="w-5 h-5 text-teal-700" />
                 <span>Skills &amp; Disaster Response Capabilities</span>
               </h2>
-              <p className="text-xs sm:text-sm text-[#526277] mt-0.5">
+              <p className="text-sm text-muted mt-0.5">
                 Capabilities matched by the SETU dispatch engine.
               </p>
             </div>
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white text-[#17324F] border border-[#D5E0EB]">
+            <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white text-carbon border border-line">
               {volunteer?.skills?.length || 0} Registered
             </span>
           </div>
@@ -408,24 +408,24 @@ export default function VolunteerProfilePage() {
                     key={sk.id}
                     className={`p-4 rounded-xl border transition min-w-0 ${
                       isPossessed
-                        ? 'bg-[#E8F7F3] border-[#8DD9CA] text-[#17324F]'
+                        ? 'bg-[#E8F7F3] border-[#8DD9CA] text-carbon'
                         : 'bg-slate-50/70 border-slate-200 text-slate-600'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="font-bold text-sm text-[#17324F] break-words">{sk.id}</span>
+                      <span className="font-bold text-sm text-carbon break-words">{sk.id}</span>
                       {isPossessed ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-teal-100 text-[#087653] shrink-0 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded bg-teal-100 text-[#087653] shrink-0 whitespace-nowrap">
                           <CheckCircle2 className="w-3 h-3" />
                           Registered
                         </span>
                       ) : (
-                        <span className="text-[11px] text-slate-600 bg-slate-200/70 px-2 py-0.5 rounded font-semibold shrink-0 whitespace-nowrap">
+                        <span className="text-xs text-slate-600 bg-slate-200/70 px-2 py-0.5 rounded font-semibold shrink-0 whitespace-nowrap">
                           Not listed
                         </span>
                       )}
                     </div>
-                    <p className="text-xs mt-1.5 leading-relaxed text-[#526277]">{sk.description}</p>
+                    <p className="text-xs mt-1.5 leading-relaxed text-muted">{sk.description}</p>
                   </div>
                 );
               })}
@@ -433,16 +433,16 @@ export default function VolunteerProfilePage() {
               {customSkills.map((skill) => (
                 <div
                   key={skill}
-                  className="p-4 rounded-xl border transition min-w-0 bg-[#E8F7F3] border-[#8DD9CA] text-[#17324F]"
+                  className="p-4 rounded-xl border transition min-w-0 bg-[#E8F7F3] border-[#8DD9CA] text-carbon"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-bold text-sm text-[#17324F] break-words">{skill}</span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-teal-100 text-[#087653] shrink-0 whitespace-nowrap">
+                    <span className="font-bold text-sm text-carbon break-words">{skill}</span>
+                    <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded bg-teal-100 text-[#087653] shrink-0 whitespace-nowrap">
                       <CheckCircle2 className="w-3 h-3" />
                       Custom Skill
                     </span>
                   </div>
-                  <p className="text-xs mt-1.5 leading-relaxed text-[#526277]">
+                  <p className="text-xs mt-1.5 leading-relaxed text-muted">
                     Additional skill provided during volunteer registration.
                   </p>
                 </div>
@@ -452,14 +452,14 @@ export default function VolunteerProfilePage() {
         </section>
 
         {/* Mission History */}
-        <section className="bg-[#EEF3F8] rounded-2xl border border-[#D5E0EB] shadow-sm overflow-hidden">
-          <div className="p-5 border-b border-[#D5E0EB] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <section className="bg-white rounded-2xl border border-line shadow-sm overflow-hidden">
+          <div className="p-5 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-[#17324F] flex items-center gap-2">
+              <h2 className="text-lg font-bold text-carbon flex items-center gap-2">
                 <Package className="w-5 h-5 text-teal-700" />
                 <span>Assignment &amp; Activity History</span>
               </h2>
-              <p className="text-xs sm:text-sm text-[#526277] mt-0.5">
+              <p className="text-sm text-muted mt-0.5">
                 Emergency relief dispatches routed to this responder.
               </p>
             </div>
@@ -486,26 +486,26 @@ export default function VolunteerProfilePage() {
             </div>
 
             {assignments.length === 0 ? (
-              <div className="p-8 text-center text-[#526277] bg-[#F7F9FC] rounded-xl border border-[#D5E0EB]">
+              <div className="p-8 text-center text-muted bg-paper rounded-xl border border-line">
                 <Package className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                 <p className="font-semibold text-sm">No assignments on record yet.</p>
               </div>
             ) : (
-              <div className="divide-y divide-[#D5E0EB] border border-[#D5E0EB] rounded-xl overflow-hidden bg-white">
+              <div className="divide-y divide-line border border-line rounded-xl overflow-hidden bg-white">
                 {assignments.slice(0, 5).map((assignment) => {
                   const isDelivered = assignment.status === 'resolved';
                   return (
                     <div key={assignment.assignment_id || assignment.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono text-xs font-bold bg-[#17324F] text-white px-2 py-0.5 rounded">
+                          <span className="font-mono text-xs font-bold bg-carbon text-white px-2 py-0.5 rounded">
                             {assignment.assignment_id || assignment.id}
                           </span>
-                          <span className="text-xs font-semibold text-[#17324F]">
+                          <span className="text-xs font-semibold text-carbon">
                             {assignment.supplies || assignment.summary_en || assignment.description || assignment.need?.item || 'Emergency assignment'}
                           </span>
                         </div>
-                        <div className="flex items-center gap-2 text-xs text-[#526277]">
+                        <div className="flex items-center gap-2 text-xs text-muted">
                           <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                           <span>{assignment.destination || assignment.location_text || assignment.need?.location_text || 'Relief Location'}</span>
                         </div>
@@ -532,7 +532,7 @@ export default function VolunteerProfilePage() {
         </section>
       </main>
 
-      <footer className="bg-[#17324F] border-t border-slate-800 py-6 text-xs text-slate-300 mt-auto">
+      <footer className="bg-carbon border-t border-slate-800 py-6 text-xs text-slate-300 mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <SetuLogo variant="dark" iconSize={24} showTagline={false} />

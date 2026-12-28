@@ -11,7 +11,7 @@ const STAGES = [
   { key: 'open', label: 'Waiting for a volunteer', help: 'No suitable volunteer is free yet.',
     statuses: ['open'], accent: 'text-red-700' },
   { key: 'assigned', label: 'Volunteer sent', help: 'Help is on the way.',
-    statuses: ['assigned', 'accepted'], accent: 'text-[#16877F]' },
+    statuses: ['assigned', 'accepted'], accent: 'text-cobalt' },
   { key: 'resolved', label: 'Done', help: 'Closed by the volunteer.',
     statuses: ['resolved'], accent: 'text-slate-600' },
 ];
@@ -80,20 +80,20 @@ export default function DashboardPage() {
     || STAGES[0];
   const words = search.trim().toLowerCase();
   const shown = (words ? reports : inStage(current))
-    .filter((r) => `${r.description} ${r.location_text} ${r.category}`.toLowerCase().includes(words))
+    .filter((r) => `${r.id} ${r.description} ${r.location_text} ${r.category}`.toLowerCase().includes(words))
     .sort((a, b) => severityOf(a).rank - severityOf(b).rank
       || String(b.timestamp).localeCompare(String(a.timestamp)));
 
   const button = 'px-4 py-2 rounded-lg text-sm font-bold disabled:opacity-60';
 
   return (
-    <div className="min-h-screen bg-[#F7F9FC] text-[#17324F]">
+    <div className="inner dashboard min-h-screen bg-paper text-carbon">
       <SetuNavbar activePage="dashboard" />
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-5">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold">Coordinator</h1>
-            <p className="text-sm text-[#526277]">The list updates every 30 seconds.</p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold">Report queue</h1>
+            <p className="text-sm text-muted">Coordinator workspace · Updates every 30 seconds</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={load} disabled={isLoading}
@@ -106,7 +106,7 @@ export default function DashboardPage() {
               Verify people
             </Link>
             <button type="button" disabled={busy === 'match'}
-              className={`${button} bg-[#16877F] hover:bg-teal-800 text-white`}
+              className={`${button} bg-cobalt hover:bg-teal-800 text-white`}
               onClick={() => act('match', () => ApiService.runMatch(),
                 (data) => `Sent volunteers to ${data?.total_matches_made ?? 0} of ${data?.total_needs_processed ?? 0} waiting reports.`)}>
               Find volunteers
@@ -114,12 +114,12 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="stages grid grid-cols-2 lg:grid-cols-4 gap-3">
           {STAGES.map((s) => (
             <button key={s.key} type="button" aria-pressed={!words && current.key === s.key}
               onClick={() => { setStage(s.key); setSearch(''); }}
               className={`text-left bg-white rounded-xl p-4 border-2 transition ${
-                !words && current.key === s.key ? 'border-[#16877F] shadow-md' : 'border-[#E1E8F0] hover:border-slate-400'
+                !words && current.key === s.key ? 'border-cobalt shadow-sm' : 'border-line hover:border-slate-400'
               }`}>
               <span className={`block text-3xl font-extrabold ${s.accent}`}>{inStage(s).length}</span>
               <span className="block text-sm font-bold">{s.label}</span>
@@ -128,7 +128,7 @@ export default function DashboardPage() {
         </div>
 
         <input type="search" value={search} onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search all reports by place or words" aria-label="Search all reports"
+          placeholder="Search all stages by ID, place or keyword" aria-label="Search all reports"
           className="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-lg text-sm" />
 
         {notice && (
@@ -141,40 +141,40 @@ export default function DashboardPage() {
 
         <div>
           <h2 className="text-lg font-bold">{words ? 'Search results' : current.label}</h2>
-          {!words && <p className="text-sm text-[#526277]">{current.help} Most urgent first.</p>}
+          {!words && <p className="text-sm text-muted">{current.help} Most urgent first.</p>}
         </div>
 
-        <ul className="space-y-3">
+        <ul className="queue space-y-3">
           {shown.map((r) => {
             const stageOfReport = STAGES.find((s) => s.statuses.includes(r.status));
             const map = r.lat != null && r.lng != null
               ? `https://www.openstreetmap.org/?mlat=${r.lat}&mlon=${r.lng}#map=16/${r.lat}/${r.lng}` : null;
             return (
-              <li key={r.id} className={`bg-white rounded-xl border border-[#E1E8F0] border-l-4 ${severityOf(r).bar} p-4 sm:p-5 space-y-3`}>
+              <li key={r.id} className={`bg-white rounded-xl border border-line border-l-4 ${severityOf(r).bar} p-4 sm:p-5 space-y-3`}>
                 <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
                   <span className={`px-2 py-0.5 rounded uppercase ${severityOf(r).tag}`}>{r.severity || 'unknown'}</span>
-                  <span className="capitalize text-[#526277]">{r.category}</span>
-                  {words && <span className="text-[#526277]">· {stageOfReport?.label}</span>}
+                  <span className="capitalize text-muted">{r.category}</span><span className="font-mono text-muted">{r.id}</span>{r.possible_duplicate&&<span className="text-amber-800">Possible duplicate</span>}
+                  {words && <span className="text-muted">· {stageOfReport?.label}</span>}
                   <span className="ml-auto font-medium text-slate-500">{timeAgo(r.timestamp)}</span>
                 </div>
 
                 <p className="text-base font-semibold break-words">{r.description || 'No description'}</p>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#526277]">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
                   <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="w-4 h-4 text-[#16877F] shrink-0" />
+                    <MapPin className="w-4 h-4 text-cobalt shrink-0" />
                     {r.location_text || 'Location not given'}
                   </span>
                   {map && (
                     <a href={map} target="_blank" rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-[#16877F] hover:underline">
+                      className="inline-flex items-center gap-1 font-semibold text-cobalt hover:underline">
                       Map <ExternalLink className="w-3.5 h-3.5" />
                     </a>
                   )}
                 </div>
 
                 {r.volunteers?.length > 0 && (
-                  <p className="text-sm inline-flex items-center gap-1.5 text-[#16877F] font-semibold">
+                  <p className="text-sm inline-flex items-center gap-1.5 text-cobalt font-semibold">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
                     Sent: {r.volunteers.join(', ')}
                   </p>
@@ -188,7 +188,7 @@ export default function DashboardPage() {
                     </p>
                     <div className="flex gap-2 shrink-0">
                       <button type="button" disabled={busy === r.id}
-                        className={`${button} bg-[#16877F] hover:bg-teal-800 text-white`}
+                        className={`${button} bg-cobalt hover:bg-teal-800 text-white`}
                         onClick={() => act(r.id, () => ApiService.approveNeed(r.id),
                           (data) => (data?.matched ? 'Approved, and a volunteer was sent.' : 'Approved. It is waiting for a free volunteer.'))}>
                         Approve
@@ -208,7 +208,7 @@ export default function DashboardPage() {
         </ul>
 
         {!shown.length && (
-          <p className="py-10 text-center text-sm text-[#526277]">
+          <p className="py-10 text-center text-sm text-muted">
             {isLoading ? 'Loading...' : words ? 'No reports match your search.' : 'Nothing here right now.'}
           </p>
         )}
