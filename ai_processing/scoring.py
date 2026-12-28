@@ -55,7 +55,7 @@ def supporting_reports(report, nearby):
         and row.get("status") in ("open", "assigned", "secondary_review")
         and run_common_validation(row)["passed"]
         and normalize_phone(row.get("reporter_phone")) != own
-        and incident.intersection(topics(row))
+        and _close_location(report, row) and incident.intersection(topics(row))
     ]
 
 
@@ -65,6 +65,12 @@ def _close_location(report, row):
     dy = row["lat"] - lat
     dx = (row["lng"] - report["lng"]) * math.cos(math.radians(lat))
     return 111.2 * math.hypot(dx, dy) <= 1.5
+
+
+def dispatch_action(score):
+    if score <= 30:
+        return "rejected"
+    return "auto_dispatch" if score > 75 else "secondary_review"
 
 
 def score_evidence(report, consistency, validation, support_count, supporting):
@@ -108,5 +114,5 @@ def score_evidence(report, consistency, validation, support_count, supporting):
         f"{support_count} independent nearby reports on the same topic")
     if score < 31:
         add(31 - score, "Keep brief plausible reports in review")
-    action = "auto_dispatch" if score > 75 else "secondary_review"
+    action = dispatch_action(score)
     return {"score": score, "dispatch_action": action, "reasons": reasons}

@@ -17,11 +17,11 @@ def db(monkeypatch):
     conn.row_factory = lambda cur, row: dict(zip((col[0] for col in cur.description), row))
     conn.executescript("""
         CREATE TABLE needs_reports(id, status, updated_at);
-        CREATE TABLE volunteers(id, available, active_assignments, ngo_id, updated_at);
+        CREATE TABLE volunteers(id, available, active_assignments, ngo_id, updated_at, ngo_verified DEFAULT 1);
         CREATE TABLE assignments(id, need_id, need_description, need_location, volunteer_id,
-            volunteer_name, volunteer_phone, assigned_at, status, resolved_at);
+            volunteer_name, volunteer_phone, assigned_at, status, resolved_at, resolution_notes, alert_state, retry_at);
         INSERT INTO needs_reports VALUES ('n','open',NULL), ('m','open',NULL);
-        INSERT INTO volunteers VALUES ('a',1,0,'org',NULL), ('b',1,0,'org',NULL);
+        INSERT INTO volunteers(id,available,active_assignments,ngo_id,updated_at) VALUES ('a',1,0,'org',NULL), ('b',1,0,'org',NULL);
     """)
 
     class Cursor(sqlite3.Cursor):
@@ -35,6 +35,7 @@ def db(monkeypatch):
             yield conn.cursor(Cursor)
 
     monkeypatch.setattr(assignments, "get_db_cursor", cursor)
+    monkeypatch.setattr("notifications.delivery.schedule", lambda: None)
     yield conn
     conn.close()
 
@@ -44,7 +45,8 @@ def test_one_task_at_a_time_and_last_resolution(db):
     second = assignments.save_assignment("n", "b", additional=True)
     with pytest.raises(assignments.AssignmentConflict):
         assignments.save_assignment("m", "a")
-    assert not assignments.resolve_assignment(first, "n", "a")
+    assert not assignments.resolve_assignment(first, "n", "a", notes="Delivered food")
+    assert db.execute("SELECT resolution_notes FROM assignments WHERE id=?", (first,)).fetchone()["resolution_notes"] == "Delivered food"
     with pytest.raises(assignments.AssignmentConflict):
         assignments.resolve_assignment(first, "n", "a")
     assert db.execute("SELECT status FROM needs_reports WHERE id='n'").fetchone()["status"] == "assigned"
@@ -84,3 +86,10 @@ def test_unverified_match_and_foreign_assignments():
     assert client.get("/assignment/volunteer/a").status_code == 403
     with patch.object(assignments, "get_assignment_by_id", return_value={"volunteer_id": "a", "need_id": "n"}):
         assert client.patch("/assignment/one/resolve").status_code == 403
+
+
+def test_verification_is_checked_again_under_lock(db):
+    db.execute("UPDATE volunteers SET ngo_verified=0 WHERE id='a'")
+    with pytest.raises(assignments.AssignmentConflict):
+        assignments.save_assignment("n", "a")
+    assert not db.execute("SELECT * FROM assignments").fetchall()

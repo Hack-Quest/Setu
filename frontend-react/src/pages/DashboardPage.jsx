@@ -4,17 +4,27 @@ import { CheckCircle2, ExternalLink, MapPin, RefreshCw, Users } from 'lucide-rea
 import ApiService from '../services/api';
 import SetuNavbar from '../components/SetuNavbar';
 
-// The four places a report can be, in the order the coordinator works through them
+// Queue stages and decision history
 const STAGES = [
   { key: 'review', label: 'Needs your review', help: 'Approve or reject these first.',
     statuses: ['secondary_review', 'under_review'], accent: 'text-amber-700' },
   { key: 'open', label: 'Waiting for a volunteer', help: 'No suitable volunteer is free yet.',
     statuses: ['open'], accent: 'text-red-700' },
-  { key: 'assigned', label: 'Volunteer sent', help: 'Help is on the way.',
+  { key: 'assigned', label: 'Assigned', help: 'Check acknowledgement and travel progress.',
     statuses: ['assigned', 'accepted'], accent: 'text-cobalt' },
   { key: 'resolved', label: 'Done', help: 'Closed by the volunteer.',
     statuses: ['resolved'], accent: 'text-slate-600' },
+  {key:'history', label:'Decision history', help:'Rejected and linked reports', statuses:['linked','rejected'], accent:'text-slate-600'},
 ];
+
+function followUp(r) {
+  const age = (Date.now() - Date.parse(r.timestamp)) / 60000;
+  if (['secondary_review','open','under_review'].includes(r.status) && age >= (['critical','very high'].includes(r.severity) ? 5 : 30))
+    return 'Overdue — review or arrange help manually';
+  if (r.tasks?.some(v => v.status === 'assigned' && !v.acknowledged_at &&
+    (Date.now() - Date.parse(v.assigned_at) >= 600000 || ['failed','no channel'].includes(v.alert_state))))
+    return 'Follow up — confirm contact or return the assignment';
+}
 
 const SEVERITY = {
   critical: { rank: 0, bar: 'border-l-red-700', tag: 'bg-red-100 text-red-900' },
@@ -46,7 +56,7 @@ export default function DashboardPage() {
     setIsLoading(true);
     const res = await ApiService.getAllReports();
     if (res.ok) {
-      setReports((res.data?.reports || []).filter((r) => r.status !== 'rejected'));
+      setReports(res.data?.reports || []);
     } else {
       setNotice({ error: true, text: res.error || 'Could not load reports.' });
     }
@@ -82,7 +92,7 @@ export default function DashboardPage() {
   const shown = (words ? reports : inStage(current))
     .filter((r) => `${r.id} ${r.description} ${r.location_text} ${r.category}`.toLowerCase().includes(words))
     .sort((a, b) => severityOf(a).rank - severityOf(b).rank
-      || String(b.timestamp).localeCompare(String(a.timestamp)));
+      || Number(!!followUp(b)) - Number(!!followUp(a)) || String(a.timestamp).localeCompare(String(b.timestamp)));
 
   const button = 'px-4 py-2 rounded-lg text-sm font-bold disabled:opacity-60';
 
@@ -108,13 +118,17 @@ export default function DashboardPage() {
             <button type="button" disabled={busy === 'match'}
               className={`${button} bg-cobalt hover:bg-teal-800 text-white`}
               onClick={() => act('match', () => ApiService.runMatch(),
-                (data) => `Sent volunteers to ${data?.total_matches_made ?? 0} of ${data?.total_needs_processed ?? 0} waiting reports.`)}>
+                (data) => `Assigned volunteers to ${data?.total_matches_made ?? 0} of ${data?.total_needs_processed ?? 0} waiting reports.`)}>
               Find volunteers
             </button>
           </div>
         </div>
 
-        <div className="stages grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {reports.some(followUp) && <button className="text-red-800 font-bold" onClick={()=>{
+          const r=reports.filter(followUp).sort((a,b)=>severityOf(a).rank-severityOf(b).rank)[0];
+          setSearch(r.id);
+        }}>{reports.filter(followUp).length} overdue or unreachable · View most urgent</button>}
+        <div className="stages grid grid-cols-2 lg:grid-cols-5 gap-3">
           {STAGES.map((s) => (
             <button key={s.key} type="button" aria-pressed={!words && current.key === s.key}
               onClick={() => { setStage(s.key); setSearch(''); }}
@@ -173,11 +187,22 @@ export default function DashboardPage() {
                   )}
                 </div>
 
-                {r.volunteers?.length > 0 && (
-                  <p className="text-sm inline-flex items-center gap-1.5 text-cobalt font-semibold">
+                {followUp(r) && <p className="font-bold text-red-800">{followUp(r)}</p>}
+                {r.rejection_reason && <p>Decision · {r.rejection_reason}</p>}
+                {r.incident_id && <p>Linked to {r.incident_id}</p>}
+                {['review','open'].includes(stageOfReport?.key) && <button className="underline" onClick={()=>{
+                  const primary=window.prompt('Same incident? Enter the primary open or assigned report ID. This stops separate dispatch.')?.trim();
+                  if(primary) act(r.id,()=>ApiService.request(`/need/${r.id}/link/${encodeURIComponent(primary)}`,{method:'POST'}),()=> 'Reports linked.');
+                }}>Link to existing incident</button>}
+                {r.tasks?.length > 0 && (
+                  <div className="flex flex-wrap gap-2 text-sm text-cobalt font-semibold">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    Sent: {r.volunteers.join(', ')}
-                  </p>
+                    {r.tasks.map(v => <span key={v.id}>{v.volunteer_name} · {v.progress} · Alert {v.alert_state || 'unknown'} {v.resolution_notes}
+                      {v.status === 'assigned' && <button className="ml-2 underline" onClick={()=>{
+                        const reason=window.prompt('Release volunteer, take them off duty and rematch? Enter reason.')?.trim();
+                        if(reason) act(r.id,()=>ApiService.taskAction(v.id,'return',reason),()=> 'Assignment returned.');
+                      }}>Return task</button>}</span>)}
+                  </div>
                 )}
 
                 {stageOfReport?.key === 'review' && (
@@ -190,13 +215,15 @@ export default function DashboardPage() {
                       <button type="button" disabled={busy === r.id}
                         className={`${button} bg-cobalt hover:bg-teal-800 text-white`}
                         onClick={() => act(r.id, () => ApiService.approveNeed(r.id),
-                          (data) => (data?.matched ? 'Approved, and a volunteer was sent.' : 'Approved. It is waiting for a free volunteer.'))}>
+                          (data) => (data?.matched ? 'Approved. A volunteer has been assigned.' : 'Approved. It is waiting for a free volunteer.'))}>
                         Approve
                       </button>
                       <button type="button" disabled={busy === r.id}
                         className={`${button} bg-white border border-red-300 text-red-700 hover:bg-red-50`}
-                        onClick={() => window.confirm('Reject this report? It cannot be undone here.')
-                          && act(r.id, () => ApiService.rejectNeed(r.id), () => 'Report rejected.')}>
+                        onClick={() => {
+                          const reason=window.prompt('Enter the rejection reason for the admin record')?.trim();
+                          if(reason) act(r.id, () => ApiService.rejectNeed(r.id,reason), () => 'Report rejected.');
+                        }}>
                         Reject
                       </button>
                     </div>

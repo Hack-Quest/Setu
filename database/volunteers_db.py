@@ -150,10 +150,13 @@ def save_volunteer(data) -> str:
     else:
         data_dict["registered_at"] = datetime.now(timezone.utc)
 
+    from datetime import timedelta
+    data_dict["available_at"] = (datetime.now(timezone.utc) + timedelta(hours=3)
+                                 if data_dict["availability"] == "few_hours" else None)
     columns = (
         "name", "email", "phone", "password_hash", "skills", "location", "lat", "lng",
         "availability", "available", "active_assignments", "ngo_id", "ngo_verified",
-        "source", "telegram_chat_id", "registered_at",
+        "source", "telegram_chat_id", "registered_at", "available_at",
     )
     # Don't wipe these when a record is saved again without them
     keep = ("password_hash", "source", "telegram_chat_id")

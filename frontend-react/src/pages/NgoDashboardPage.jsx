@@ -99,7 +99,7 @@ export default function NgoDashboardPage() {
           setSupplies(dashRes.data.supplies || []);
           setManagedVolunteers(dashRes.data.managed_volunteers || []);
           const active = dashRes.data.active_assignments || [];
-          setDispatches(active);
+          setDispatches([...active, ...(dashRes.data.completed_assignments || [])]);
           setMatchedNeeds(active);
 
         } else {
@@ -780,7 +780,7 @@ export default function NgoDashboardPage() {
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200 shrink-0">
-                              Ready
+                              {dispatch.acknowledged_at ? 'Acknowledged' : 'Assigned'}
                             </span>
                           )}
                         </div>
@@ -795,6 +795,7 @@ export default function NgoDashboardPage() {
                           <span className="text-slate-500">Volunteer: </span>
                           <strong>{dispatch.lead || dispatch.volunteer?.name || (dispatch.volunteer_id ? `Volunteer ${dispatch.volunteer_id}` : 'Unassigned')}</strong>
                         </div>
+                        {dispatch.resolution_notes && <p>{dispatch.resolution_notes}</p>}
                         {isMock && !isDelivered && dispatch.dispatch_status !== 'dispatched' && (
                           <button
                             type="button"
@@ -832,6 +833,7 @@ export default function NgoDashboardPage() {
                         <tr key={dispatch.id} className="hover:bg-slate-50/75 transition">
                           <td className="py-4 px-5">
                             <span className="font-bold text-carbon">{dispatch.title || "Task"}</span>
+                            {dispatch.resolution_notes && <p>{dispatch.resolution_notes}</p>}
                           </td>
 
                           <td className="py-4 px-5">
@@ -881,7 +883,7 @@ export default function NgoDashboardPage() {
                             ) : (
                               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200">
                                 <Clock className="w-3.5 h-3.5 text-amber-600" />
-                                <span>Ready for Pickup</span>
+                                <span>{dispatch.acknowledged_at ? 'Acknowledged' : 'Assigned'}</span>
                               </span>
                             )}
                           </td>

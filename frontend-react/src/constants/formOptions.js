@@ -27,7 +27,7 @@ export const VOLUNTEER_SKILLS = [
 export const VOLUNTEER_AVAILABILITY_OPTIONS = [
   { label: 'Yes', value: 'yes' },
   { label: 'No', value: 'no' },
-  { label: 'Will be available in a few hours', value: 'few_hours' },
+  { label: 'Available in 3 hours', value: 'few_hours' },
 ];
 
 export const NGO_LEGAL_STRUCTURES = [

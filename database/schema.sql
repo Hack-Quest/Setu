@@ -1,5 +1,5 @@
 -- SETU database. Columns follow the three Google Forms.
--- For an empty database. To replace old tables: python -m database.rebuild
+-- Run with python -m database.init_schema before deploying the dispatch update.
 
 -- Email login codes
 CREATE TABLE IF NOT EXISTS otps (
@@ -129,3 +129,17 @@ ALTER TABLE needs_reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE assignments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE telegram_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ngo_supplies ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE assignments ADD COLUMN IF NOT EXISTS resolution_notes TEXT;
+ALTER TABLE assignments ADD COLUMN IF NOT EXISTS acknowledged_at TIMESTAMPTZ;
+ALTER TABLE assignments ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ;
+ALTER TABLE assignments ADD COLUMN IF NOT EXISTS alert_state TEXT;
+ALTER TABLE assignments ADD COLUMN IF NOT EXISTS alert_attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE assignments ADD COLUMN IF NOT EXISTS retry_at TIMESTAMPTZ;
+ALTER TABLE needs_reports ADD COLUMN IF NOT EXISTS incident_id TEXT;
+ALTER TABLE needs_reports ADD COLUMN IF NOT EXISTS rejection_reason TEXT;
+CREATE INDEX IF NOT EXISTS assignments_retry_idx ON assignments(retry_at) WHERE status = 'assigned';
+CREATE INDEX IF NOT EXISTS reports_incident_idx ON needs_reports(incident_id);
+ALTER TABLE assignments ADD COLUMN IF NOT EXISTS notified_channels TEXT[] DEFAULT '{}';
+
+ALTER TABLE volunteers ADD COLUMN IF NOT EXISTS available_at TIMESTAMPTZ;

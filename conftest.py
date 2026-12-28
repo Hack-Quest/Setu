@@ -68,7 +68,13 @@ def no_real_services(request, monkeypatch):
     pool.getconn.return_value.cursor.return_value = cursor
     monkeypatch.setattr("database.postgres_client.get_pool", lambda: pool)
 
+    # Windows asyncio creates a private loopback socket pair to wake its event loop.
+    import sys
+    original_connect = socket.socket.connect
     def blocked(self, address, *args):
+        if (sys.platform == "win32" and address[0] in ("127.0.0.1", "::1")
+                and sys._getframe(1).f_code is getattr(socket.socketpair, "__code__", None)):
+            return original_connect(self, address, *args)
         raise RuntimeError(f"Test tried to open a real connection to {address}")
 
     monkeypatch.setattr(socket.socket, "connect", blocked)

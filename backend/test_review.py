@@ -36,7 +36,7 @@ def queue(monkeypatch):
             trust_score INTEGER, reasons TEXT, possible_duplicate BOOLEAN, source TEXT,
             category TEXT DEFAULT 'rescue', description TEXT DEFAULT 'Building collapse',
             location_text TEXT, lat REAL DEFAULT 28.6, lng REAL DEFAULT 77.2,
-            timestamp TEXT, updated_at TEXT, reporter_phone TEXT
+            timestamp TEXT, updated_at TEXT, reporter_phone TEXT, rejection_reason TEXT
         )
     """)
     db.executemany("INSERT INTO needs_reports(id, status, severity) VALUES (?, ?, ?)", [

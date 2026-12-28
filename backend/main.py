@@ -47,7 +47,9 @@ from database.postgres_client import get_db_cursor
 
 load_dotenv(dotenv_path="config/.env")
 
-app = FastAPI()
+from notifications.delivery import lifespan
+
+app = FastAPI(lifespan=lifespan)
 
 # 🔒 Rate limiter
 app.state.limiter = limiter

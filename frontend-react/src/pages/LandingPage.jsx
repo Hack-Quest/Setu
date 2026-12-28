@@ -54,10 +54,10 @@ function SignupDialog({ kind, close }) {
               <p>
                 Status{' '}
                 <strong>
-                  {String(receipt.status || receipt.dispatch_action || 'Received').replaceAll('_', ' ')}
+                  {receipt.status === 'closed' ? 'Closed without dispatch' : String(receipt.status || receipt.dispatch_action || 'Received').replaceAll('_', ' ')}
                 </strong>
               </p>
-              <Link to={`/status?ref=${receipt.reference}`} className="ink-button">
+              <Link to={`/status?ref=${receipt.reference || receipt.id || receipt.need_id}`} className="ink-button">
                 Check its progress <ArrowRight size={18} />
               </Link>
               <button onClick={() => setReceipt(null)}>Submit another report</button>

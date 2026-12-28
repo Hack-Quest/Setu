@@ -747,6 +747,12 @@ class ApiService {
   }
 
   static async getReportStatus(reference) {
+    if (this.isMockMode()) {
+      const need = loadMockDatabase().needs.find(n => n.id === reference.trim());
+      if (!need) return {ok:false, error:'Unknown report reference.'};
+      const status = {open:'received',assigned:'volunteer_sent',resolved:'done',rejected:'closed'};
+      return {ok:true, data:{status:status[need.status] || 'under_review'}};
+    }
     return this.request(`/report/${encodeURIComponent(reference.trim())}/status`);
   }
 
@@ -1139,8 +1145,8 @@ class ApiService {
     return this.request(`/need/${encodeURIComponent(needId)}/approve`, { method: 'POST' });
   }
 
-  static async rejectNeed(needId) {
-    return this.request(`/need/${encodeURIComponent(needId)}/reject`, { method: 'POST' });
+  static async rejectNeed(needId, reason = '') {
+    return this.request(`/need/${encodeURIComponent(needId)}/reject`, {method:'POST', body:JSON.stringify({reason})});
   }
 
   static async verifyNGO(ngoId, verified) {
@@ -1335,12 +1341,7 @@ class ApiService {
       };
     }
 
-    return {
-      ok: false,
-      status: 501,
-      error: 'Availability updates are not exposed by the backend API.',
-      data: null,
-    };
+    return this.request(`/volunteer/${encodeURIComponent(volunteerId)}/availability?available=${Boolean(available)}`, {method:'PATCH'});
   }
 
   static async getVolunteerAssignments(volunteerId) {
@@ -1424,12 +1425,13 @@ class ApiService {
       };
     }
 
-    return {
-      ok: false,
-      status: 501,
-      error: 'Assignment progress updates are not exposed by the backend API.',
-      data: null,
-    };
+    return this.taskAction(assignmentId, 'start', notes);
+  }
+
+  static async taskAction(id, action, notes = '') {
+    return this.request(`/assignment/${encodeURIComponent(id)}/action/${action}`, {
+      method: 'PATCH', body: JSON.stringify({notes})
+    });
   }
 
   static async resolveAssignment(assignmentId, resolutionNotes = "Relief aid successfully handed over on site.") {

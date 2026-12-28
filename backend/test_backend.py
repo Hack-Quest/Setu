@@ -283,10 +283,10 @@ class TestNeedRoute:
         assert resp.status_code == 401
 
     def test_short_description_rejected(self, client):
-        """Description < 10 chars must be rejected with an error key."""
+        """Reject short descriptions with a client error."""
         resp = client.post("/need", json={"description": "flood"}, headers=AUTH_HEADERS)
-        assert resp.status_code == 200
-        assert "error" in resp.json()
+        assert resp.status_code == 400
+        assert resp.json()["detail"] == "Description too short"
 
     def test_need_success_auto_dispatch(self, client):
         """Long description with good coords and high trust → open/auto_dispatch."""
@@ -930,8 +930,8 @@ class TestMatchRoutes:
         assert resp.json()["total_matches_made"] == 0
         assert resp.json()["matches"][0]["status"] == "Manual Escalation Required"
 
-    def test_multi_volunteer_dispatch_up_to_three(self, client):
-        """Up to 3 volunteers can be assigned to the same need in one pass."""
+    def test_one_initial_volunteer_per_report(self, client):
+        """One volunteer is selected even when several are eligible."""
         open_needs = [
             {"id": "n-multi", "category": "logistics", "help_needed": "logistics",
              "severity": "high", "lat": 28.6, "lng": 77.2,
@@ -951,7 +951,7 @@ class TestMatchRoutes:
         assert resp.status_code == 200
         data = resp.json()
         assert data["total_matches_made"] == 1
-        assert data["matches"][0]["count"] <= 3
+        assert data["matches"][0]["count"] == 1
 
     def test_low_trust_score_non_critical_need_skipped(self, client):
         """Non-critical need with trust_score < 50 must be skipped."""
