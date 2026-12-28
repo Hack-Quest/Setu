@@ -31,6 +31,19 @@ CREATE TABLE IF NOT EXISTS ngos (
     registered_at TIMESTAMPTZ
 );
 
+-- Added after the first release, so existing databases get it too
+ALTER TABLE ngos ADD COLUMN IF NOT EXISTS password_hash TEXT;  -- only for website sign-ups
+
+-- What an NGO says it can lend
+CREATE TABLE IF NOT EXISTS ngo_supplies (
+    id TEXT PRIMARY KEY,
+    ngo_id TEXT NOT NULL REFERENCES ngos(id) ON DELETE CASCADE,
+    item TEXT NOT NULL,
+    quantity INTEGER NOT NULL CHECK (quantity >= 0),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ngo_supplies_item_key ON ngo_supplies (ngo_id, LOWER(item));
+
 -- Volunteer registration form, and website sign-up
 CREATE TABLE IF NOT EXISTS volunteers (
     id TEXT PRIMARY KEY,
@@ -115,3 +128,4 @@ ALTER TABLE volunteers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE needs_reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE assignments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE telegram_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ngo_supplies ENABLE ROW LEVEL SECURITY;

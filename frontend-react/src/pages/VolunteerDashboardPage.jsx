@@ -130,8 +130,8 @@ export default function VolunteerDashboardPage() {
         setVolunteer({ ...volunteer, available: newStatus });
         showToast(
           newStatus
-            ? 'Status updated: Available for emergency dispatch'
-            : 'Status updated: Off-duty / Unavailable for dispatch',
+            ? 'You are marked available'
+            : 'You are marked unavailable',
           'info'
         );
       } else {
@@ -182,7 +182,7 @@ export default function VolunteerDashboardPage() {
 
   const openResolveModal = (task) => {
     setActiveTaskToResolve(task);
-    setResolutionNotes('Supplies successfully handed over to verified on-site lead.');
+    setResolutionNotes('');
     setIsResolveModalOpen(true);
   };
 
@@ -197,7 +197,7 @@ export default function VolunteerDashboardPage() {
         resolutionNotes.trim()
       );
       if (res.ok) {
-        showToast('Success! Relief delivery confirmed and closed.', 'success');
+        showToast('Marked as done. Thank you.', 'success');
         setIsResolveModalOpen(false);
         setActiveTaskToResolve(null);
         await loadVolunteerData();
@@ -205,7 +205,7 @@ export default function VolunteerDashboardPage() {
         showToast(res.error || 'Could not mark mission resolved.', 'error');
       }
     } catch {
-      showToast('Network error reporting delivery completion.', 'error');
+      showToast('Network error. Please try again.', 'error');
     } finally {
       setIsResolving(false);
     }
@@ -281,9 +281,6 @@ export default function VolunteerDashboardPage() {
                     <span>Awaiting Verification</span>
                   </span>
                 ) : null}
-                <span className="text-xs font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
-                  {selectedVolunteerId}
-                </span>
                 <Link
                   to="/volunteer-profile"
                   className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-bold text-teal-700 bg-teal-50 border border-teal-200 hover:bg-teal-100 transition"
@@ -438,7 +435,7 @@ export default function VolunteerDashboardPage() {
             <CheckCircle2 className="w-12 h-12 text-teal-600 mx-auto" />
             <h3 className="text-lg font-bold text-carbon">No Active Tasks in this Category</h3>
             <p className="text-sm text-slate-500 max-w-sm mx-auto">
-              You are all caught up! When the SETU dispatch engine assigns a verified mission in your area, it will appear here.
+              You are all caught up! When a task near you is assigned, it will appear here.
             </p>
           </div>
         ) : (
@@ -483,9 +480,7 @@ export default function VolunteerDashboardPage() {
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className="font-mono">{task.assignment_id || task.id}</span>
-                      <span>•</span>
-                      <span>Report: {task.need_id || task.id}</span>
+                      <span>Task</span>
                     </div>
 
                     <div>
@@ -510,7 +505,7 @@ export default function VolunteerDashboardPage() {
                       {isResolved && (
                         <span className="inline-flex items-center gap-1 text-emerald-800 uppercase tracking-wider text-xs">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Delivered &amp; Verified</span>
+                          <span>Done</span>
                         </span>
                       )}
                     </div>
@@ -561,7 +556,7 @@ export default function VolunteerDashboardPage() {
                         <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between gap-2 text-xs text-slate-600 flex-wrap">
                           <div className="flex items-center gap-1.5">
                             <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                            <span>Depot: <strong>{task.ngo.name}</strong></span>
+                            <span>NGO: <strong>{task.ngo.name}</strong></span>
                           </div>
                           {task.ngo.phone && (
                             <a
@@ -593,7 +588,7 @@ export default function VolunteerDashboardPage() {
                       <div className="text-xs text-slate-500 bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1">
                         <div className="font-bold text-emerald-800 flex items-center gap-1.5">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Delivered on {new Date(task.resolved_at).toLocaleString()}</span>
+                          <span>Done on {new Date(task.resolved_at).toLocaleString()}</span>
                         </div>
                         {task.resolution_notes && (
                           <p className="italic text-slate-600">"{task.resolution_notes}"</p>
@@ -660,13 +655,10 @@ export default function VolunteerDashboardPage() {
             <div className="p-5 bg-emerald-800 text-white flex items-center justify-between">
               <div>
                 <h3 id="resolve-modal-title" className="text-lg font-bold">
-                  Confirm Aid Delivery
+                  Mark this task as done
                 </h3>
                 <p className="text-xs text-emerald-100">
-                  Task #{activeTaskToResolve.assignment_id || activeTaskToResolve.id}
-                  {(activeTaskToResolve.supplies || activeTaskToResolve.summary_en || activeTaskToResolve.description)
-                    ? ` • ${activeTaskToResolve.supplies || activeTaskToResolve.summary_en || activeTaskToResolve.description}`
-                    : ''}
+                  {activeTaskToResolve.supplies || activeTaskToResolve.summary_en || activeTaskToResolve.description}
                 </p>
               </div>
               <button
@@ -682,24 +674,19 @@ export default function VolunteerDashboardPage() {
             <form onSubmit={handleConfirmResolve} className="p-6 space-y-4">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  Delivery Confirmation Notes
+                  What did you do?
                 </label>
                 <textarea
                   rows={3}
                   required
                   value={resolutionNotes}
                   onChange={(e) => setResolutionNotes(e.target.value)}
-                  placeholder="e.g. Handed over to camp warden Sreedharan; verified recipient manifest."
+                  placeholder="e.g. Gave first aid, family is safe now."
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-700 text-sm text-carbon"
                 />
               </div>
 
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600 space-y-1">
-                <strong>Backend Verification:</strong>
-                <p>
-                  Marking this assignment as resolved notifies the sponsoring NGO and closes the open emergency need record.
-                </p>
-              </div>
+              <p className="text-xs text-muted">This closes the report.</p>
 
               <div className="pt-2 flex items-center justify-end gap-3">
                 <button
@@ -720,7 +707,7 @@ export default function VolunteerDashboardPage() {
                       <span>Submitting...</span>
                     </>
                   ) : (
-                    <span>Confirm Fulfilled</span>
+                    <span>Mark as done</span>
                   )}
                 </button>
               </div>

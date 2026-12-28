@@ -45,6 +45,7 @@ const INITIAL_VOLUNTEER = {
 };
 
 const INITIAL_NGO = {
+  password: '',
   ngo_name: '',
   reg_number: '',
   legal_structure: '',
@@ -672,6 +673,7 @@ export function NgoSignupForm({ onSuccess }) {
 
     if (!form.email.trim()) return setError('Please enter the NGO email address.');
     if (!form.phone.trim()) return setError('Please enter the primary contact number.');
+    if (form.password.length < 6) return setError('Please choose a password (at least 6 characters).');
 
     const selectedFocusAreas = form.focus_areas.filter((a) => a !== 'Other');
     if (form.focus_areas.includes('Other')) {
@@ -710,6 +712,7 @@ export function NgoSignupForm({ onSuccess }) {
       operation_level: form.operation_level,
       volunteer_count: Math.floor(volunteerCount),
       location: form.location.trim(),
+      password: form.password,
     };
 
     setIsSubmitting(true);
@@ -844,6 +847,15 @@ export function NgoSignupForm({ onSuccess }) {
             className={inputCls}
           />
         </div>
+      </div>
+
+      <div>
+        <label htmlFor="ngo-password" className={labelCls}>
+          Password <span className="text-red-600">*</span>
+        </label>
+        <input id="ngo-password" required type="password" minLength={6} autoComplete="new-password"
+          value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })}
+          placeholder="At least 6 characters" className={inputCls} />
       </div>
 
       <fieldset className="space-y-2">

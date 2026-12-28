@@ -3,9 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   ArrowUpRight,
-  ArrowDownRight,
   Check,
-  Map,
   Plus,
   Siren,
   Users,
@@ -59,8 +57,8 @@ function SignupDialog({ kind, close }) {
                   {String(receipt.status || receipt.dispatch_action || 'Received').replaceAll('_', ' ')}
                 </strong>
               </p>
-              <Link to="/map" className="ink-button">
-                See the reports map <ArrowRight size={18} />
+              <Link to={`/status?ref=${receipt.reference}`} className="ink-button">
+                Check its progress <ArrowRight size={18} />
               </Link>
               <button onClick={() => setReceipt(null)}>Submit another report</button>
             </div>
@@ -103,11 +101,6 @@ function Network() {
             </p>
           </div>
         ))}
-        <Link to="/map">
-          <Map />
-          Explore reports map
-          <ArrowUpRight size={19} />
-        </Link>
       </div>
       {stats === null && (
         <p className="text-center pb-4 text-sm">Community totals are unavailable right now.</p>
@@ -168,6 +161,14 @@ export default function LandingPage() {
               Represent an NGO? <strong>Register here</strong>
               <ArrowRight size={16} />
             </button>
+            <p className="mt-4 text-sm text-muted">
+              Prefer a Google Form?{' '}
+              {[['need', 'Report'], ['volunteer', 'Volunteer'], ['ngo', 'NGO']].map(([key, label]) => (
+                <a key={key} className="underline mr-3" href={GOOGLE_FORMS[key]} target="_blank" rel="noreferrer">
+                  {label}
+                </a>
+              ))}
+            </p>
           </div>
           <img
             className="poster-art"
@@ -201,31 +202,13 @@ export default function LandingPage() {
             ))}
           </div>
         </section>
-        <section className="participate" id="participate">
-          <div className="frame">
-            <h2>
-              Get involved <ArrowDownRight />
-            </h2>
-            {Object.entries(titles).map(([key, title]) => (
-              <div key={key}>
-                <button onClick={() => setKind(key)}>
-                  {title}
-                  <ArrowUpRight />
-                </button>
-                <a href={GOOGLE_FORMS[key]} target="_blank" rel="noreferrer">
-                  Open Google Form <ArrowUpRight size={15} />
-                </a>
-              </div>
-            ))}
-          </div>
-        </section>
       </main>
       <footer id="contact" className="end">
         <div className="frame">
           <SetuLogo />
           <a href="#about">About</a>
           <Link to="/map">Reports map</Link>
-          <Link to="/signup">Sign up</Link>
+          <Link to="/status">Check a report</Link>
           <Link to="/privacy">Privacy policy</Link>
           <a href="tel:112">Emergency 112</a>
         </div>

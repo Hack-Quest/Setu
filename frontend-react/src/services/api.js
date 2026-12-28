@@ -678,6 +678,7 @@ class ApiService {
         ? Math.max(0, Math.floor(Number(payload.volunteer_count)))
         : 0,
       location: (payload.location || '').trim(),
+      password: payload.password || undefined,
     };
 
     if (this.isMockMode()) {
@@ -726,6 +727,51 @@ class ApiService {
 
   static async connectTelegram() {
     return this.request('/assignment/telegram/connect', { method: 'POST' });
+  }
+
+  static saveSession(data) {
+    localStorage.setItem('auth_token', data.token);
+    localStorage.setItem('auth_role', data.role || '');
+    localStorage.setItem('auth_id', data.id || '');
+    localStorage.setItem('auth_email', data.email || '');
+    if (data.ngo_name) localStorage.setItem('auth_ngo_name', data.ngo_name);
+  }
+
+  static async login(email, password) {
+    const res = await this.request('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: (email || '').trim().toLowerCase(), password }),
+    });
+    if (res.ok && res.data?.token) this.saveSession(res.data);
+    return res;
+  }
+
+  static async getReportStatus(reference) {
+    return this.request(`/report/${encodeURIComponent(reference.trim())}/status`);
+  }
+
+  static async addNgoVolunteer(payload) {
+    const res = await this.request('/volunteer', { method: 'POST', body: JSON.stringify(payload) });
+    // This route reports some failures in a 200 response
+    if (res.ok && res.data?.error) return { ...res, ok: false, error: res.data.error };
+    return res;
+  }
+
+  static async saveSupply(ngoId, item, quantity) {
+    return this.request(`/ngo/${encodeURIComponent(ngoId)}/supplies`, {
+      method: 'POST',
+      body: JSON.stringify({ item, quantity }),
+    });
+  }
+
+  static async deleteSupply(ngoId, supplyId) {
+    return this.request(`/ngo/${encodeURIComponent(ngoId)}/supplies/${encodeURIComponent(supplyId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  static async getAllSupplies() {
+    return this.request('/ngo/supplies');
   }
 
   static async sendOtp(email) {

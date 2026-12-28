@@ -24,6 +24,12 @@ def _email_taken(cur, email: str, own_id: str = None) -> bool:
     return cur.fetchone() is not None
 
 
+def email_registered(email: str) -> bool:
+    """True if a volunteer already uses this email."""
+    with get_db_cursor(commit=False) as cur:
+        return _email_taken(cur, email.strip().lower())
+
+
 def register_volunteer_auth(
     email: str, password: str, name: str, phone: str, location: str, skills: list,
     availability: str = "yes", ngo_id: str | None = None,

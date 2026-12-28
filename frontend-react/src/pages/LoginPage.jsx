@@ -8,7 +8,8 @@ import SetuNavbar from '../components/SetuNavbar';
 export default function LoginPage() {
   const navigate = useNavigate();
   const [session, setSession] = useState(() => ApiService.getAuthSession());
-  const [step, setStep] = useState('email'); // 'email' | 'otp'
+  const [step, setStep] = useState('password'); // 'password' | 'email' | 'otp'
+  const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -49,6 +50,25 @@ export default function LoginPage() {
         navigate(res.data.role === 'ngo' ? '/ngo-dashboard' : '/volunteer-dashboard');
       } else {
         setError(res.error || 'Could not sign in with that account.');
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const goTo = (next) => { setStep(next); setError(null); setNotice(null); };
+
+  const handlePassword = async (e) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    setIsLoading(true);
+    try {
+      const res = await ApiService.login(email, password);
+      if (res.ok && res.data?.token) {
+        navigate(res.data.role === 'ngo' ? '/ngo-dashboard' : '/volunteer-dashboard');
+      } else {
+        setError(res.error || 'Could not sign in.');
       }
     } finally {
       setIsLoading(false);
@@ -129,7 +149,8 @@ export default function LoginPage() {
   const handleLogout = () => {
     ApiService.logout();
     setSession(null);
-    setStep('email');
+    setStep('password');
+    setPassword('');
     setOtp('');
     setNotice('You have signed out.');
     setError(null);
@@ -143,16 +164,18 @@ export default function LoginPage() {
         <div className="w-full max-w-md bg-white rounded-2xl border border-line shadow-sm p-5 sm:p-7 space-y-6">
           <div className="space-y-1.5 text-center">
             <div className="w-12 h-12 rounded-xl bg-teal-50 text-cobalt border border-teal-200 flex items-center justify-center mx-auto">
-              {step === 'email' ? <Mail className="w-6 h-6" /> : <KeyRound className="w-6 h-6" />}
+              {step !== 'otp' ? <Mail className="w-6 h-6" /> : <KeyRound className="w-6 h-6" />}
             </div>
             <h1 className="text-2xl font-extrabold text-carbon tracking-tight">
-              {step==='email'?'Sign in':'Check your email'}
+              {step==='otp'?'Check your email':'Sign in'}
             </h1>
             <p className="text-sm text-muted">
               {session?.token
                 ? 'You are currently signed in to SETU.'
+                : step === 'password'
+                ? 'For volunteers and NGOs.'
                 : step === 'email'
-                ? 'Enter your registered volunteer, NGO, or admin email to receive a one-time code.'
+                ? 'We will email you a one-time code. Admins sign in this way.'
                 : `Enter the 6-digit code sent to ${email.trim().toLowerCase()}.`}
             </p>
           </div>
@@ -197,6 +220,29 @@ export default function LoginPage() {
                 </button>
               </div>
             </div>
+          ) : step === 'password' ? (
+            <form onSubmit={handlePassword} className="space-y-4">
+              <div>
+                <label htmlFor="login-email" className="block text-sm font-bold mb-1.5">Email</label>
+                <input id="login-email" type="email" required autoComplete="email" value={email}
+                  onChange={(e) => setEmail(e.target.value)} placeholder="you@example.org"
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label htmlFor="login-password" className="block text-sm font-bold mb-1.5">Password</label>
+                <input id="login-password" type="password" required autoComplete="current-password" value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
+              </div>
+              <button type="submit" disabled={isLoading}
+                className="w-full min-h-[46px] px-5 py-2.5 bg-cobalt disabled:opacity-60 text-white font-bold text-sm rounded-xl">
+                {isLoading ? 'Signing in…' : 'Sign in'}
+              </button>
+              <button type="button" onClick={() => goTo('email')}
+                className="w-full text-sm font-bold text-cobalt hover:underline">
+                Email me a code instead
+              </button>
+            </form>
           ) : step === 'email' ? (
             <form onSubmit={handleSendOtp} className="space-y-4">
               <div>
@@ -226,10 +272,14 @@ export default function LoginPage() {
                   </>
                 ) : (
                   <>
-                    <span>Send Verification Code</span>
+                    <span>Send code</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
+              </button>
+              <button type="button" onClick={() => goTo('password')}
+                className="w-full text-sm font-bold text-cobalt hover:underline">
+                Use my password instead
               </button>
             </form>
           ) : (

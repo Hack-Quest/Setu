@@ -1,8 +1,11 @@
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends, Request
 from backend.models import NGOInput, NGOVerifyInput
-from database.volunteers_db import clean_volunteer
-from database.ngos_db import save_ngo, get_ngo, get_all_ngos, verify_ngo
-from backend.auth import verify_token, require_admin, is_admin
+from pydantic import BaseModel, ConfigDict, Field
+from database.volunteers_db import clean_volunteer, hash_password, email_registered
+from database.ngos_db import (save_ngo, get_ngo, get_all_ngos, verify_ngo, get_ngo_by_email,
+                              get_supplies, save_supply, delete_supply)
+from backend.auth import verify_token, require_admin, is_admin, is_admin_email
+from backend.shared import limiter
 from backend.public_view import public_ngo
 from backend.routes.match import match_open_needs
 from database.geocoding import get_coordinates
@@ -29,7 +32,7 @@ def list_ngos():
         raise HTTPException(status_code=500, detail="Could not load NGOs")
 
 
-def save_ngo_signup(raw_data: dict, doc_id: str = None) -> str:
+def save_ngo_signup(raw_data: dict, doc_id: str = None, password_hash: str = None) -> str:
     """Save an NGO sign-up from the website or the Google Form. Never verified."""
     # Parse with Pydantic model (with our forgiving aliases)
     data = NGOInput(**raw_data)
@@ -43,10 +46,15 @@ def save_ngo_signup(raw_data: dict, doc_id: str = None) -> str:
     ngo_dict.pop("verified", None)
     if doc_id:
         ngo_dict["id"] = doc_id
+    if ngo_dict.get("email"):
+        ngo_dict["email"] = ngo_dict["email"].strip().lower()
+    if password_hash:
+        ngo_dict["password_hash"] = password_hash
     return save_ngo(ngo_dict)
 
 
 @router.post("/register")
+@limiter.limit("5/minute")
 async def register_ngo(request: Request):
     """Webhook/Forms endpoint for NGO registration"""
     try:
@@ -58,12 +66,62 @@ async def register_ngo(request: Request):
             form_data = await request.form()
             raw_data = dict(form_data)
             
-        doc_id = save_ngo_signup(raw_data)
+        password = raw_data.pop("password", None)
+        password_hash = None
+        if password is not None:
+            email = str(raw_data.get("email") or "").strip().lower()
+            if len(str(password)) < 6 or len(str(password).encode()) > 72:
+                raise HTTPException(400, "Choose a password of 6 to 72 characters.")
+            if not email:
+                raise HTTPException(400, "Enter the NGO's email address.")
+            if is_admin_email(email) or get_ngo_by_email(email) or email_registered(email):
+                raise HTTPException(400, "Email already registered")
+            password_hash = hash_password(str(password))
+
+        doc_id = save_ngo_signup(raw_data, password_hash=password_hash)
         return {"message": "NGO registered successfully", "id": doc_id}
+    except HTTPException:
+        raise
     except Exception as e:
         print("❌ NGO Registration Error:", e, flush=True)
         # Returning 200 even on error prevents Google Forms from indefinitely retrying the webhook
         return {"error": str(e), "message": "Failed but intercepted"}
+
+
+class SupplyInput(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    item: str = Field(min_length=1, max_length=100)
+    quantity: int = Field(ge=0, le=1_000_000)
+
+
+def _require_ngo_or_admin(ngo_id: str, token: dict) -> None:
+    if not is_admin(token) and not (token.get("role") == "ngo" and token.get("uid") == ngo_id):
+        raise HTTPException(status_code=403, detail="Access denied: not your NGO")
+
+
+# Declared before /{ngo_id}, which would otherwise catch it
+@router.get("/supplies")
+def all_supplies(token: dict = Depends(require_admin)):
+    """Admin only: what every NGO says it can lend."""
+    return get_supplies()
+
+
+@router.post("/{ngo_id}/supplies")
+def put_supply(ngo_id: str, data: SupplyInput, token: dict = Depends(verify_token)):
+    _require_ngo_or_admin(ngo_id, token)
+    if not get_ngo(ngo_id):
+        raise HTTPException(status_code=404, detail="NGO not found")
+    save_supply(ngo_id, data.item, data.quantity)
+    return {"supplies": get_supplies(ngo_id)}
+
+
+@router.delete("/{ngo_id}/supplies/{supply_id}")
+def remove_supply(ngo_id: str, supply_id: str, token: dict = Depends(verify_token)):
+    _require_ngo_or_admin(ngo_id, token)
+    if not delete_supply(ngo_id, supply_id):
+        raise HTTPException(status_code=404, detail="Supply not found")
+    return {"supplies": get_supplies(ngo_id)}
 
 
 @router.get("/{ngo_id}")
@@ -162,6 +220,7 @@ def get_ngo_dashboard(ngo_id: str, token: dict = Depends(verify_token)):
 
     return {
         "ngo": ngo,
+        "supplies": get_supplies(ngo_id),
         "stats": {
             "active_assignments": len(active_assignments),
             "managed_volunteers": len(managed_volunteers),

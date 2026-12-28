@@ -15,6 +15,7 @@ export default function AdminPage() {
   const [tab, setTab] = useState('volunteers');
   const [volunteers, setVolunteers] = useState([]);
   const [ngos, setNgos] = useState([]);
+  const [supplies, setSupplies] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -29,12 +30,14 @@ export default function AdminPage() {
 
   const load = async () => {
     setIsLoading(true);
-    const [v, n] = await Promise.all([
+    const [v, n, s] = await Promise.all([
       ApiService.getVolunteersForReview(),
       ApiService.getNGOs(),
+      ApiService.getAllSupplies(),
     ]);
     if (v.ok) setVolunteers(Array.isArray(v.data) ? v.data : []);
     if (n.ok) setNgos(Array.isArray(n.data) ? n.data : []);
+    if (s.ok) setSupplies(Array.isArray(s.data) ? s.data : []);
     const failed = [v, n].find((res) => !res.ok);
     if (failed) setNotice({ error: true, text: failed.error || 'Could not load everything.' });
     setIsLoading(false);
@@ -94,7 +97,8 @@ export default function AdminPage() {
     ngos: ngos.filter(n=>matches(n.id,n.ngo_name,n.location)).sort((a,b)=>Number(a.verified)-Number(b.verified)).map((n) => row(
       n.id,
       n.ngo_name || n.id,
-      [n.location, n.verified ? 'Verified' : 'Not verified'],
+      [n.location, n.verified ? 'Verified' : 'Not verified',
+        supplies.filter((s) => s.ngo_id === n.id).map((s) => `${s.item}: ${s.quantity}`).join(', ')],
       verifyButton(n, n.verified, ApiService.verifyNGO.bind(ApiService), n.ngo_name || 'This NGO'),
     )),
   };
