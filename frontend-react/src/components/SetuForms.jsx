@@ -110,7 +110,8 @@ export function EmergencyReportForm({
           ...prev,
           lat,
           lng,
-          location_text: (res.ok && res.data?.name) || prev.location_text,
+          pincode: '',
+          location_text: (res.ok && res.data?.name) || "",
         }));
         setIsLocating(false);
       },
@@ -145,15 +146,15 @@ export function EmergencyReportForm({
       );
       return;
     }
-    if (!form.description.trim()) {
-      setError('Please describe the situation in your own words.');
+    if (form.description.trim().length < 10) {
+      setError('Describe the situation in at least 10 characters.');
       return;
     }
-    if (!form.pincode.trim()) {
-      setError('Please enter the area pincode.');
+    if (form.pincode && !/^\d{6}$/.test(form.pincode)) {
+      setError('Enter a six-digit pincode or leave it blank.');
       return;
     }
-    if (!form.location_text.trim()) {
+    if (form.lat == null && !form.location_text.trim()) {
       setError('Please enter the exact location (Google Maps link, landmark, or address).');
       return;
     }
@@ -285,7 +286,7 @@ export function EmergencyReportForm({
           ref={descriptionRef}
           rows={3}
           required
-          value={form.description}
+          minLength={10} maxLength={2000} value={form.description}
           onChange={(e) => setForm({ ...form, description: e.target.value })}
           placeholder="What is happening, how many people/animals need help, and how urgent is it?"
           className={`${inputCls} resize-y`}
@@ -295,29 +296,30 @@ export function EmergencyReportForm({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <div>
           <label htmlFor="report-pincode" className={labelCls}>
-            Area Pincode <span className="text-red-600">*</span>
+            Area pincode (optional)
           </label>
           <input id="report-pincode"
             type="text"
             inputMode="numeric"
-            required
+            disabled={isLocating}
             value={form.pincode}
-            onChange={(e) => setForm({ ...form, pincode: e.target.value.replace(/\D/g, '').slice(0, 6) })}
+            onChange={(e) => setForm({ ...form, lat: null, lng: null, pincode: e.target.value.replace(/\D/g, '').slice(0, 6) })}
             placeholder="e.g. 560001"
             className={inputCls}
           />
         </div>
         <div className="sm:col-span-2">
           <label htmlFor="report-location-text" className={labelCls}>
-            Exact Location (Maps link, landmark, or address) <span className="text-red-600">*</span>
+            Exact location or GPS
           </label>
           <div className="relative">
             <MapPin className="w-4 h-4 absolute left-3 top-3 text-slate-400 pointer-events-none" />
             <input id="report-location-text"
               type="text"
-              required
+              disabled={isLocating}
+              required={form.lat == null}
               value={form.location_text}
-              onChange={(e) => setForm({ ...form, location_text: e.target.value })}
+              onChange={(e) => setForm({ ...form, lat: null, lng: null, location_text: e.target.value })}
               placeholder="Google Maps link, landmark, or full address"
               className={`${inputCls} pl-9`}
             />
@@ -328,7 +330,7 @@ export function EmergencyReportForm({
       <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs">
         <span className="text-muted font-medium break-all">
           {form.lat != null && form.lng != null
-            ? `Check the address above. GPS point: ${form.lat}, ${form.lng}`
+            ? `Editing the address or pincode clears GPS. Point: ${form.lat}, ${form.lng}`
             : 'Optional: attach browser GPS coordinates (lat / lng).'}
         </span>
         <div className="flex items-center gap-3 shrink-0">
@@ -364,7 +366,7 @@ export function EmergencyReportForm({
         )}
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || isLocating}
           className="min-h-[46px] px-6 py-2.5 rounded-xl bg-red-700 hover:bg-red-800 disabled:opacity-60 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2"
         >
           {isSubmitting ? (

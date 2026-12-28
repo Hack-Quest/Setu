@@ -183,7 +183,7 @@ def test_only_the_admin_sees_who_is_waiting_for_review():
 def test_the_full_report_list_is_admin_only_and_names_who_was_sent():
     report = {"id": "n1", "status": "assigned", "description": "Food", "reporter_phone": "9111111111"}
     with patch("backend.routes.need.get_all_needs", return_value=[report]), \
-         patch("backend.routes.need.volunteers_by_need", return_value={"n1": ["Asha"]}):
+         patch("backend.routes.need.volunteers_by_need", return_value={"n1": [{"volunteer_name":"Asha","progress":"acknowledged"}]}):
         shown = client.get("/need/all", headers=auth(SECRET_TOKEN))
         refused = client.get("/need/all", headers=auth(token_for("ngo")))
     assert shown.json()["reports"][0]["volunteers"] == ["Asha"]

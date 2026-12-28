@@ -47,8 +47,7 @@ def mock_cursor():
          patch("database.needs_db.get_db_cursor") as mock_n, \
          patch("database.ngos_db.get_db_cursor") as mock_ngo, \
          patch("database.assignments_db.get_db_cursor") as mock_a, \
-         patch("database.otp_db.get_db_cursor") as mock_o, \
-         patch("database.verification.get_db_cursor") as mock_ver:
+         patch("database.otp_db.get_db_cursor") as mock_o:
         
         cursor = MagicMock()
         
@@ -58,7 +57,6 @@ def mock_cursor():
         mock_ngo.return_value.__enter__.return_value = cursor
         mock_a.return_value.__enter__.return_value = cursor
         mock_o.return_value.__enter__.return_value = cursor
-        mock_ver.return_value.__enter__.return_value = cursor
         
         yield cursor
 
@@ -298,7 +296,7 @@ class TestAssignmentsDB:
 
     def test_save_assignment_returns_id(self, mock_cursor):
         mock_cursor.fetchone.return_value = {
-            "active_assignments": 0, "status": "open", "available": True,
+            "active_assignments": 0, "status": "open", "available": True, "ngo_verified": True,
             "id": "vol-1",
             "name": "Ravi",
             "phone": "9999999999",
@@ -315,7 +313,7 @@ class TestAssignmentsDB:
 
     def test_save_assignment_updates_tables(self, mock_cursor):
         mock_cursor.fetchone.return_value = {
-            "active_assignments": 0, "status": "open", "available": True,
+            "active_assignments": 0, "status": "open", "available": True, "ngo_verified": True,
             "id": "vol-2",
             "name": "Priya",
             "phone": "8888888888",
@@ -463,26 +461,10 @@ class TestVerification:
         from database.verification import is_high_stakes_disaster
         assert is_high_stakes_disaster("food", "flood") is True
 
-    @patch("database.verification.get_db_cursor")
-    def test_calculate_trust_score_returns_dict(self, mock_get_db):
-        cursor = MagicMock()
-        cursor.fetchone.return_value = {"count": 1}
-        mock_get_db.return_value.__enter__.return_value = cursor
-        
-        with patch("requests.get") as mock_weather:
-            mock_weather.return_value.json.return_value = {"weather": [{"main": "Clear"}]}
-            mock_weather.return_value.status_code = 200
-            with patch("os.getenv", return_value=None):
-                from database.verification import calculate_trust_score
-                result = calculate_trust_score(
-                    {"reporter_phone": "9876543210", "lat": 26.8, "lng": 80.9,
-                     "category": "rescue", "disaster_type": "flood"},
-                    ai_consistency=8,
-                    corroborating_reports_count=1,
-                    ai_category="rescue",
-                    base_score=20
-                )
-        assert "score" in result
-        assert "dispatch_action" in result
-        assert result["score"] == 74
+    def test_calculate_trust_score_returns_dict(self):
+        from database.verification import calculate_trust_score
+        result = calculate_trust_score(
+            {"reporter_phone":"9876543210", "lat":26.8, "lng":80.9, "category":"rescue"},
+            ai_consistency=8, corroborating_reports_count=1, ai_category="rescue")
+        assert result["score"] == 60
         assert result["dispatch_action"] == "secondary_review"

@@ -36,9 +36,9 @@ def test_provider_failure_does_not_skip_telegram_or_leak_report(client):
 
 def test_dispatcher_failure_after_commit():
     with patch("database.assignments_db.get_db_cursor") as cursor, \
-         patch.object(dispatcher, "notify_assignment", side_effect=RuntimeError()) as notify:
+         patch("notifications.delivery.schedule", side_effect=RuntimeError()) as notify:
         cursor.return_value.__enter__.return_value.fetchone.return_value = {
-            "id": "v1", "active_assignments": 0, "available": True, "status": "open"
+            "id": "v1", "ngo_verified": True, "active_assignments": 0, "available": True, "status": "open"
         }
         assert save_assignment("n1", "v1")
         notify.assert_called_once()

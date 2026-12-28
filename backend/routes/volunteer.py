@@ -142,3 +142,19 @@ def set_volunteer_verification(volunteer_id: str, data: NGOVerifyInput,
     if data.verified:
         background_tasks.add_task(match_open_needs)
     return {"id": volunteer_id, "verified": data.verified}
+
+
+@router.patch("/volunteer/{volunteer_id}/availability")
+def availability(volunteer_id: str, available: bool, background_tasks: BackgroundTasks,
+                 token: dict = Depends(verify_token)):
+    from database.postgres_client import get_db_cursor
+    if token.get("role") != "volunteer" or token.get("uid") != volunteer_id:
+        raise HTTPException(403, "Only the volunteer can change availability")
+    with get_db_cursor(commit=True) as cur:
+        cur.execute("""UPDATE volunteers SET available=%s, availability=%s, available_at=NULL, updated_at=now()
+                       WHERE id=%s RETURNING id""", (available, "yes" if available else "no", volunteer_id))
+        if not cur.fetchone():
+            raise HTTPException(404, "Volunteer not found")
+    if available:
+        background_tasks.add_task(match_open_needs)
+    return {"available": available}

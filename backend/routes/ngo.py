@@ -186,7 +186,7 @@ def get_ngo_dashboard(ngo_id: str, token: dict = Depends(verify_token)):
 
     with get_db_cursor(commit=False) as cur:
         cur.execute(
-            "SELECT * FROM assignments WHERE resolved_at IS NULL "
+            "SELECT * FROM assignments WHERE status IN ('assigned','resolved') "
             "AND volunteer_id IN (SELECT id FROM volunteers WHERE ngo_id = %s)",
             (ngo_id,),
         )
@@ -219,11 +219,16 @@ def get_ngo_dashboard(ngo_id: str, token: dict = Depends(verify_token)):
                 or "Unknown",
                 "lead": volunteer.get("name") if volunteer else "Unassigned",
                 "priority": str(need.get("severity") or "low").lower(),
-                "status": need.get("status", "open"),
+                "status": "in_progress" if assignment.get("started_at") and assignment["status"] == "assigned" else assignment["status"],
+                "assigned_at": assignment.get("assigned_at"),
+                "acknowledged_at": assignment.get("acknowledged_at"),
+                "resolution_notes": assignment.get("resolution_notes"),
                 "eta": "TBD",
             }
         )
 
+    completed = [a for a in active_assignments if a["status"] == "resolved"]
+    active_assignments = [a for a in active_assignments if a["status"] != "resolved"]
     verified_professionals = sum(
         1
         for volunteer in managed_volunteers
@@ -239,5 +244,6 @@ def get_ngo_dashboard(ngo_id: str, token: dict = Depends(verify_token)):
             "verified_professionals": verified_professionals,
         },
         "active_assignments": active_assignments,
+        "completed_assignments": completed,
         "managed_volunteers": managed_volunteers,
     }

@@ -76,6 +76,8 @@ export default function MapPage() {
     [reports, level],
   );
 
+  const mapped = new Set(visible);
+
   function showReport(report) {
     const marker = markers.current.get(report);
     if (!marker) return;
@@ -177,6 +179,8 @@ export default function MapPage() {
         <aside aria-label="Reports on map">
           <h2 aria-live="polite">{isLoading ? 'Loading reports…' : visible.length + ' on map'}</h2>
           {!isLoading && !error && !visible.length && <p>No mapped reports for this filter.</p>}
+          {reports.filter(r => !mapped.has(r) && (level === 'all' || level === String(r.severity || 'low').toLowerCase())).map(r =>
+            <p key={r.id}><strong>{r.location_text || 'Area unavailable'}</strong>{r.severity} · No map coordinates</p>)}
           {visible.map((r) => (
             <button key={r.id} type="button" onClick={() => showReport(r)}>
               <span>

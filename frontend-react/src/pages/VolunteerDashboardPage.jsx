@@ -71,6 +71,12 @@ export default function VolunteerDashboardPage() {
       return;
     }
     loadVolunteerData();
+    if (!isMock) {
+      const timer = setInterval(() => {
+        if (!document.hidden) loadVolunteerData(true);
+      }, 30000);
+      return () => clearInterval(timer);
+    }
   }, [selectedVolunteerId, systemMode, isMock, navigate]);
 
   const showToast = (message, type = 'success') => {
@@ -78,8 +84,8 @@ export default function VolunteerDashboardPage() {
     setTimeout(() => setToast(null), 5000);
   };
 
-  const loadVolunteerData = async () => {
-    setIsLoading(true);
+  const loadVolunteerData = async (silent = false) => {
+    if (silent !== true) setIsLoading(true);
     try {
       // 1. Fetch volunteers list for role switcher
       const volsRes = await ApiService.getVolunteers();
@@ -97,7 +103,9 @@ export default function VolunteerDashboardPage() {
       }
 
       // 2. Fetch selected volunteer profile
-      const volRes = await ApiService.getVolunteer(activeId);
+      const volRes = isMock ? await ApiService.getVolunteer(activeId) : {
+        ...volsRes, data: Array.isArray(volsRes.data) && volsRes.data.find(v => v.id === activeId),
+      };
       if (volRes.ok && volRes.data) {
         setVolunteer(volRes.data);
       } else {
@@ -128,6 +136,7 @@ export default function VolunteerDashboardPage() {
       const res = await ApiService.updateVolunteerAvailability(selectedVolunteerId, newStatus);
       if (res.ok) {
         setVolunteer({ ...volunteer, available: newStatus });
+        await loadVolunteerData();
         showToast(
           newStatus
             ? 'You are marked available'
@@ -163,6 +172,20 @@ export default function VolunteerDashboardPage() {
   // --------------------------------------------------------------------------
   // Field Actions
   // --------------------------------------------------------------------------
+  const changeTask = async (task, action) => {
+    const notes = action === 'return'
+      ? window.prompt('Return this task and go off duty? Give the coordinator a reason.')?.trim()
+      : '';
+    if (action === 'return' && !notes) return;
+    setActionLoadingId(task.id);
+    try {
+      const res = await ApiService.taskAction(task.assignment_id, action, notes);
+      if (!res.ok) return showToast(res.error || 'Could not update task', 'error');
+      await loadVolunteerData();
+      showToast(action === 'return' ? 'Task returned. You are off duty.' : 'Task acknowledged.', 'success');
+    } finally { setActionLoadingId(null); }
+  };
+
   const handleStartTask = async (taskId) => {
     setActionLoadingId(taskId);
     try {
@@ -197,7 +220,7 @@ export default function VolunteerDashboardPage() {
         resolutionNotes.trim()
       );
       if (res.ok) {
-        showToast('Marked as done. Thank you.', 'success');
+        showToast(res.data?.need_resolved === false ? 'Your task is done. Other tasks remain open.' : 'Marked as done. Thank you.', 'success');
         setIsResolveModalOpen(false);
         setActiveTaskToResolve(null);
         await loadVolunteerData();
@@ -297,8 +320,8 @@ export default function VolunteerDashboardPage() {
               </p>
             </div>
 
-            {/* Availability Toggle (mock mode only — not exposed by backend) */}
-            <div className="flex items-center gap-2 self-start sm:self-auto shrink-0 flex-wrap">
+            {/* Assignment alerts and availability */}
+            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
               {!isMock && hasTelegramBot && (
                 <button
                   type="button"
@@ -309,8 +332,7 @@ export default function VolunteerDashboardPage() {
                   {isConnectingTelegram ? 'Connecting...' : 'Connect Telegram'}
                 </button>
               )}
-              {isMock && (
-                <button
+              <button
                   type="button"
                   onClick={handleToggleAvailability}
                   className={`min-h-[44px] px-4 py-2 rounded-xl font-bold text-sm flex items-center gap-2.5 border transition shadow-xs ${
@@ -326,10 +348,9 @@ export default function VolunteerDashboardPage() {
                     }`}
                   />
                   <span>
-                    {volunteer?.available ? 'Available on Duty' : 'Off Duty / Inactive'}
+                    {volunteer?.available ? 'On duty · Go off duty' : 'Off duty · Go on duty'}
                   </span>
                 </button>
-              )}
 
               <button
                 type="button"
@@ -496,7 +517,7 @@ export default function VolunteerDashboardPage() {
                       {isAccepted && (
                         <span className="inline-flex items-center gap-1 text-teal-800 uppercase tracking-wider text-xs">
                           <Check className="w-3.5 h-3.5" />
-                          <span>Assigned — Ready to Roll</span>
+                          <span>Acknowledged</span>
                         </span>
                       )}
                       {isInProgress && (
@@ -600,22 +621,24 @@ export default function VolunteerDashboardPage() {
                     )}
 
                     {/* Action Buttons (Large Touch-Friendly for Mobile Responders) */}
-                    <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                      {isMock && (isAssigned || isAccepted) && (
+                    <div className="pt-2 flex flex-wrap flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                      {!isMock && !isResolved && <button type="button" className="px-3 text-red-800" disabled={!!actionLoadingId} onClick={() => changeTask(task, 'return')}>Return task</button>}
+                      {!isMock && isAssigned && <button type="button" className="px-4 bg-cobalt text-white rounded-lg" disabled={!!actionLoadingId} onClick={() => changeTask(task, 'accept')}>Acknowledge</button>}
+                      {(isAccepted || (isMock && isAssigned)) && (
                         <button
                           type="button"
-                          onClick={() => handleStartTask(task.id)}
+                          onClick={() => handleStartTask(isMock ? task.id : task.assignment_id)}
                           disabled={actionLoadingId === task.id}
                           className="flex-1 min-h-[48px] px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm sm:text-base rounded-xl shadow-xs transition flex items-center justify-center gap-2"
                         >
                           <Navigation className="w-5 h-5 shrink-0" />
                           <span>
-                            {actionLoadingId === task.id ? 'Updating...' : 'Start Delivery (En Route)'}
+                            {actionLoadingId === task.id ? 'Updating...' : 'Start task · En route'}
                           </span>
                         </button>
                       )}
 
-                      {(isInProgress || (!isMock && !isResolved)) && (
+                      {(isInProgress || (!isMock && isAccepted)) && (
                         <button
                           type="button"
                           onClick={() => openResolveModal(task)}
@@ -676,11 +699,11 @@ export default function VolunteerDashboardPage() {
 
             <form onSubmit={handleConfirmResolve} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                <label htmlFor="task-notes" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                   What did you do?
                 </label>
                 <textarea
-                  rows={3}
+                  id="task-notes" rows={3} maxLength={2000}
                   required
                   value={resolutionNotes}
                   onChange={(e) => setResolutionNotes(e.target.value)}
@@ -689,7 +712,7 @@ export default function VolunteerDashboardPage() {
                 />
               </div>
 
-              <p className="text-xs text-muted">This closes the report.</p>
+              <p className="text-xs text-muted">The report closes when every active task is done.</p>
 
               <div className="pt-2 flex items-center justify-end gap-3">
                 <button

@@ -173,7 +173,7 @@ export default function LoginPage() {
               {session?.token
                 ? 'You are currently signed in to SETU.'
                 : step === 'password'
-                ? 'For volunteers and NGOs.'
+                ? 'Volunteers and NGOs can use a password. Admins must use the email code option below.'
                 : step === 'email'
                 ? 'We will email you a one-time code. Admins sign in this way.'
                 : `Enter the 6-digit code sent to ${email.trim().toLowerCase()}.`}

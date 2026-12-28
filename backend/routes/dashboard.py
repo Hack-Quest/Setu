@@ -13,7 +13,7 @@ def get_reports_endpoint():
     """Public: reports for the live feed and map. Rejected reports are left out."""
     return [
         public_report(r) for r in get_all_needs()
-        if str(r.get("status") or "").lower() != "rejected"
+        if str(r.get("status") or "").lower() not in ("rejected","linked")
     ]
 
 
@@ -41,7 +41,7 @@ def dashboard():
     return {
         "total_needs": total_needs,
         "total_volunteers": total_volunteers,
-        "available_volunteers": len(vols),
+        "available_volunteers": sum(1 for v in vols if v.get("ngo_verified") and not v.get("active_assignments")),
         "total_ngos": total_ngos,
         "critical_cases": critical,
         "high_priority_cases": high,

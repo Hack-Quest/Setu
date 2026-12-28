@@ -41,12 +41,11 @@ def intake(monkeypatch):
             yield db.cursor(Cursor)
 
     monkeypatch.setattr(needs_db, "get_db_cursor", cursor)
-    monkeypatch.setattr(verification, "get_db_cursor", cursor)
     classify = Mock(return_value={"category": "rescue", "severity": "critical", "consistency": 9})
     match = Mock()
     monkeypatch.setattr(need, "process_need_text", classify)
     monkeypatch.setattr(need, "_auto_match_for_need", match)
-    monkeypatch.setattr(need, "needs_storage", [])
+
     client = TestClient(app, headers={"Authorization": f"Bearer {SECRET_TOKEN}"})
 
     def submit(phone, **changes):
@@ -101,13 +100,11 @@ def test_default_answer_stays_held(intake):
     assert original["id"] not in [c.args[0] for c in match.call_args_list]
 
 
-@pytest.mark.parametrize("score,consistency,action", [
-    (35, 5, "rejected"), (36, 5, "secondary_review"),
-    (70, 9, "secondary_review"), (71, 9, "auto_dispatch"),
-])
-def test_action_after_adjustment(score, consistency, action):
-    result = verification.finalize_score({"score": score, "reasons": []}, "", consistency)
-    assert result["dispatch_action"] == action
+@pytest.mark.parametrize("score,action", [(30, "rejected"), (31, "secondary_review"),
+                                            (75, "secondary_review"), (76, "auto_dispatch")])
+def test_final_dispatch_thresholds(score, action):
+    from ai_processing.scoring import dispatch_action
+    assert dispatch_action(score) == action
 
 
 def test_duplicate_with_changed_category_and_distance(intake):
@@ -145,5 +142,12 @@ def test_only_independent_valid_reports_earn_proximity_points():
     validation = verification.run_common_validation(report)
     remote = need._score(report, 8, validation, [valid, valid, *invalid])
     close = need._score(report, 8, validation, [dict(valid, lat=28.601)])
-    assert remote["score"] == 68
+    assert remote["score"] == 43
     assert close["score"] == 73
+
+
+def test_different_incidents_from_one_reporter(intake):
+    submit, classify, _, _ = intake
+    submit("9876543210")
+    classify.return_value = {"category":"medical", "severity":"critical", "consistency":8}
+    assert not submit("9876543210", description="Patient with chest pain")["possible_duplicate"]

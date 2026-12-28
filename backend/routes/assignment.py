@@ -1,4 +1,5 @@
 from typing import Optional
+from pydantic import BaseModel, Field
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from backend.auth import verify_token, is_admin
 from database.postgres_client import get_db_cursor
@@ -90,7 +91,7 @@ def accept_need(
         cur.execute(
             """
             SELECT * FROM assignments 
-            WHERE need_id = %s AND (status = 'assigned' OR resolved_at IS NULL)
+            WHERE need_id = %s AND status = 'assigned'
             """,
             (need_id,),
         )
@@ -131,6 +132,8 @@ def accept_need(
     # 6. Save assignment and update statuses
     try:
         assignment_id = save_assignment(need_id, resolved_volunteer_id)
+        if not assignment_id:
+            raise HTTPException(409, "Possible shared incident. Coordinator review required.")
         return {
             "status": "assigned",
             "assignment_id": assignment_id,
@@ -169,7 +172,14 @@ def get_volunteer_assignments(
         need_data = get_need_by_id(a["need_id"])
         if need_data:
             # Merge assignment metadata and original need data
+            if a["status"] == "returned":
+                continue
             merged = {**need_data, **a}
+            if a["status"] == "assigned":
+                if a.get("started_at"):
+                    merged["status"] = "in_progress"
+                elif a.get("acknowledged_at"):
+                    merged["status"] = "accepted"
             merged["assignment_id"] = a["id"]
             merged["id"] = need_data["id"]
             result.append(merged)
@@ -179,8 +189,12 @@ def get_volunteer_assignments(
     return result
 
 
+class TaskUpdate(BaseModel):
+    notes: str = Field(default="", max_length=2000)
+
+
 @router.patch("/{assignment_id}/resolve")
-def resolve(assignment_id: str, background_tasks: BackgroundTasks,
+def resolve(assignment_id: str, background_tasks: BackgroundTasks, data: TaskUpdate | None = None,
             token: dict = Depends(verify_token)):
     """
     Volunteer calls this to close a case.
@@ -208,7 +222,10 @@ def resolve(assignment_id: str, background_tasks: BackgroundTasks,
         )
 
     try:
-        closed = resolve_assignment(assignment_id, need_id, volunteer_id, ngo_id=ngo_id)
+        options = {"notes": data.notes.strip()} if data else {}
+        if data and not options["notes"]:
+            raise HTTPException(422, "Describe the work completed")
+        closed = resolve_assignment(assignment_id, need_id, volunteer_id, ngo_id=ngo_id, **options)
     except AssignmentConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -222,3 +239,42 @@ def resolve(assignment_id: str, background_tasks: BackgroundTasks,
         "need_resolved": closed,
         "message": "Assignment resolved.",
     }
+
+
+@router.patch("/{assignment_id}/action/{action}")
+def change_task(assignment_id: str, action: str, data: TaskUpdate,
+                background_tasks: BackgroundTasks, token: dict = Depends(verify_token)):
+    from database.assignments_db import get_assignment_by_id
+    from backend.routes.match import match_open_needs
+    task = get_assignment_by_id(assignment_id)
+    if not task:
+        raise HTTPException(404, "Task not found")
+    owner = token.get("role") == "volunteer" and token.get("uid") == task["volunteer_id"]
+    if not owner and not (action == "return" and is_admin(token)):
+        raise HTTPException(403, "Not your task")
+    if action not in ("accept", "start", "return"):
+        raise HTTPException(422, "Unknown task action")
+    if action == "return" and not data.notes.strip():
+        raise HTTPException(422, "Please give a reason")
+    need, volunteer = task["need_id"], task["volunteer_id"]
+    with get_db_cursor(commit=True) as cur:
+        cur.execute("SELECT id FROM needs_reports WHERE id=%s FOR UPDATE", (need,))
+        cur.execute("SELECT id FROM volunteers WHERE id=%s FOR UPDATE", (volunteer,))
+        if action == "return":
+            cur.execute("""UPDATE assignments SET status='returned', resolved_at=now(), resolution_notes=%s
+                           WHERE id=%s AND status='assigned' RETURNING id""", (data.notes.strip(), assignment_id))
+            if not cur.fetchone():
+                raise HTTPException(409, "Task already closed")
+            cur.execute("""UPDATE volunteers SET active_assignments=GREATEST(active_assignments-1,0),
+                           available=false, availability='no', available_at=NULL WHERE id=%s""", (volunteer,))
+            cur.execute("""UPDATE needs_reports SET status='open', updated_at=now()
+                           WHERE id=%s AND NOT EXISTS (SELECT 1 FROM assignments
+                           WHERE need_id=%s AND status='assigned')""", (need, need))
+            background_tasks.add_task(match_open_needs)
+        else:
+            cur.execute("""UPDATE assignments SET acknowledged_at=COALESCE(acknowledged_at,now()),
+                       started_at=CASE WHEN %s THEN COALESCE(started_at,now()) ELSE started_at END
+                       WHERE id=%s AND status='assigned' RETURNING id""", (action == "start", assignment_id))
+            if not cur.fetchone():
+                raise HTTPException(409, "Task already closed")
+    return {"action": action}

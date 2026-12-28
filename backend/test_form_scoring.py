@@ -43,7 +43,7 @@ def test_form_scoring(scenario, level, count, monkeypatch):
     nearby = [dict(payload, category=category, status="secondary_review", ai_consistency=8,
                    reporter_phone=str(9000000000 + j), lat=28.601 + j * .001,
                    description=variants[2]) for j in range(count)]
-    monkeypatch.setattr(need, "needs_storage", [])
+
     limiter.reset()
     with patch.object(need, "process_need_text", return_value=classification) as classify, \
          patch.object(need, "nearby_reports", return_value=nearby), \
@@ -70,6 +70,6 @@ def test_form_scoring(scenario, level, count, monkeypatch):
         assert response.json()["status"] == "received"
     else:
         match.assert_not_called()
-        assert response.json()["status"] == "under_review"
+        assert response.json()["status"] == ("closed" if fabricated else "under_review")
     if fabricated:
         rescore.assert_not_called()

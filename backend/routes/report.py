@@ -68,8 +68,8 @@ def place_name(request: Request, lat: float = Query(ge=-90, le=90),
     return {"name": name[:300]}
 
 
-# Anything else, including a rejected report, reads as under review
-_PROGRESS = {"open": "received", "assigned": "volunteer_sent", "resolved": "done"}
+
+_PROGRESS = {"rejected": "closed", "open": "received", "assigned": "volunteer_sent", "resolved": "done"}
 
 
 @router.get("/report/{reference}/status")
@@ -79,6 +79,20 @@ def report_status(request: Request, reference: str):
     need = get_need_by_id(reference.strip().lower())
     if not need:
         raise HTTPException(status_code=404, detail="We couldn't find that reference.")
+    if need.get("incident_id"):
+        need = get_need_by_id(need["incident_id"]) or need
+    if need.get("status") == "assigned":
+        from database.postgres_client import get_db_cursor
+        with get_db_cursor() as cur:
+            cur.execute("""SELECT started_at, acknowledged_at FROM assignments
+                           WHERE need_id=%s AND status='assigned'
+                           ORDER BY started_at DESC NULLS LAST, acknowledged_at DESC NULLS LAST LIMIT 1""",
+                        (need.get("id") or reference.strip().lower(),))
+            task = cur.fetchone()
+        if task and task.get("started_at"):
+            return {"status": "en_route"}
+        if task and task.get("acknowledged_at"):
+            return {"status": "acknowledged"}
     return {"status": _PROGRESS.get(need.get("status"), "under_review")}
 
 
@@ -107,9 +121,8 @@ def create_report(request: Request, data: ReportInput, background_tasks: Backgro
 
     background_tasks.add_task(manager.broadcast_json, {"type": "NEW_NEED"})
 
-    # No score or personal data. A rejected report also reads "under_review",
-    # so someone sending fake reports isn't told they were caught.
+    # No score, rejection rationale or personal data.
     return {
         "reference": result["id"],
-        "status": "received" if result["status"] == "open" else "under_review",
+        "status": _PROGRESS.get(result["status"], "under_review"),
     }

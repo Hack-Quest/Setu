@@ -119,17 +119,17 @@ def get_review_needs() -> list:
         return cur.fetchall()
 
 
-def review_need(need_id: str, *, approve: bool) -> bool | None:
+def review_need(need_id: str, *, approve: bool, reason=None) -> bool | None:
     """Return True for a new decision, False for a conflict, None if missing."""
     with get_db_cursor(commit=True) as cur:
         cur.execute(
             """
             UPDATE needs_reports
-            SET status = %s, updated_at = CURRENT_TIMESTAMP
+            SET status = %s, rejection_reason = %s, updated_at = CURRENT_TIMESTAMP
             WHERE id = %s AND status = 'secondary_review'
             RETURNING id
             """,
-            ("open" if approve else "rejected", need_id),
+            ("open" if approve else "rejected", reason, need_id),
         )
         if cur.fetchone():
             return True

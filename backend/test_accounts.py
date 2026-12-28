@@ -67,8 +67,8 @@ def test_only_the_ngo_itself_lists_supplies(role, uid, status):
 
 @pytest.mark.parametrize("saved, shown", [
     ("open", "received"), ("assigned", "volunteer_sent"), ("resolved", "done"),
-    ("secondary_review", "under_review"), ("rejected", "under_review")])
-def test_report_progress_hides_rejection(saved, shown):
+    ("secondary_review", "under_review"), ("rejected", "closed")])
+def test_report_progress_shows_closure_without_private_details(saved, shown):
     need = {"status": saved, "reporter_phone": "9000000000"}
     with patch("backend.routes.report.get_need_by_id", return_value=need):
         assert client.get("/report/abc/status").json() == {"status": shown}

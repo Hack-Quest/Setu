@@ -1,4 +1,5 @@
 import traceback
+from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException
 from backend.models import NeedInput
 from backend.auth import require_admin, verify_token
@@ -10,11 +11,9 @@ from database.needs_db import (
 )
 from database.assignments_db import volunteers_by_need
 from database.verification import normalize_phone, run_common_validation
-from ai_processing.scoring import score_evidence, supporting_reports
+from ai_processing.scoring import score_evidence, supporting_reports, topics, _close_location
 
 router = APIRouter(prefix="/need")
-
-needs_storage = []
 
 
 def _consistency(classification: dict) -> int:
@@ -73,19 +72,19 @@ def _auto_match_for_need(need_id: str) -> bool:
         return False
 
     volunteers = get_available_volunteers()
-    best = find_best_volunteer(need, volunteers)
+    while volunteers:
+        best = find_best_volunteer(need, volunteers)
+        if not best or best.get("_distance_km", 999) > MAX_DISPATCH_KM:
+            break
+        try:
+            return bool(save_assignment(need_id, best["id"]))
+        except AssignmentConflict:
+            volunteers = [v for v in volunteers if v["id"] != best["id"]]
+    return False
 
-    if not best or best.get("_distance_km", 999) > MAX_DISPATCH_KM:
-        return False
 
-    try:
-        return bool(save_assignment(need_id, best["id"]))
-    except AssignmentConflict:
-        return False
-
-
-def _record_review(need_id: str, *, approve: bool):
-    result = review_need(need_id, approve=approve)
+def _record_review(need_id: str, *, approve: bool, reason=None):
+    result = review_need(need_id, approve=approve, **({"reason": reason} if reason else {}))
     if result is None:
         raise HTTPException(status_code=404, detail="Report not found")
     if not result:
@@ -102,11 +101,13 @@ def all_reports(token: dict = Depends(require_admin)):
     """Admin only: every report, with why it was held and who was sent."""
     sent = volunteers_by_need()
     fields = ("id", "status", "severity", "category", "reported_category", "description",
-              "location_text", "lat", "lng", "timestamp", "trust_score", "reasons")
-    return {"reports": [
-        {**{k: r.get(k) for k in fields}, "volunteers": sent.get(r.get("id"), [])}
-        for r in get_all_needs()
-    ]}
+              "location_text", "lat", "lng", "timestamp", "trust_score", "reasons", "rejection_reason", "incident_id", "possible_duplicate")
+    reports = []
+    for row in get_all_needs():
+        tasks = sent.get(row["id"], [])
+        names = [t.get("volunteer_name") or "Volunteer" for t in tasks]
+        reports.append({**{k: row.get(k) for k in fields}, "volunteers": names, "tasks": tasks})
+    return {"reports": reports}
 
 
 @router.post("/{id}/approve")
@@ -117,9 +118,13 @@ def approve_need(id: str, token: dict = Depends(require_admin)):
     return {"id": id, "status": "open", "matched": False, "message": "No volunteer found"}
 
 
+class Rejection(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)
+
+
 @router.post("/{id}/reject")
-def reject_need(id: str, token: dict = Depends(require_admin)):
-    _record_review(id, approve=False)
+def reject_need(id: str, token: dict = Depends(require_admin), data: Rejection | None = None):
+    _record_review(id, approve=False, reason=data.reason.strip() if data else None)
     return {"id": id, "status": "rejected"}
 
 
@@ -192,7 +197,12 @@ def process_and_save_need(
         verification_payload["reporter_phone"] = phone
         validation = run_common_validation(verification_payload)
         nearby = nearby_reports(lat, lng, None) if validation["passed"] else []
-        duplicate = any(normalize_phone(row["reporter_phone"]) == phone for row in nearby)
+        duplicate = any(
+            normalize_phone(row["reporter_phone"]) == phone and _close_location(verification_payload, row)
+            and (bool(topics(verification_payload) & topics(row)) or
+                 data.description.strip().casefold() == (row.get("description") or "").strip().casefold())
+            for row in nearby
+        )
         trust_result = _score(verification_payload, consistency, validation, nearby)
         trust_score = trust_result["score"]
         dispatch_action = trust_result["dispatch_action"]
@@ -237,7 +247,7 @@ def process_and_save_need(
         doc_id = save_need({**final_data, "ai_consistency": consistency})
         final_data["id"] = doc_id
         final_data["need_id"] = doc_id
-        needs_storage.append(final_data)
+
 
         # 🚀 AUTO ACTIONS
         if dispatch_action == "auto_dispatch":
@@ -247,9 +257,11 @@ def process_and_save_need(
 
         return final_data
 
-    except Exception as e:
+    except HTTPException as exc:
+        return {"error": exc.detail, "status_code": exc.status_code}
+    except Exception:
         traceback.print_exc()
-        return {"error": str(e)}
+        return {"error": "Unable to process report", "status_code": 500}
 
 
 @router.post("")
@@ -258,4 +270,27 @@ def create_need(
     background_tasks: BackgroundTasks,
     token: dict = Depends(verify_token),
 ):
-    return process_and_save_need(data, background_tasks)
+    result = process_and_save_need(data, background_tasks)
+    if "error" in result:
+        raise HTTPException(result.get("status_code", 400), result["error"])
+    return result
+
+
+@router.post("/{id}/link/{primary}")
+def link_report(id: str, primary: str, token: dict = Depends(require_admin)):
+    """Only a coordinator can confirm two reports describe the same incident."""
+    from database.postgres_client import get_db_cursor
+    if id == primary:
+        raise HTTPException(422, "Choose a different primary report")
+    with get_db_cursor(commit=True) as cur:
+        cur.execute("""SELECT id,status FROM needs_reports WHERE id IN (%s,%s)
+                       ORDER BY id FOR UPDATE""", (id, primary))
+        states = {r["id"]: r["status"] for r in cur.fetchall()}
+        if states.get(id) not in ("secondary_review", "open") or states.get(primary) not in ("assigned", "open"):
+            raise HTTPException(409, "Select an open or assigned primary and an unassigned report")
+        cur.execute("SELECT id FROM needs_reports WHERE incident_id=%s", (id,))
+        if cur.fetchone():
+            raise HTTPException(409, "This report already has linked reports")
+        cur.execute("UPDATE needs_reports SET status='linked', incident_id=%s, updated_at=now() WHERE id=%s",
+                    (primary, id))
+    return {"incident_id": primary}

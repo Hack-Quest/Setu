@@ -264,7 +264,7 @@ def match_open_needs() -> dict:
 
     # Sort needs by severity weight (descending) for global priority dispatch
     open_needs.sort(
-        key=lambda n: SEVERITY_ORDER.get(str(n.get("severity", "low")).lower(), 4)
+        key=lambda n: (SEVERITY_ORDER.get(str(n.get("severity", "low")).lower(), 4), str(n.get("timestamp") or ""))
     )
 
     all_volunteers = get_available_volunteers()
@@ -312,7 +312,6 @@ def match_open_needs() -> dict:
             })
             continue
 
-        MAX_VOLUNTEERS_PER_NEED = 3
         scored = []
 
         for v in candidate_pool:
@@ -321,9 +320,8 @@ def match_open_needs() -> dict:
                 scored.append((score, dist_km, v))
 
         scored.sort(key=lambda x: x[0], reverse=True)
-        selected = scored[:MAX_VOLUNTEERS_PER_NEED]
 
-        if not selected:
+        if not scored:
             matches.append({
                 "need_id": need_id,
                 "severity": severity,
@@ -336,9 +334,12 @@ def match_open_needs() -> dict:
             continue
 
         assigned_list = []
-        for score, dist_km, vol in selected:
+        for score, dist_km, vol in scored:
+            if assigned_list:
+                break
             try:
-                save_assignment(need_id, vol["id"], additional=bool(assigned_list))
+                if save_assignment(need_id, vol["id"], additional=False) is None:
+                    break
             except AssignmentConflict:
                 continue
             assigned_volunteer_ids.add(vol.get("id"))
@@ -353,7 +354,6 @@ def match_open_needs() -> dict:
         if not assigned_list:
             matches.append({"need_id": need_id, "status": "pending", "reason": "Availability changed"})
             continue
-        first_vol = next(v for _, _, v in selected if v["id"] == assigned_list[0]["volunteer_id"])
         matches.append({
             "need_id": need_id,
             "severity": severity,

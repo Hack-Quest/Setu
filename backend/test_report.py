@@ -43,9 +43,9 @@ def test_no_login_needed_and_reply_has_no_personal_data(client, pipeline):
 
 
 @pytest.mark.parametrize("status", ["secondary_review", "rejected"])
-def test_held_and_rejected_reports_read_the_same(client, pipeline, status):
+def test_held_and_closed_reports_have_distinct_next_steps(client, pipeline, status):
     pipeline.return_value = {"id": "ref-1", "status": status}
-    assert client.post("/report", json=REPORT).json()["status"] == "under_review"
+    assert client.post("/report", json=REPORT).json()["status"] == ("closed" if status == "rejected" else "under_review")
 
 
 @pytest.mark.parametrize("phone", ["+919876543210", "09876543210", "98765 43210", "+91-98765-43210"])

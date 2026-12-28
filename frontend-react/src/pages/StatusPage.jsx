@@ -5,9 +5,12 @@ import SetuNavbar from '../components/SetuNavbar';
 
 const PROGRESS = {
   received: 'Received. We are looking for a volunteer.',
-  under_review: 'A coordinator is checking it.',
-  volunteer_sent: 'A volunteer has been sent.',
-  done: 'The volunteer marked it as done.',
+  under_review: 'Waiting for coordinator review. Dispatch is not confirmed.',
+  volunteer_sent: 'A volunteer has been assigned. Travel is not yet confirmed.',
+  acknowledged: 'A volunteer has acknowledged the task.',
+  en_route: 'A volunteer has marked themselves en route.',
+  closed: 'Closed without dispatch. No volunteer is being sent for this report.',
+  done: 'All active tasks have been marked complete.',
 };
 
 export default function StatusPage() {
