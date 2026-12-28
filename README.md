@@ -1,259 +1,219 @@
-# 🚨 SETU — Smart Emergency Response System
+# SETU — Smart Emergency Response System
 
-> Smarter Decisions. Stronger Response.
+SETU takes a report of a local emergency, scores how believable it is, and sends the nearest
+verified volunteer with the right skills. A coordinator stays in charge of anything doubtful.
 
-SETU is an AI-powered emergency response platform that connects distress signals to verified responders in seconds. It transforms scattered disaster data into real-time, actionable coordination—ensuring the right help reaches the right place at the right time.
+> **Demo project.** SETU is not an emergency service. In India, call **112**.
 
----
+![Home page](docs/screenshots/home.png)
 
-## 🌍 Problem
+*All screenshots use made-up people and reports.*
 
-In disaster scenarios, response delays are often caused by:
-- ❌ Fake or duplicate distress reports  
-- ❌ Unverified volunteers  
-- ❌ Manual coordination and communication gaps  
+## Contents
 
-These inefficiencies waste critical time—time that can cost lives.
+- [How it works](#how-it-works)
+- [Who can do what](#who-can-do-what)
+- [Tour](#tour)
+- [Run it locally](#run-it-locally)
+- [Settings](#settings)
+- [Google Forms](#google-forms)
+- [Deploy](#deploy)
+- [Project layout](#project-layout)
+- [Tests](#tests)
+- [Current limits](#current-limits)
 
----
+## How it works
 
-## 💡 Solution
+1. Someone reports a need on the website or in a Google Form.
+2. The address is turned into map coordinates (India only).
+3. The report gets a trust score out of 100, using format checks, Groq's reading of the text,
+   the details given and nearby reports about the same thing.
 
-SETU covers the path from a report to a volunteer:
-- 📥 Takes reports from the website or a Google Form  
-- 🧠 Scores them with AI (severity and trust)  
-- 🧑‍💼 Holds doubtful ones for an admin to approve  
-- 📍 Sends the nearest verified volunteer with the right skills  
+   | Score | What happens |
+   |---|---|
+   | Above 75 | A volunteer is assigned automatically |
+   | 31 to 75 | Held until an admin approves or rejects it |
+   | 30 or below | Rejected |
 
----
+4. One volunteer is assigned: verified, available, free, with a matching skill and within 50 km.
+5. The volunteer acknowledges, sets off and closes the task with a note.
+6. The reporter can follow progress with the reference they were given.
 
-## ⚙️ How It Works
-
-1. Someone reports a need on the website or a Google Form  
-2. The report is scored  
-3. High-trust reports are matched at once; others wait for the admin  
-4. Matching also runs when an NGO or volunteer is verified  
-5. The volunteer sees the task and marks it done  
-
-## 👥 Who Does What
+## Who can do what
 
 | Role | Can do |
 |---|---|
-| Anyone | Report a need, see the map, sign up |
-| Volunteer | See and finish their own tasks, once verified |
-| NGO | Provide volunteers and supplies; follow its volunteers' tasks |
-| Admin | Approve reports, verify NGOs and volunteers, run matching |
+| Anyone | Report a need, check a report, see the map, sign up |
+| Volunteer | See, accept, return and finish their own task once verified |
+| NGO | Add volunteers and supplies; follow its volunteers' tasks |
+| Admin | Approve and reject reports, verify NGOs and volunteers, run matching |
 
-Admins are the emails listed in `ADMIN_EMAILS`. Volunteers added by a verified NGO
-are verified automatically; people who sign up on their own wait for the admin.
+Volunteers who sign up on their own wait for an admin. Volunteers added by a verified NGO are
+verified automatically. Volunteers and NGOs sign in with a password or an emailed code. Admins
+are the addresses in `ADMIN_EMAILS` and sign in with a code.
 
----
+## Tour
 
-## 🚀 Key Features
+### Report a need
 
-### 🔍 AI-Powered Validation
-- Classifies emergencies  
-- Assigns severity levels  
-- Generates Trust Score to filter unreliable reports  
+No account is needed. The location can be typed or filled in from the device.
 
-### 🧑‍🚒 Verified Volunteers Only
-- Nobody is sent out until verified  
-- Critical cases are matched first  
+![Report form](docs/screenshots/report-form.png)
 
-### 📍 Smart Matching Engine
-- Uses geospatial proximity (Haversine distance)  
-- Considers skills, availability, and trust score  
-- Assigns best-fit volunteer instantly  
+### Check a report
 
-### 📊 Real-Time Dashboard
-- Live updates of needs and responders  
-- Assignment tracking  
-- Separate pages for admins, NGOs and volunteers  
+![Report status](docs/screenshots/status.png)
 
-### 📦 Bulk Volunteer Onboarding
-- Upload Excel files to onboard multiple volunteers instantly  
+### Reports map
 
-### 🔐 OTP Authentication
-- Volunteers and NGOs log in via email OTP (no password required for OTP flow)  
-- OTPs are stored in Supabase PostgreSQL, expire after **10 minutes**, and are **single-use** (deleted on first successful verification)  
+Only approximate areas are public. Volunteer locations are never shown.
 
----
+![Reports map](docs/screenshots/map.png)
 
-## 🛠️ Technology Stack
+### Sign up and sign in
 
-### 💾 Database
-- Supabase PostgreSQL (hosted relational database and connection pooling)
+| Volunteer | NGO |
+|---|---|
+| ![Volunteer sign-up](docs/screenshots/signup-volunteer.png) | ![NGO sign-up](docs/screenshots/signup-ngo.png) |
 
-### ☁️ Integration & Geocoding
-- Google Maps API (Geocoding)  
-- Google Forms (Data Ingestion)  
+![Sign in](docs/screenshots/login.png)
 
-### ⚙️ Backend
-- Python 3.11+  
-- FastAPI  
-- Uvicorn  
+### Coordinator
 
-### 🤖 AI & Processing
-- Gemini AI (classification + trust scoring)  
-- Custom validation logic  
+The report queue puts the most urgent first and explains every trust score.
 
-### 🌐 Frontend
-- React + Vite (in `frontend-react/`), served by the backend  
+![Reports waiting for review](docs/screenshots/coordinator.png)
 
-### 🧪 Testing
-- Pytest  
+![Assigned reports](docs/screenshots/coordinator-assigned.png)
 
----
+### Verification
 
-## 📁 Project Structure
+The admin sees the full details before verifying anyone.
 
-```
-Setu/
-├── backend/               # FastAPI application
-│   ├── main.py            # App entry point, CORS, WebSocket, webhooks
-│   ├── auth.py            # Bearer token authentication dependency
-│   ├── email_utils.py     # Gmail SMTP OTP sender
-│   ├── models.py          # Pydantic request/response models
-│   └── routes/            # Feature routers (need, volunteer, match, ngo, …)
-├── database/              # PostgreSQL database access layer
-│   ├── postgres_client.py # Threaded Connection pool and cursor management
-│   ├── schema.sql         # SQL schema definitions for tables
-│   ├── init_schema.py     # Database schema deployment script
-│   ├── reset_db.py        # Helper to truncate tables during tests
-│   ├── otp_db.py          # OTP save / verify (with expiry enforcement)
-│   ├── volunteers_db.py
-│   ├── needs_db.py
-│   └── ngos_db.py
-├── ai_processing/         # Gemini-powered need classification
-├── notifications/         # Gmail alert dispatcher
-├── frontend-react/        # Web UI (React)
-├── tests/                 # Pytest test suite
-├── config/
-│   ├── .env               # Your local secrets (gitignored — never commit)
-│   └── .env.example       # Template — copy this to config/.env
-├── setu_cli.py            # Command-line management tool
-└── requirements.txt
-```
+![Verification desk](docs/screenshots/verification.png)
 
----
+### Volunteer
 
-## ⚙️ Setup & Installation
+![Volunteer tasks](docs/screenshots/volunteer-tasks.png)
 
-### Prerequisites
+![Volunteer profile](docs/screenshots/volunteer-profile.png)
 
-- Python 3.11+
-- A Supabase account and project with a PostgreSQL database instance
+### NGO
 
----
+![NGO dashboard](docs/screenshots/ngo-dashboard.png)
 
-### 1. Clone the Repository
+### Privacy
+
+![Privacy page](docs/screenshots/privacy.png)
+
+## Run it locally
+
+You need Python 3.11 or newer, Node.js 22 and a PostgreSQL database (Supabase works).
 
 ```bash
 git clone https://github.com/Hack-Quest/Setu.git
 cd Setu
-```
-
----
-
-### 2. Create a Virtual Environment & Install Dependencies
-
-```bash
 python -m venv venv
-
-# Windows
-venv\Scripts\activate
-
-# macOS / Linux
-source venv/bin/activate
-
-pip install -r requirements.txt
-```
-
----
-
-### 3. Configure Environment Variables
-
-Copy the example file and fill in your credentials:
-
-```bash
-# Windows
-copy config\.env.example config\.env
-
-# macOS / Linux
+venv/bin/pip install -r requirements.txt
 cp config/.env.example config/.env
 ```
 
-Then open `config/.env` and replace every placeholder value. See the comments inside the file for where to obtain each key. The required variables are:
-
-| Variable | Description |
-|---|---|
-| `GEMINI_API_KEY` | Google Gemini API key for AI processing |
-| `GROQ_API_KEY` | Groq API key (optional fallback LLM) |
-| `GOOGLE_MAPS_KEY` | Google Maps Platform key (Geocoding API) |
-| `SUPABASE_DB_URL` | PostgreSQL connection string for Supabase |
-| `GMAIL_SENDER` | Gmail address used to send OTP emails |
-| `GMAIL_APP_PASSWORD` | Gmail App Password (requires 2FA) |
-| `WEATHER_API` | OpenWeatherMap API key (optional) |
-| `SECRET_TOKEN` | Shared Bearer token for API auth |
-| `SETU_BASE_URL` | Backend base URL (e.g. `http://127.0.0.1:8080/`) |
-
----
-
-### 4. Deploy Database Schema
-
-Initialize the Supabase database with the required tables by running:
+Fill in `config/.env` (see [Settings](#settings)), then create the tables. This is safe to run
+again after an update.
 
 ```bash
-python database/init_schema.py
+venv/bin/python -m database.init_schema
 ```
 
-This connects to your PostgreSQL server and creates all table structures defined in `database/schema.sql`.
-
----
-
-### 5. Run the Backend
-
-> ⚠️ **Important:** The `uvicorn` command must be run from the **repository root** (`Setu/`), not from inside the `backend/` folder. The code uses package-relative imports (`from backend.routes…`).
+Build the website and start the server:
 
 ```bash
-# From the repo root:
-uvicorn backend.main:app --host 0.0.0.0 --port 8080 --reload
+npm --prefix frontend-react ci
 ```
 
-The API will be available at `http://127.0.0.1:8080`. Visit the interactive docs at:
-- **Swagger UI:** http://127.0.0.1:8080/docs  
-- **ReDoc:** http://127.0.0.1:8080/redoc  
-
----
-
-### 6. Build the Frontend
-
 ```bash
-npm ci --prefix frontend-react
 env VITE_API_BASE_URL=/ npm --prefix frontend-react run build
 ```
 
-The backend then serves it. See [LOCAL_SETUP.md](LOCAL_SETUP.md).
-
----
-
-### 7. Run Tests
-
 ```bash
-pytest -q
+venv/bin/python -m uvicorn backend.main:app --port 8080
 ```
 
-The tests use a fake database and never touch your real one.
+Open <http://localhost:8080>. On Windows, or to use a local Docker database, see
+[LOCAL_SETUP.md](LOCAL_SETUP.md).
 
----
+A running server also retries failed alerts and switches on delayed availability, so point
+development copies at their own database.
 
-## 🔐 OTP Authentication — Behavior Notes
+## Settings
 
-The OTP flow works as follows:
+All settings go in `config/.env`. Never commit that file.
 
-1. **`POST /auth/send-otp`** — generates a 6-digit OTP, saves it to database (`otps` table), and emails it via Gmail SMTP.
-2. **`POST /auth/verify-otp`** — checks the OTP against the stored record:
-   - Returns `401` if the OTP does not match.
-   - Returns `401` if the OTP has **expired** (default TTL: **10 minutes**).
-   - Deletes the OTP from database on success (**single-use enforcement**).
-3. On success, the endpoint returns the user's role (`admin`, `ngo` or `volunteer`) and a signed login token.
+| Variable | Needed for |
+|---|---|
+| `SUPABASE_DB_URL` | The database connection (required) |
+| `JWT_SECRET`, `SECRET_TOKEN` | Signing sessions and protecting admin tools (required) |
+| `ADMIN_EMAILS` | Who is an admin, comma separated |
+| `GROQ_API_KEY` | AI scoring. Without it reports are held for review |
+| `GROQ_MODEL` | Optional model override |
+| `OTP_EMAIL_PROVIDER` | `smtp` for Gmail, `brevo` for Brevo |
+| `GMAIL_SENDER`, `GMAIL_APP_PASSWORD` | Sending sign-in codes through Gmail |
+| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` | Email through Brevo |
+| `FORMS_WEBHOOK_SECRET` | Accepting Google Form responses |
+| `GOOGLE_MAPS_KEY` | Optional. OpenStreetMap is used without it |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | Optional Telegram alerts |
+
+Leave `DEV_AUTH_BYPASS` off: it lets anyone sign in without a code.
+
+## Google Forms
+
+Reports, volunteers and NGOs can also arrive through Google Forms. The Apps Scripts and setup
+steps are in [automation/README.md](automation/README.md). Forms need a public server address,
+so they work only after deployment.
+
+## Deploy
+
+The [Dockerfile](Dockerfile) builds the website and serves it with the API on one address.
+`/health` reports whether the database is reachable.
+
+- Set the [settings](#settings) on the host. `config/.env` is not copied into the image.
+- On Render, sign-in codes are sent through Brevo, so set both Brevo variables. Free Render
+  services also block Gmail's sending ports.
+- Free services sleep when idle, which pauses alert retries and delayed availability.
+
+Operating rules for coordinators are in [DISPATCH_OPERATIONS.md](DISPATCH_OPERATIONS.md).
+
+## Project layout
+
+```
+backend/          FastAPI app and routes
+database/         PostgreSQL access and schema.sql
+ai_processing/    Groq classification and trust scoring
+notifications/    Email and Telegram alerts
+frontend-react/   React and Vite website
+automation/       Google Forms scripts
+tests/            Pytest suite
+config/           .env.example and your local .env
+```
+
+Built with FastAPI, PostgreSQL, Groq, React, Tailwind CSS and Leaflet.
+
+## Tests
+
+```bash
+venv/bin/python -m pytest -q
+```
+
+Tests that call real services are skipped unless `SETU_LIVE_TESTS=1`.
+
+```bash
+npm --prefix frontend-react run lint
+```
+
+## Current limits
+
+- Phone numbers are checked for format only, not ownership.
+- Each report gets one volunteer.
+- Reports still waiting for review appear on the public map.
+- The NGO page shows tasks but cannot close them.
+- Real email and Telegram delivery still need testing on a deployed server.
