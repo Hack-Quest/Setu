@@ -7,13 +7,11 @@ verified volunteer with the right skills. A coordinator stays in charge of anyth
 
 ![Home page](docs/screenshots/home.png)
 
-*All screenshots use made-up people and reports.*
-
 ## Contents
 
 - [How it works](#how-it-works)
 - [Who can do what](#who-can-do-what)
-- [Tour](#tour)
+- [Screenshots](#screenshots)
 - [Run it locally](#run-it-locally)
 - [Settings](#settings)
 - [Google Forms](#google-forms)
@@ -52,59 +50,39 @@ Volunteers who sign up on their own wait for an admin. Volunteers added by a ver
 verified automatically. Volunteers and NGOs sign in with a password or an emailed code. Admins
 are the addresses in `ADMIN_EMAILS` and sign in with a code.
 
-## Tour
+## Screenshots
 
-### Report a need
+Full-screen captures (1920×1080) with made-up people and reports. Click one to enlarge it.
 
-No account is needed. The location can be typed or filled in from the device.
-
-![Report form](docs/screenshots/report-form.png)
-
-### Check a report
-
-![Report status](docs/screenshots/status.png)
-
-### Reports map
-
-Only approximate areas are public. Volunteer locations are never shown.
-
-![Reports map](docs/screenshots/map.png)
-
-### Sign up and sign in
-
-| Volunteer | NGO |
-|---|---|
-| ![Volunteer sign-up](docs/screenshots/signup-volunteer.png) | ![NGO sign-up](docs/screenshots/signup-ngo.png) |
-
-![Sign in](docs/screenshots/login.png)
-
-### Coordinator
-
-The report queue puts the most urgent first and explains every trust score.
-
-![Reports waiting for review](docs/screenshots/coordinator.png)
-
-![Assigned reports](docs/screenshots/coordinator-assigned.png)
-
-### Verification
-
-The admin sees the full details before verifying anyone.
-
-![Verification desk](docs/screenshots/verification.png)
-
-### Volunteer
-
-![Volunteer tasks](docs/screenshots/volunteer-tasks.png)
-
-![Volunteer profile](docs/screenshots/volunteer-profile.png)
-
-### NGO
-
-![NGO dashboard](docs/screenshots/ngo-dashboard.png)
-
-### Privacy
-
-![Privacy page](docs/screenshots/privacy.png)
+<table>
+<tr>
+<td width="50%"><a href="docs/screenshots/report-form.png"><img src="docs/screenshots/report-form.png" alt="Report a need"></a><br><b>Report a need</b>: no account needed; type the location or use the device.</td>
+<td width="50%"><a href="docs/screenshots/status.png"><img src="docs/screenshots/status.png" alt="Check a report"></a><br><b>Check a report</b>: progress, using the reference you were given.</td>
+</tr>
+<tr>
+<td width="50%"><a href="docs/screenshots/map.png"><img src="docs/screenshots/map.png" alt="Reports map"></a><br><b>Reports map</b>: approximate areas only; volunteers are never shown.</td>
+<td width="50%"><a href="docs/screenshots/login.png"><img src="docs/screenshots/login.png" alt="Sign in"></a><br><b>Sign in</b>: password or emailed code.</td>
+</tr>
+<tr>
+<td width="50%"><a href="docs/screenshots/signup-volunteer.png"><img src="docs/screenshots/signup-volunteer.png" alt="Volunteer sign-up"></a><br><b>Volunteer sign-up</b>: independent volunteers wait for an admin.</td>
+<td width="50%"><a href="docs/screenshots/signup-ngo.png"><img src="docs/screenshots/signup-ngo.png" alt="NGO sign-up"></a><br><b>NGO sign-up</b>: registration details for an admin to check.</td>
+</tr>
+<tr>
+<td width="50%"><a href="docs/screenshots/coordinator.png"><img src="docs/screenshots/coordinator.png" alt="Review queue"></a><br><b>Review queue</b>: most urgent first, every trust score explained.</td>
+<td width="50%"><a href="docs/screenshots/coordinator-assigned.png"><img src="docs/screenshots/coordinator-assigned.png" alt="Assigned reports"></a><br><b>Assigned reports</b>: who is going, and what needs follow-up.</td>
+</tr>
+<tr>
+<td width="50%"><a href="docs/screenshots/verification.png"><img src="docs/screenshots/verification.png" alt="Verification desk"></a><br><b>Verification desk</b>: full details before anyone is verified.</td>
+<td width="50%"><a href="docs/screenshots/volunteer-tasks.png"><img src="docs/screenshots/volunteer-tasks.png" alt="Volunteer tasks"></a><br><b>Volunteer tasks</b>: acknowledge, travel, finish or return.</td>
+</tr>
+<tr>
+<td width="50%"><a href="docs/screenshots/volunteer-profile.png"><img src="docs/screenshots/volunteer-profile.png" alt="Volunteer profile"></a><br><b>Volunteer profile</b>: skills, availability and verification.</td>
+<td width="50%"><a href="docs/screenshots/ngo-dashboard.png"><img src="docs/screenshots/ngo-dashboard.png" alt="NGO dashboard"></a><br><b>NGO dashboard</b>: its volunteers and their tasks.</td>
+</tr>
+<tr>
+<td width="50%"><a href="docs/screenshots/privacy.png"><img src="docs/screenshots/privacy.png" alt="Privacy"></a><br><b>Privacy</b>: what the demo does with your details.</td>
+</tr>
+</table>
 
 ## Run it locally
 
