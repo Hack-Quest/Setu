@@ -6,7 +6,7 @@ import secrets
 from backend.email_utils import send_otp_email
 from database.otp_db import issue_otp, check_otp, allow_resend
 from backend.shared import limiter
-from database.ngos_db import get_ngo_by_email
+from database.ngos_db import get_ngo, get_ngo_by_email
 from database.postgres_client import get_db_cursor
 
 router = APIRouter()
@@ -16,6 +16,10 @@ router = APIRouter()
 def register_volunteer(data: VolunteerRegisterInput):
     """Register a new volunteer with email and password"""
     try:
+        ngo_id = (data.ngo_id or "").strip() or None
+        if ngo_id and not get_ngo(ngo_id):
+            raise HTTPException(status_code=400, detail="We don't know that NGO code. Check it or leave it empty.")
+
         result = register_volunteer_auth(
             email=data.email,
             password=data.password,
@@ -24,6 +28,7 @@ def register_volunteer(data: VolunteerRegisterInput):
             location=data.location,
             skills=data.skills,
             availability=data.availability,
+            ngo_id=ngo_id,
         )
         
         if "error" in result:
