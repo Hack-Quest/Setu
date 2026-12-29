@@ -15,3 +15,9 @@ venv
 *.log
 RUNPLAN.md
 FINALIZATION_PLAN.md
+
+# Tests and saved image files
+**/test_*.py
+**/conftest.py
+*.tar
+*.tar.gz

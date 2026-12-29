@@ -11,14 +11,23 @@ RUN VITE_API_BASE_URL=/ npm run build
 FROM python:3.11-slim
 WORKDIR /app
 
+# PYTHONPATH finds the app's folders; PYTHONUNBUFFERED shows logs as they happen
+ENV PYTHONPATH=/app \
+    PYTHONUNBUFFERED=1
+
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+# Only what the running app needs
+COPY ai_processing/ ./ai_processing/
+COPY backend/ ./backend/
+COPY database/ ./database/
+COPY notifications/ ./notifications/
 COPY --from=web /web/dist ./frontend-react/dist
 
-# Lets Python find the 'database' and 'ai_processing' modules
-ENV PYTHONPATH=/app
+# Don't run as root
+RUN useradd --system --no-create-home setu
+USER setu
 
 EXPOSE 8080
 
